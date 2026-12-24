@@ -376,7 +376,10 @@ details .sheets { padding-bottom: 14px; }
 .talk .svg svg { filter: drop-shadow(0 1px 1px rgba(120, 70, 30, .25)); }
 .chat { position: absolute; z-index: 10; left: calc(10px + var(--l)); bottom: calc(74px + var(--b)); width: 336px; height: min(440px, 100vh - 190px); display: flex; flex-direction: column; overflow: hidden; animation: rise .18s ease-out; }
 .chat header { display: flex; align-items: center; gap: 8px; padding: 6px 7px 4px 17px; font-size: 18px; color: var(--head); }
-.chat header b { flex: 1; }
+.kinds { flex: 1; display: flex; gap: 3px; min-width: 0; margin-left: -8px; }
+.kinds button { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 11px 5px; border-radius: 12px; color: var(--soft); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
+.kinds button[aria-selected=true] { background: var(--sheet); color: var(--head); font-weight: 800; }
+.kinds em { min-width: 19px; padding: 1px 5px 2px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; font-style: normal; font-weight: 800; text-align: center; }
 .hush { padding: 4px 10px 5px; border-radius: 11px; background: var(--sheet); color: var(--soft); font-size: 13px; font-weight: 700; }
 .quiet { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 9px; max-height: 130px; overflow-y: auto; touch-action: pan-y; }
 .quiet small { flex-basis: 100%; }

@@ -56,7 +56,7 @@ export class App {
     this.snd.opts = this.g.s.opts;
     keeper.onTalk = (ev, d) => {
       if (ev === 'say') { this.ui.chat.hear(d as Say); return; }
-      if (ev === 'hello') this.ui.chat.hello((d as { chat?: Say[] }).chat ?? []);
+      if (ev === 'hello') { const { chat, near } = d as { chat?: Say[]; near?: Say[] }; this.ui.chat.hello(chat ?? [], near); }
       this.guests.hear(ev, d);
     };
     keeper.onFresh = v => { if (v !== document.documentElement.dataset.build) this.renew(v); };

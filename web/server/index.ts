@@ -181,7 +181,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
       res.write('retry: 3000\n\n');
       await farms.listen(who, url.searchParams.get('lease') || '', res);
-      return farms.send(res, 'hello', { art: art?.v || '', build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
+      return farms.send(res, 'hello', { art: art?.v || '', build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0), near: chat.near(who.id, Number(url.searchParams.get('near')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
     }
     if (name === 'players') return json(req, res, await guests.players(who.id));
     if (name === 'sound-marks') return json(req, res, await db.marks());

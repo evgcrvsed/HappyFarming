@@ -71,7 +71,7 @@ export class Keeper {
   private busy: Promise<void> | null = null;
   private retry = 0;
   private es: EventSource | null = null;
-  said = 0;                                        // последнее сообщение чата, которое здесь уже есть
+  said = 0; near = 0;                              // последние сообщения общего чата и чата на ферме, которые здесь уже есть
   private awake = false; private early: (() => void)[] = [];      // что пришло, пока игра ещё загружалась
   private base = 0; private at = 0;                // время сервера и момент, когда мы его узнали
   private grown = 0;
@@ -104,7 +104,7 @@ export class Keeper {
   private soon(fn: () => void) { if (this.awake) fn(); else this.early.push(fn); }
   private listen() {
     this.es?.close();
-    const es = this.es = new EventSource(`/api/events?lease=${this.lease}&said=${this.said}`);
+    const es = this.es = new EventSource(`/api/events?lease=${this.lease}&said=${this.said}&near=${this.near}`);
     const on = (ev: string, fn: (d: any) => void) => es.addEventListener(ev, e => { const d = JSON.parse((e as MessageEvent).data); this.soon(() => fn(d)); });
     es.addEventListener('handover', () => { this.save(true).catch(() => {}); });
     es.addEventListener('taken', () => { es.close(); this.soon(() => this.lost()); });

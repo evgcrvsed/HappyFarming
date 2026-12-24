@@ -19,8 +19,8 @@ export type Fx = { t: 'fx'; kind: string; x: number; y: number; id?: string } | 
 /** Что случилось: движение, помахал (hi - кому), а у хозяина ещё его Иван и перемены на ферме. n - номер перемен, по нему видно, что новее. */
 export interface Word { m?: Move; hi?: string; ivan?: Move; pet?: PetMove; rows?: Row[]; gone?: [number, number][]; fx?: Fx[]; n?: number }
 
-/** Сообщение в общем чате. at - когда сказано, в секундах по часам сервера. */
-export interface Say { id: number; who: string; text: string; at: number }
+/** Сообщение в чате. at - когда сказано, в секундах по часам сервера. here - на чьей ферме: его слышали только там, а без here оно для всех. */
+export interface Say { id: number; who: string; text: string; at: number; here?: string }
 export const SAY = 200;
 /** Слова для чата: одна строка без управляющих знаков, невидимых букв и длинных стопок значков над буквой. */
 export function cleanSay(v: unknown): string {

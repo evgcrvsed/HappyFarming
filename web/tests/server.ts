@@ -18,9 +18,9 @@ class Client {
   post(name: string, data: unknown = {}, headers = {}) { return this.req('POST', name, data, headers); }
   get(name: string) { return this.req('GET', name); }
   /** Слушает события и складывает их в список. */
-  async events(lease: string, said = 0) {
+  async events(lease: string, said = 0, near = 0) {
     const list: { ev: string; data: any }[] = [], stop = new AbortController();
-    const r = await fetch(`${BASE}/api/events?lease=${lease}&said=${said}`, { headers: { cookie: this.cookie }, signal: stop.signal });
+    const r = await fetch(`${BASE}/api/events?lease=${lease}&said=${said}&near=${near}`, { headers: { cookie: this.cookie }, signal: stop.signal });
     const rd = r.body!.pipeThrough(new TextDecoderStream()).getReader();
     (async () => {
       let buf = '';
@@ -217,6 +217,22 @@ ev.stop();
   await wait(200); const ids = (e: typeof x.e) => said(e).map(m => m.id); ok('порядок у всех один и по возрастанию', ids(x.e).join() === ids(y.e).join() && ids(x.e).every((n, i, l) => !i || n > l[i - 1]), [ids(x.e), ids(y.e)]);
   const late = await y.c.events(y.lease, one.id); await until(() => late.has('hello')); const rest = late.list.find(q => q.ev === 'hello')!.data.chat; ok('после обрыва приходит только пропущенное', rest.length === ids(x.e).length - 1 && rest.every((m: any) => m.id > one.id), rest); late.stop();
   const lost = await new Client().post('say', { lease: x.lease, text: 'чужой' }); ok('без входа не напишешь', lost.code === 401); ok('с чужой страницы тоже', (await y.c.post('say', { lease: x.lease, text: 'чужая аренда' })).d.taken === true);
+  // чат на ферме: слышат только те, кто на ней стоит
+  {
+    const [h, g, far] = await Promise.all([make('Хозяин'), make('Гость'), make('Чужой')]), here = (w: typeof x, text: string, at: string) => w.c.post('say', { lease: w.lease, text, here: at }), heard = (w: typeof x, text: string) => said(w.e).some(m => m.text === text);
+    const solo = (await here(h, 'тишина', h.login)).d; ok('слова на ферме помечены её именем', solo.here === h.login && solo.id > 1e12, solo);
+    await g.c.post('visit', { lease: g.lease, to: h.login });
+    const first = (await here(h, 'заходи, гость', h.login)).d; ok('гость слышит хозяина', await until(() => heard(g, 'заходи, гость')) && said(g.e).at(-1).here === h.login, said(g.e)); ok('что было до него, гость не слышит', !heard(g, 'тишина'));
+    await here(g, 'спасибо', h.login); ok('хозяин слышит гостя', await until(() => heard(h, 'спасибо')));
+    const all = (await say(far, 'всем привет')).d; ok('общий чат слышат и в гостях', await until(() => heard(g, 'всем привет') && heard(h, 'всем привет')) && all.here === undefined, all);
+    ok('кто на своей ферме, чужого разговора не слышит', !heard(far, 'заходи, гость') && !heard(far, 'спасибо'), said(far.e));
+    ok('чужое место не пройдёт', !!(await here(far, 'подслушал', h.login)).d.no); ok('и на чужой ферме нельзя сказать как на своей', !!(await here(g, 'где я', g.login)).d.no);
+    const blink = await g.c.events(g.lease, all.id, first.id); await until(() => blink.has('hello')); const back = blink.list.find(q => q.ev === 'hello')!.data; ok('после обрыва приходит пропущенное на ферме', back.near.map((m: any) => m.text).join() === 'спасибо' && !back.chat.length, back); g.e = blink;
+    await g.c.post('visit', { lease: g.lease, to: '' }); await here(h, 'уже ушёл?', h.login); await wait(150); ok('ушёл и больше не слышит', !heard(g, 'уже ушёл?')); ok('дома у него свой разговор', (await here(g, 'я дома', g.login)).d.here === g.login);
+    await g.c.post('visit', { lease: g.lease, to: '*' }); ok('у придуманных соседей он один', (await here(g, 'эй', '*')).d.here === '*' && !(await until(() => heard(h, 'эй') || heard(far, 'эй'), 200)));
+    const hello = await far.c.events(far.lease, 0, 1); await until(() => hello.has('hello')); ok('в общую переписку слова с ферм не попали', !hello.list.find(q => q.ev === 'hello')!.data.chat.some((m: any) => m.here !== undefined || /гость|спасибо/.test(m.text)));
+    for (const w of [h, g, far]) w.e.stop(); hello.stop();
+  }
   // архив: только когда у проверки есть доступ к базе
   if (process.env.PGHOST) {
     const db = await import('../server/db.ts'), seen = async () => { const v = (await x.c.post('visit', { lease: x.lease, to: y.login })).d; if (!v.no) await x.c.post('visit', { lease: x.lease, to: '' }); return !v.no; }, age = (days: number) => db.pool.query(`update farms set saved_at = now() - make_interval(secs => $2) where user_id = (select id from users where login = $1)`, [y.login, days * 86400]);

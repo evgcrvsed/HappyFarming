@@ -29,6 +29,8 @@ function around(user: number, room: number): Soul[] {
   return list;
 }
 const people = (user: number, l: Live) => ({ room: l.room === user ? l.card.login : hosts.get(l.room)?.login ?? '', list: around(user, l.room), home: inRoom(user).filter(([id]) => id !== user).length });
+/** Чья это ферма: по этому имени страница узнаёт, где сказаны слова. У соседей, которых придумала игра, каждый игрок один. */
+export const placeOf = (user: number, l: Live) => l.room === user ? l.card.login : l.room < 0 ? '*' : hosts.get(l.room)?.login ?? '';
 /** Рассказать всем на ферме, кто на ней теперь есть. Хозяину говорим, даже если он сам в гостях. */
 export function crowd(room: number) {
   for (const [id, l] of live) if (l.res && (l.room === room || id === room)) send(l.res, 'people', people(id, l));

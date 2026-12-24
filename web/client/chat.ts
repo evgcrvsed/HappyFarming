@@ -1,4 +1,4 @@
-// Общий чат: переписка в окошке, новые слова рядом с кнопкой и облачка над теми, кто стоит на той же ферме.
+// Чат: общий на весь сервер и свой на каждой ферме. Переписка в окошке, новые слова рядом с кнопкой и облачка над теми, кто стоит рядом.
 import { cleanSay, SAY, type Say } from '../shared/live.ts';
 import type { App } from './app.ts';
 import { clamp, h, svg } from './dom.ts';
@@ -16,7 +16,12 @@ const SEND = '<path d="M3.5 11.2 20 3.6c.6-.3 1.2.3.9.9l-7.6 16.5c-.3.6-1.1.6-1.
 export const CHAT = '<path d="M20 5C10.6 5 3.6 10.9 3.6 18.3c0 4.3 2.3 8 6 10.4-.1 2.5-1.2 4.8-3.2 6.7 4 0 7.4-1.3 9.9-3.7 1.2.2 2.4.3 3.7.3 9.4 0 16.4-6 16.4-13.5S29.4 5 20 5z" fill="#ffe9c9" stroke="#a9683a" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.2 13.5C10.3 10 14.7 8 20 8" fill="none" stroke="#fffaf0" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.6" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="20" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="27.4" cy="18.7" r="2.5" fill="#d9774f"/>';
 
 interface Cloud { el: HTMLElement; k: () => Walker | undefined; up: number; till: number; w: number; h: number }
-interface Mine { key: string; text: string; bad: string }
+interface Mine { key: string; text: string; bad: string; here?: string }
+/** all - слышат все на сервере, near - только те, кто сейчас на той же ферме. */
+type Kind = 'all' | 'near';
+/** Один разговор. seen - последнее прочитанное, mine - мои слова, которые ещё не дошли до сервера, draft - недописанное. */
+interface Talk { list: Say[]; seen: number; unread: number; mine: Mine[]; draft: string; tab: HTMLElement; count: HTMLElement }
+const HINT = { all: 'Сообщение всем', near: 'Сообщение тем, кто рядом' };
 
 export class Chat {
   /** Сколько непрочитанного. */
@@ -26,25 +31,26 @@ export class Chat {
   el: HTMLElement;
   private sky = h('div', { class: 'sky', 'aria-hidden': 'true' });
   private app: App;
-  private list: Say[] = [];
-  private seen = -1;                                           // последнее прочитанное, -1 - на этом устройстве чат ещё не открывали
-  private from = 0;                                            // сообщения до этого номера остались на прошлой ферме
-  private place = ''; private t0 = performance.now();
-  private mine: Mine[] = [];                                   // мои слова, которые ещё не дошли до сервера
+  private talks: Record<Kind, Talk> = { all: this.talk('all', 'Общий'), near: this.talk('near', 'На ферме') };
+  private kind: Kind = 'all';                                  // какой разговор открыт
+  private place = ''; private tag = '';                        // где игрок сейчас и как эту ферму называет сервер
+  private early: Say[] = [];                                   // слова с фермы, на которую ещё только переходим
+  private kept: { place: string; list: Say[]; seen: number } | null = null; private t0 = performance.now();      // разговор на ферме до перезагрузки страницы
   private clouds = new Map<string, Cloud>();
   private log = h('div', { class: 'log', role: 'log', 'aria-label': 'Сообщения' });
   private lines = h('div', { class: 'lines' }); private tail = h('div', { class: 'lines' });
-  private field = h('input', { type: 'text', maxlength: SAY, placeholder: 'Сообщение всем', 'aria-label': 'Сообщение', autocomplete: 'off', enterkeyhint: 'send' });
+  private field = h('input', { type: 'text', maxlength: SAY, placeholder: HINT.all, 'aria-label': 'Сообщение', autocomplete: 'off', enterkeyhint: 'send' });
   private hush = h('button', { class: 'hush', type: 'button', hidden: true, onclick: () => { this.quiet.hidden = !this.quiet.hidden; } });
   private quiet = h('div', { class: 'quiet', hidden: true });
   private low = true;                                          // переписка прокручена до конца
 
   constructor(app: App) {
     this.app = app;
-    try { this.seen = Number(localStorage.getItem('chat') ?? -1); this.from = Number(localStorage.getItem('chat-from')) || 0; } catch { /* приватный режим */ }
+    // -1: на этом устройстве чат ещё не открывали
+    try { this.talks.all.seen = Number(localStorage.getItem('chat') ?? -1); localStorage.removeItem('chat-from'); this.kept = JSON.parse(sessionStorage.getItem('near') || 'null'); } catch { /* приватный режим */ }
     this.log.append(this.lines, this.tail);
     this.el = h('section', { class: 'chat panel', 'aria-label': 'Чат', hidden: true },
-      h('header', {}, h('b', {}, 'Чат'), this.hush, h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть чат', onclick: () => this.close() })), this.quiet, this.log,
+      h('header', {}, h('div', { class: 'kinds', role: 'tablist' }, this.talks.all.tab, this.talks.near.tab), this.hush, h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть чат', onclick: () => this.close() })), this.quiet, this.log,
       h('form', { onsubmit: (e: Event) => { e.preventDefault(); this.submit(); } }, this.field, h('button', { class: 'btn', type: 'submit', 'aria-label': 'Отправить' }, svg(SEND, 22, 24))));
     document.body.append(this.sky, this.el);
     this.field.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); this.close(); } });
@@ -56,12 +62,26 @@ export class Chat {
     if (v) { v.addEventListener('resize', fit); v.addEventListener('scroll', fit); fit(); }
   }
   get isOpen() { return !this.el.hidden; }
+  private talk(kind: Kind, name: string): Talk {
+    const count = h('em', { hidden: true }), tab = h('button', { type: 'button', role: 'tab', 'aria-selected': String(kind === 'all'), onclick: () => { if (this.kind !== kind) this.app.snd.play('tab'); this.pick(kind); } }, name, count);
+    return { list: [], seen: kind === 'all' ? -1 : 0, unread: 0, mine: [], draft: '', tab, count };
+  }
+  private get cur() { return this.talks[this.kind]; }
+  /** Переключает разговор. Недописанное в каждом своё: чужие глаза не увидят того, что писалось соседу. */
+  private pick(kind: Kind) {
+    if (this.kind !== kind) { this.cur.draft = this.field.value; this.kind = kind; this.field.value = this.cur.draft; }
+    for (const k of ['all', 'near'] as const) this.talks[k].tab.setAttribute('aria-selected', String(k === kind));
+    this.field.placeholder = HINT[kind];
+    this.draw(); this.low = true; this.down(); this.mark();
+  }
 
   // ------------------------------------------------------------ окошко
-  open() {
-    if (this.isOpen) { this.field.focus({ preventScroll: true }); return; }
+  open(kind?: Kind) {
+    if (this.isOpen && !kind) { this.field.focus({ preventScroll: true }); return; }
+    const { all, near } = this.talks;
     this.app.ui.shut(); this.el.hidden = false; this.heard.replaceChildren(); this.quiet.hidden = true;
-    this.draw(); this.low = true; this.down(); this.mark(); this.app.snd.play('open');
+    this.pick(kind ?? (this.cur.unread ? this.kind : all.unread ? 'all' : near.unread ? 'near' : this.kind));              // сначала там, где есть новое
+    this.app.snd.play('open');
     if (matchMedia('(pointer: fine)').matches) this.field.focus({ preventScroll: true });              // на телефоне клавиатура закрыла бы половину экрана
   }
   close() { if (!this.isOpen) return; this.field.blur(); this.el.hidden = true; this.app.snd.play('close'); this.mark(); }
@@ -71,10 +91,11 @@ export class Chat {
 
   /** Все сообщения заново: открыли чат или кого-то заглушили. */
   draw() {
-    const { mute } = this.app.g.s.opts, shown = this.list.filter(m => !this.muted(m.who));
+    const { mute } = this.app.g.s.opts, shown = this.cur.list.filter(m => !this.muted(m.who)), alone = ![...this.app.w.folk.values()].some(q => q.k.seen);
     this.hush.hidden = !mute.length; this.hush.textContent = `Заглушены: ${mute.length}`; if (!mute.length) this.quiet.hidden = true;
     this.quiet.replaceChildren(h('small', {}, 'Нажми на имя, чтобы снова слышать'), ...mute.map(who => h('button', { class: 'chip', type: 'button', onclick: () => this.mute(who, false) }, who)));
-    this.lines.replaceChildren(...shown.flatMap((m, i) => this.row(m, shown[i - 1])), ...(shown.length ? [] : [h('p', { class: 'note' }, 'Пока тихо. Напиши первым, и тебя увидят все, кто в игре.')]));
+    this.lines.replaceChildren(...shown.flatMap((m, i) => this.row(m, shown[i - 1])), ...(shown.length ? [] : [h('p', { class: 'note' }, this.kind === 'all' ? 'Пока тихо. Напиши первым, и тебя увидят все, кто в игре.'
+      : alone ? 'Сейчас рядом никого. Здесь разговаривают те, кто стоит на одной ферме.' : 'Эти слова слышат только те, кто сейчас на этой ферме. Уйдёшь отсюда, и разговор сотрётся.')]));
     this.pending();
   }
   private row(m: Say, prev?: Say): HTMLElement[] {
@@ -109,30 +130,30 @@ export class Chat {
 
   // ------------------------------------------------------------ что пришло
   private add(m: Say): boolean {
-    if (m?.id <= this.from) return false;
-    if (!Number.isInteger(m?.id) || typeof m.who !== 'string' || typeof m.text !== 'string' || this.list.some(q => q.id === m.id)) return false;
-    const last = this.list.at(-1);
-    this.list.push(m);
-    if (last && last.id > m.id) this.list.sort((a, b) => a.id - b.id);
-    if (this.list.length > KEEP) this.list.splice(0, this.list.length - KEEP);
-    this.app.keeper.said = this.list.at(-1)!.id;
+    const { list } = this.talks[m?.here === undefined ? 'all' : 'near'];
+    if (!Number.isInteger(m?.id) || typeof m.who !== 'string' || typeof m.text !== 'string' || list.some(q => q.id === m.id)) return false;
+    const last = list.at(-1);
+    list.push(m);
+    if (last && last.id > m.id) list.sort((a, b) => a.id - b.id);
+    if (list.length > KEEP) list.splice(0, list.length - KEEP);
+    if (m.here === undefined) this.app.keeper.said = list.at(-1)!.id; else { this.app.keeper.near = list.at(-1)!.id; this.store(); }
     return true;
   }
   /** Связь установлена: приходит то, чего здесь ещё не было. */
-  hello(list: Say[]) {
-    if (list.length && list.at(-1)!.id < this.from) this.from = 0;                                  // на сервере другая переписка: номера начались заново
-    const had = this.list.length, fresh = list.filter(m => this.add(m)), last = this.list.at(-1)?.id ?? 0;
-    if (!had && (this.seen < 0 || this.seen > last)) { this.seen = last; this.store(); }                // на новом устройстве старая переписка непрочитанной не считается
+  hello(list: Say[], near: Say[] = []) {
+    const { all } = this.talks, had = all.list.length, fresh = [...list, ...near.filter(m => m.here === this.tag)].filter(m => this.add(m)), last = all.list.at(-1)?.id ?? 0;
+    if (!had && (all.seen < 0 || all.seen > last)) { all.seen = last; this.store(); }                // на новом устройстве старая переписка непрочитанной не считается
     if (fresh.length && this.isOpen) { this.draw(); if (this.low) this.down(); }
     this.mark();
   }
   hear(m: Say) {
+    if (m.here !== undefined && m.here !== this.tag) { this.early.push(m); if (this.early.length > 30) this.early.shift(); return; }
     if (!this.add(m)) return;
-    const { app } = this, me = m.who === app.login, i = this.mine.findIndex(q => me && cleanSay(q.text) === m.text);
-    if (i >= 0) { this.mine.splice(i, 1); this.pending(); }
+    const { app } = this, me = m.who === app.login, kind: Kind = m.here === undefined ? 'all' : 'near', t = this.talks[kind], i = t.mine.findIndex(q => me && cleanSay(q.text) === m.text);
+    if (i >= 0) { t.mine.splice(i, 1); this.pending(); }
     if (this.muted(m.who)) return;
-    if (this.isOpen) {
-      const shown = this.list.filter(q => !this.muted(q.who));
+    if (this.isOpen && kind === this.kind) {
+      const shown = t.list.filter(q => !this.muted(q.who));
       if (shown.length < 2) this.draw(); else this.lines.append(...this.row(m, shown.at(-2)));
       if (this.low || me) this.down();
     }
@@ -140,25 +161,37 @@ export class Chat {
     if (!me) { if (!this.isOpen && !near) this.peek(m); app.snd.play('notify', this.isOpen ? .35 : .6); }
     this.mark();
   }
-  private store() { try { localStorage.setItem('chat', String(this.seen)); localStorage.setItem('chat-from', String(this.from)); } catch { /* приватный режим */ } }
-  /** Перешли на другую ферму: разговор там начинается с чистого листа. */
-  private clear() {
-    this.from = Math.max(this.from, this.list.at(-1)?.id ?? 0); this.seen = Math.max(this.seen, this.from); this.store();
-    this.list = []; this.heard.replaceChildren();
+  private store() {
+    const { all, near } = this.talks;
+    try { localStorage.setItem('chat', String(all.seen)); sessionStorage.setItem('near', JSON.stringify({ place: this.place, list: near.list.slice(-60), seen: near.seen })); } catch { /* приватный режим */ }
+  }
+  /** Перешли на другую ферму: разговор на прошлой остаётся там, здесь он начинается с чистого листа. Общий чат никуда не девается. */
+  private move(place: string, tag: string) {
+    const t = this.talks.near, { keeper } = this.app, old = this.kept?.place === place && performance.now() - this.t0 < 15000 ? this.kept : null, soon = this.early.filter(m => m.here === tag);
+    this.place = place; this.tag = tag; this.early = []; if (old) this.kept = null;                      // страница только что перезагрузилась, а игрок никуда не уходил
+    t.list = old?.list ?? []; t.seen = old?.seen ?? 0; t.mine = []; t.draft = '';
+    keeper.near = t.list.at(-1)?.id ?? Math.floor(keeper.time * 1000);
     for (const c of this.clouds.values()) c.el.remove();
-    this.clouds.clear(); this.mark();
-    if (this.isOpen) this.draw();
+    this.clouds.clear();
+    for (const e of [...this.heard.children]) if (e.classList.contains('near')) e.remove();
+    if (this.kind === 'near') { this.field.value = ''; if (this.isOpen) this.draw(); }
+    this.store(); this.mark();
+    for (const m of soon) this.hear(m);
   }
   /** Пересчитывает непрочитанное. Пока игра свёрнута, число видно и на вкладке браузера. */
   mark() {
-    const last = this.list.at(-1)?.id ?? 0;
-    if (this.isOpen && !document.hidden && last > this.seen) { this.seen = last; this.store(); }
-    this.unread = this.list.filter(m => m.id > this.seen && m.who !== this.app.login && !this.muted(m.who)).length;
+    this.unread = 0;
+    for (const t of Object.values(this.talks)) {
+      const last = t.list.at(-1)?.id ?? 0;
+      if (this.isOpen && t === this.cur && !document.hidden && last > t.seen) { t.seen = last; this.store(); }
+      t.unread = t.list.filter(m => m.id > t.seen && m.who !== this.app.login && !this.muted(m.who)).length;
+      t.count.textContent = t.unread > 99 ? '99+' : String(t.unread); t.count.hidden = !t.unread; this.unread += t.unread;
+    }
     document.title = document.hidden && this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
   }
   /** Новое сообщение ненадолго показывается рядом с кнопкой чата. */
   private peek(m: Say) {
-    const el = h('button', { class: 'said panel', type: 'button', 'data-who': m.who, onclick: () => this.open() }, h('b', { style: `color:${tint(m.who)}` }, m.who), ' ', m.text);
+    const near = m.here !== undefined, el = h('button', { class: 'said panel' + (near ? ' near' : ''), type: 'button', 'data-who': m.who, onclick: () => this.open(near ? 'near' : 'all') }, near && h('small', {}, 'на ферме '), h('b', { style: `color:${tint(m.who)}` }, m.who), ' ', m.text);
     this.heard.append(el);
     while (this.heard.children.length > 3) this.heard.firstElementChild!.remove();
     setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 300); }, 6000 + m.text.length * 40);
@@ -169,20 +202,21 @@ export class Chat {
     const text = this.field.value.trim();
     if (!text) { if (matchMedia('(pointer: fine)').matches) this.close(); return; }
     this.field.value = '';
-    this.send({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, bad: '' });
+    this.send({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, bad: '', ...(this.kind === 'near' ? { here: this.tag } : {}) });
   }
   private async send(p: Mine) {
-    if (!this.mine.includes(p)) this.mine.push(p);
+    const t = this.talks[p.here === undefined ? 'all' : 'near'];
+    if (!t.mine.includes(p)) t.mine.push(p);
     p.bad = ''; this.pending(); this.down();
     try {
-      const r = await post('say', { lease: this.app.keeper.lease, text: p.text, key: p.key }, 9000);
-      if (r.no) p.bad = r.no; else { this.mine = this.mine.filter(q => q !== p); if (r.id) this.hear(r); }
+      const r = await post('say', { lease: this.app.keeper.lease, text: p.text, key: p.key, here: p.here }, 9000);
+      if (r.no) p.bad = r.no; else { t.mine = t.mine.filter(q => q !== p); if (r.id) this.hear(r); }
     } catch { p.bad = 'Не отправлено'; }
     this.pending();
   }
   /** Мои слова в пути. Не дошли - можно повторить или убрать. */
   private pending() {
-    this.tail.replaceChildren(...this.mine.map(p => h('div', { class: 'line me wait' + (p.bad ? ' bad' : '') }, h('p', {}, p.text), p.bad && h('div', { class: 'doing' }, h('small', {}, p.bad), h('button', { class: 'btn small', type: 'button', onclick: () => this.send(p) }, 'Повторить'), h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.mine = this.mine.filter(q => q !== p); this.pending(); } }, 'Убрать')))));
+    this.tail.replaceChildren(...this.cur.mine.map(p => h('div', { class: 'line me wait' + (p.bad ? ' bad' : '') }, h('p', {}, p.text), p.bad && h('div', { class: 'doing' }, h('small', {}, p.bad), h('button', { class: 'btn small', type: 'button', onclick: () => this.send(p) }, 'Повторить'), h('button', { class: 'btn small gray', type: 'button', onclick: () => { const t = this.cur; t.mine = t.mine.filter(q => q !== p); this.pending(); } }, 'Убрать')))));
     if (this.low) this.down();
   }
 
@@ -202,8 +236,8 @@ export class Chat {
     this.clouds.set(id, { el, k, up, till: performance.now() + Math.min(11000, 3500 + text.length * 70), w: el.offsetWidth, h: el.offsetHeight });
   }
   tick() {
-    const v = this.app.g.visit, here = v ? `${v.real ? '@' : ''}${v.name}` : '';
-    if (here !== this.place) { this.place = here; if (performance.now() - this.t0 > 6000) this.clear(); }                // сразу после загрузки страница сама возвращается туда, где игрок был
+    const v = this.app.g.visit, tag = !v ? this.app.login : v.real ? v.name : '*', here = v && !v.real ? '*' + v.name : tag;
+    if (here !== this.place) this.move(here, tag);
     if (!this.clouds.size) return;
     const { w } = this.app, t = performance.now(), z = w.cam.z, put: { x: number; y: number; w: number; h: number }[] = [], all: [Cloud, number, number, number][] = [];
     const phone = document.body.classList.contains('phone'), roof = phone ? this.app.g.visit ? 136 : 80 : 90;      // выше стоят карточка и кнопки
