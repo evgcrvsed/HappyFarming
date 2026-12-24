@@ -181,9 +181,8 @@ export class Ui implements Face {
     if (this.g.visit) return;
     if (!this.seedBox.hidden && !then) { this.seedBox.hidden = true; return; }
     this.shut();
-    const { play } = this.app, s = this.g.s, ids = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= s.level);
-    if (s.tut >= D.TUTORIAL.length) ids.reverse();             // новичку сначала то, что растёт быстрее, а потом сначала новое
-    if (play.crop) { ids.splice(ids.indexOf(play.crop), 1); ids.unshift(play.crop); }
+    const { play } = this.app, s = this.g.s, ids = this.win.byLevel(D.CROPS).filter(([, c]) => c.lvl <= s.level).map(([k]) => k);      // всегда в том же порядке, что в магазине
+    if (s.tut < D.TUTORIAL.length) ids.reverse();              // новичку сначала то, что растёт быстрее
     const next = Object.values(D.CROPS).find(c => c.lvl > s.level);
     this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что посадим?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
       h('div', { class: 'row' }, ids.map(k => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(k === play.crop), onclick: () => {
@@ -192,6 +191,7 @@ export class Ui implements Face {
       } }, icon(this.art, 'item_' + k, 46), h('b', {}, D.CROPS[k].name), h('small', {}, realTime(D.CROPS[k].hours, s.opts.speed)), this.win.price(D.CROPS[k].cost))),
         next && h('div', { class: 'seed soon' }, icon(this.art, 'ui_lock', 30), h('small', {}, `${next.name} с ${next.lvl} уровня`))));
     this.seedBox.hidden = false;
+    this.seedBox.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });      // выбранное видно, даже если оно в конце
   }
   tip(lines: string[] | null, x = 0, y = 0, stay = false) {
     const t = this.tipEl;

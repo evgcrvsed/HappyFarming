@@ -108,7 +108,7 @@ export class Windows {
     return h('article', { class: 'item' + (lock ? ' locked' : '') }, h('h3', {}, name), icon(this.art, pic, size, size), h('div', { class: 'lines' }, lines.map(l => l && h('div', {}, l))), h('div', { class: 'foot' }, lock ? h('div', { class: 'lockline' }, icon(this.art, 'ui_lock', 20), `с ${lock} уровня`) : foot));
   }
   /** Сначала доступное, новое сверху; потом то, что откроется следующим. */
-  private byLevel<T extends { lvl: number }>(o: Record<string, T>): [string, T][] {
+  byLevel<T extends { lvl: number }>(o: Record<string, T>): [string, T][] {
     const all = Object.entries(o).sort((a, b) => a[1].lvl - b[1].lvl), lvl = this.g.s.level;
     return [...all.filter(x => x[1].lvl <= lvl).reverse(), ...all.filter(x => x[1].lvl > lvl)];
   }
