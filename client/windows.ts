@@ -363,9 +363,11 @@ export class Windows {
   /** Что открывается на этом уровне. */
   unlocked(lvl: number): [string, string][] {
     const out: [string, string][] = Object.entries(D.CROPS).filter(([, c]) => c.lvl === lvl).map(([k, c]) => ['item_' + k, c.name]);
-    for (const kind of ['tree', 'animal', 'build', 'decor'] as const) for (const [k, i] of Object.entries(table(kind))) if (i.lvl === lvl && i.cost) out.push([thingPic(this.art, kind, k), i.name]);
+    const things = (kind: 'tree' | 'animal' | 'build' | 'decor') => { for (const [k, i] of Object.entries(table(kind))) if (i.lvl === lvl && i.cost) out.push([thingPic(this.art, kind, k), i.name]); };
+    things('tree'); things('animal'); things('build');
     for (const [k, t] of Object.entries(D.TRACTORS)) if (t.lvl === lvl) out.push([`pic_tractor_${k}`, t.name]);
     if (lvl > 1 && LEVEL.includes(lvl)) out.push(['ui_stylist', 'Новая одежда']);
+    things('decor');                                                          // украшения последними: на плашке уровня помещается не всё
     return out;
   }
   private level(lvl: number): [Kid, Kid?, Kid?] {

@@ -13,7 +13,7 @@ set -Eeuo pipefail
 
 REPO="${FERMA_REPO:-https://github.com/evgcrvsed/HappyFarming.git}"
 BRANCH="${FERMA_BRANCH:-main}"
-unset PORT DOMAIN HTTPS DB_PASSWORD COMPOSE_PROJECT_NAME        # настройки берём только из файла .env: переменные сервера с такими именами их подменяли бы
+unset PORT DOMAIN HTTPS DB_PASSWORD COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES        # настройки берём только из файла .env: переменные сервера с такими именами их подменяли бы
 
 # печать не должна останавливать работу: окно могли закрыть, а игру надо доделать
 say()  { printf '\033[1;32m%s\033[0m\n' "$*" 2>/dev/null || true; }
@@ -93,6 +93,7 @@ get() { local f; f="$(base)/.env"; [ -f "$f" ] && sed -n "s/^$1=//p" "$f" | tail
 put() {
   local f; f="$(base)/.env"; touch "$f"
   { grep -v "^$1=" "$f" || true; [ -z "$2" ] || echo "$1=$2"; } >"$f.new" 2>/dev/null && mv "$f.new" "$f" || { rm -f "$f.new"; fail "Не могу записать настройки в $f. $(why)"; }
+  [ "$1" != DOMAIN ] || put COMPOSE_PROFILES "${2:+https}"     # вместе с доменом включается и контейнер https
 }
 
 # ------------------------------------------------------------ скачать игру
@@ -105,7 +106,7 @@ g() {                                                          # git с серв
 r() { g -C "$dir" --git-dir=.git "$@"; }                       # только эта папка: без --git-dir при сломанном .git git берётся за чужой репозиторий вокруг
 why() {                                                        # почему не вышло записать или скачать: чаще всего кончилось место
   local free; free="$(df -Pk "$here" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')"
-  if [ "${free:-9999}" -lt 500 ]; then echo "На диске сервера осталось $free МБ, а нужно хотя бы 500. Освободите место и запустите скрипт ещё раз."
+  if [ "${free:-9999}" -lt 1000 ]; then echo "На диске сервера осталось $free МБ, а нужно хотя бы 1000. Освободите место и запустите скрипт ещё раз."
   else echo "Проверьте интернет на сервере и запустите скрипт ещё раз."; fi
 }
 clone() { rm -rf "$dir.new"; g clone --quiet --depth 1 --branch "$BRANCH" "$REPO" "$dir.new"; }
@@ -276,7 +277,7 @@ main() {
   find_compose
 
   if [ -z "${FERMA_FRESH:-}" ]; then
-    if [ -d "$dir/.git" ]; then say "Скачиваю последнюю версию с GitHub…"; else say "Скачиваю игру с GitHub, это около 100 МБ…"; fi
+    if [ -d "$dir/.git" ]; then say "Скачиваю последнюю версию с GitHub…"; else say "Скачиваю игру с GitHub, это около 200 МБ…"; fi
     download
     if [ "$dir" != "$here" ] && ! cmp -s "$dir/ferma.sh" "$here/ferma.sh" && bash -n "$dir/ferma.sh" 2>/dev/null; then   # сам скрипт тоже обновляется, но только целый
       cp "$dir/ferma.sh" "$here/ferma.sh.new" && chmod +x "$here/ferma.sh.new" && mv "$here/ferma.sh.new" "$here/ferma.sh"
@@ -289,6 +290,7 @@ main() {
   was="$(get DOMAIN)"
   if [ -n "$arg" ] && [ ! -f "$arg" ]; then put DOMAIN "$arg"; port="$(get PORT)"; [ "$arg" = "$was" ] || put PORT "${port##*:}"; fi      # пока новый домен не заработал, игра открыта по порту
   choose_port; tidy
+  put COMPOSE_FILE compose.server.yaml; put COMPOSE_PROFILES "$([ -z "$(get DOMAIN)" ] || echo https)"        # чтобы и простые команды docker compose в этой папке брали вариант для сервера
   local farms=""                                               # пусто: первая установка, ферм ещё нет
   if "${D[@]}" volume inspect ferma_db >/dev/null 2>&1; then
     if db_up; then farms="$(compose exec -T db psql -U ferma -d ferma -Atc 'select count(*) from users' 2>/dev/null </dev/null || echo 0)"

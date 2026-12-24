@@ -53,6 +53,7 @@ export class App {
     this.scene(); w.load(); w.resize(); w.fit();                                  // пока игра качалась, телефон могли повернуть
     if (this.g.s.tut < D.TUTORIAL.length && document.body.matches('.phone:not(.tall)')) w.pan(Math.min(165, innerWidth * .22), 0);      // на лежащем телефоне грядки не должны прятаться под словами Ивана
     this.play.bind(w.r.canvas);
+    w.r.canvas.addEventListener('webglcontextrestored', () => setTimeout(() => this.ui.look(), 700));                          // видеокарту сбросило: лицо в карточке рисуем заново
     document.body.append(this.veil);
     this.snd.opts = this.g.s.opts; this.snd.loud(this.local.vol);
     keeper.onTalk = (ev, d) => {

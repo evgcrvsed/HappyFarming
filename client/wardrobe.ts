@@ -219,7 +219,7 @@ export class Wardrobe {
     this.colors(show); this.offer();
   }
   private draw(t: Tile) {
-    const d = this.shown, now = d.wear[t.w.slot], color = (now?.[0] === t.w.id ? now[1] : this.g.s.dyes[t.w.key]) || paintOf(d, t.w), ink = t.w.slot === 'eyes' ? color + JSON.stringify({ ...d, wear: 0 }) : color;
+    const d = this.shown, now = [d, this.g.self!].map(q => q.wear[t.w.slot]).find(q => q?.[0] === t.w.id), color = (now ? now[1] : this.g.s.dyes[t.w.key]) || paintOf(d, t.w), ink = t.w.slot === 'eyes' ? color + JSON.stringify({ ...d, wear: 0 }) : color;
     if (ink === t.ink) return;
     t.ink = ink; this.closet.draw(t.pic, t.w, d, color || undefined);                                                  // у глаз, кроме радужки, бывают ресницы: их цвет closet берёт у самого человека
   }
@@ -241,7 +241,7 @@ export class Wardrobe {
     wheel.classList.toggle('on', mine); wheel.style.setProperty('--c', mine ? '#' + now : 'transparent');
     this.own.disabled = !w; if (document.activeElement !== this.own && (now || lash)) this.own.value = '#' + (now || LASHES[1][0]);
     const tone = w && toneOf(w), fit = this.fit?.w.slot === this.slot ? this.fit : null;
-    this.reset.disabled = !w || (lash ? !d.lash : fit ? !fit.color : tone ? d[tone] === this.g.factory(w) : !d.wear[this.slot]?.[1]);
+    this.reset.disabled = !w || (lash ? !d.lash : fit ? !fit.color : (tone ? d[tone] : d.wear[this.slot]?.[1] ?? '') === this.g.factory(w));
     const key = this.slot + (w?.id ?? '') + kind;
     if (mark && key !== this.markOf) { const r = mark.offsetLeft - (e.dyes.clientWidth - mark.offsetWidth) / 2; e.dyes.scrollLeft = Math.max(0, r); }      // выбрали другую вещь: показываем её цвет
     this.markOf = key;

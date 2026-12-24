@@ -301,15 +301,15 @@ export class Ui implements Face {
     else if (e.t === 'advice') this.advise(e.id);
     else if (e.t === 'gain') this.fly('item_' + e.item, e.x, e.y, this.storeButton);
     else if (e.t === 'coins') for (let i = 0; i < Math.min(5, e.n); i++) this.fly('ui_coin', e.x + (i - 2) * .16, e.y - (i % 2) * .2, this.e.goldBox, 24, i * 70);
-    else if (e.t === 'level') this.levelUp(e.level);
+    else if (e.t === 'level') { this.levelUp(e.level); this.toolChanged(); }                                   // с уровнем открывается и техника
     else if (e.t === 'tut') { this.greeted = ''; this.advice = ''; this.idle = 0; this.tutorial(e.done >= D.TUTORIAL.length); }
     if (e.t === 'money' || e.t === 'level') this.refresh();
   }
   private levelUp(lvl: number) {
     this.calm = this.t + 1.8;                                                  // сначала праздник, потом окно Ивана
-    const el = this.e.level, news = this.win.unlocked(lvl).slice(0, 5);
+    const el = this.e.level, all = this.win.unlocked(lvl), room = document.body.classList.contains('phone') ? 4 : 5, news = all.slice(0, all.length > room ? room - 1 : room), more = all.length - news.length;
     el.replaceChildren(h('div', { class: 'big' }, icon(this.art, 'ui_heart', 92), h('b', {}, lvl)),
-      h('div', { class: 'txt' }, h('strong', {}, 'Новый уровень!'), h('span', { class: 'gifts' }, this.win.price(50 * lvl), this.win.price(1, true)), news.length ? h('div', { class: 'news' }, news.map(([pic, name]) => h('figure', {}, icon(this.art, pic, 40), h('figcaption', {}, name)))) : null));
+      h('div', { class: 'txt' }, h('strong', {}, 'Новый уровень!'), h('span', { class: 'gifts' }, this.win.price(50 * lvl), this.win.price(1, true)), news.length ? h('div', { class: 'news' }, news.map(([pic, name]) => h('figure', {}, icon(this.art, pic, 40), h('figcaption', {}, name))), more ? h('figure', { class: 'rest' }, h('b', {}, `+${more}`), h('figcaption', {}, 'и ещё')) : null) : null));
     el.hidden = false; el.onclick = () => { el.hidden = true; this.open('level', lvl); };
     el.animate([{ transform: 'translate(-50%,-30px) scale(.7)', opacity: 0 }, { transform: 'translate(-50%,4px) scale(1.04)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
     clearTimeout(this.levelT); this.levelT = window.setTimeout(() => { el.hidden = true; }, 6500);

@@ -771,10 +771,10 @@ export class Game {
   /** Ходить своим человеком или прежним фермером. Собранный человек не пропадает, к нему можно вернуться. */
   setOwn(on: boolean) { const { look } = this.s; this.s.look = { ...look, own: on, doll: look.doll ?? fromLook(look) }; this.touch(); }
   private dice: Doll['wear'] = {};             // что надел случайный облик: эти цвета выбрал не игрок
-  /** Меняет облик. Цвета снятых вещей запоминаем: наденет снова, и они будут такими же. whole - меняется весь облик сразу, тогда цвета от случайного не запоминаем, иначе они стёрли бы те, что игрок выбрал сам. Каждый раз это новый объект: по нему видно, что облик сменился. */
+  /** Меняет облик. Цвета снятых вещей запоминаем: наденет снова, и они будут такими же. whole - меняется весь облик сразу: запоминаем цвета всех вещей, даже если та же вещь осталась, а цвета от случайного нет, иначе они стёрли бы те, что игрок выбрал сам. Каждый раз это новый объект: по нему видно, что облик сменился. */
   private restyle(d: Doll, whole = false): true {
     const { look, dyes } = this.s;
-    for (const [s, was] of Object.entries(look.doll?.wear ?? {})) if (was && was[0] !== d.wear[s as Slot]?.[0] && !(whole && was === this.dice[s as Slot])) { const k = `${s}/${was[0]}`; if (was[1]) dyes[k] = was[1]; else delete dyes[k]; }
+    for (const [s, was] of Object.entries(look.doll?.wear ?? {})) { const now = d.wear[s as Slot]; if (was && (whole ? was !== this.dice[s as Slot] : was[0] !== now?.[0])) { const k = `${s}/${was[0]}`; if (was[1]) dyes[k] = was[1]; else delete dyes[k]; } }
     this.s.look = { ...look, doll: d };
     this.touch();
     return true;
@@ -789,12 +789,12 @@ export class Game {
   }
   /** Снимает всю одежду, остаются лицо, волосы и домашнее. */
   undress(): boolean { const d = this.self; return !!d && this.restyle({ ...d, wear: Object.fromEntries(BARE.filter(s => d.wear[s]).map(s => [s, d.wear[s]])) }, true); }
-  /** Заводской цвет вещи. У кожи, волос и глаз это тот, с которым человека собрали. */
-  factory(w: Wear): string { const t = toneOf(w); return t ? fromLook(this.s.look)[t] : ''; }
-  /** Красит то, что надето на это место. Без цвета - как было с завода. */
+  /** Каким цвет был сначала. У кожи, волос, глаз и первой одежды он как у прежнего фермера, с которого собрали человека, у остальных вещей заводской, это пустая строка. */
+  factory(w: Wear): string { const d = fromLook(this.s.look), t = toneOf(w), on = d.wear[w.slot]; return t ? d[t] : on?.[0] === w.id ? on[1] ?? '' : ''; }
+  /** Красит то, что надето на это место. Без цвета - как было сначала. */
   dye(s: Slot, color = ''): boolean {
     const d = this.self, w = d && worn(d, s);
-    return !!w && (!color || isHex(color)) && this.restyle(dressed(d, w, color && (color !== w.color || w.paint !== '*') ? color : this.factory(w)));
+    return !!w && (!color || isHex(color)) && this.restyle(dressed(d, w, !color ? this.factory(w) : color === w.color && w.paint === '*' ? '' : color));
   }
   /** Цвет ресниц. Без цвета - как нарисованы. */
   lash(color = ''): boolean { const d = this.self; if (!d || color && !isHex(color)) return false; const { lash: _, ...rest } = d; return this.restyle(color ? { ...rest, lash: color } : rest); }

@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
 CELL, SHEET = 320, 1280
 FOOT = (160, 300)                      # куда в клетке приходится точка между стопами
 PITCH = np.radians(12)
@@ -160,7 +160,7 @@ def main():
     big = np.zeros((SHEET, SHEET, 3))
     for v, rows in (("f", (0, 2)), ("b", (1, 3))):
         val, a, z = render(v, CELL, CELL, 0, 0)
-        Image.fromarray(np.uint8(np.stack([val * 255, a * 255], -1) + .5), "LA").save(out("web", "art", "doll", f"{v}.png"), optimize=True)
+        Image.fromarray(np.uint8(np.stack([val * 255, a * 255], -1) + .5), "LA").save(out("art", "doll", f"{v}.png"), optimize=True)
         for r in rows:
             for c in range(4):
                 big[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = colour(val, a)
@@ -168,7 +168,7 @@ def main():
     hx, hy, _ = flat(J["head"], "f", True)
     ox, oy = hx[0] - CELL / 2 / HEAD_K, hy[0] - (CELL / 2 - 6) / HEAD_K
     val, a, _ = render("f", CELL, CELL, ox, oy, HEAD_K, body=False)
-    Image.fromarray(np.uint8(np.stack([val * 255, a * 255], -1) + .5), "LA").save(out("web", "art", "doll", "h.png"), optimize=True)
+    Image.fromarray(np.uint8(np.stack([val * 255, a * 255], -1) + .5), "LA").save(out("art", "doll", "h.png"), optimize=True)
     save(np.tile(colour(val, a), (4, 4, 1)), out("art", "sheets", "head.png"))
 
     on = lambda az, el, r=45: J["head"] + r * np.array((np.sin(np.radians(az)) * np.cos(np.radians(el)), np.sin(np.radians(el)), np.cos(np.radians(az)) * np.cos(np.radians(el))))
@@ -176,7 +176,7 @@ def main():
     r1 = lambda a: [round(float(x), 2) for x in a]
     plan = dict(cell=CELL, foot=FOOT, pitch=12, view={v: [round(float(np.degrees(x)), 1) for x in a] for v, a in VIEW.items()},
                 close=dict(k=HEAD_K, x=round(float(ox), 2), y=round(float(oy), 2)), joints={k: r1(p) for k, p in J.items()}, spots={k: r1(p) for k, p in spots.items()})
-    with open(out("web", "shared", "doll.json"), "w", encoding="utf-8", newline="\n") as f:
+    with open(out("shared", "doll.json"), "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).replace('},"', '},\n"').replace('],"', '], "') + "\n")
     print("манекен готов")
 

@@ -276,10 +276,10 @@ const leg = (view: View, q: 'l' | 'r'): Bind => {
   const l = LIMBS[view][q === 'l' ? 'll' : 'lr'], t = BONE[`th${q}`], s0 = BONE[`sh${q}`], f = BONE[`ft${q}`];
   return (x, y) => { const { s } = near(l, x, y), a = soft((s + 8) / 22), k = soft((s - l.at[1] + 9) / 18), n = soft((s - l.at[2] + 5) / 10); if (a < 1) hold(BONE.pelvis, 1 - a, t, a); else hold(t, 1 - k, s0, k * (1 - n), f, n); };
 };
-/** Тело и всё, что на нём висит: грудь, таз, а ниже пояса ткань понемногу идёт за бёдрами. */
-const trunk = (view: View): Bind => (x, y) => {
+/** Тело и всё, что на нём висит: грудь, таз, а ниже пояса ткань понемногу идёт за бёдрами. firm - круглый костюм: он держит форму и за бёдрами тянется только у самого низа, на этой высоте. */
+const trunk = (view: View, firm = 0): Bind => (x, y) => {
   if (y < 222) { const c = soft((218 - y) / 32); hold(BONE.chest, c, BONE.pelvis, 1 - c); return; }
-  const d = x - 160, k = soft(Math.abs(d) / 24) * soft((y - 224) / 46) * .72, right = d > 0;
+  const d = x - 160, k = soft(Math.abs(d) / 24) * soft((y - 224) / 46) * (firm ? .12 + .38 * soft((y - firm + 9) / 9) : .72), right = d > 0;
   hold(BONE.pelvis, 1 - k, BONE[right === (view === 'f') ? 'thl' : 'thr'], k);
 };
 /** Голова, а длинные волосы и борода ниже плеч ложатся на грудь. */
@@ -299,7 +299,7 @@ export interface Suit {
   /** Накидка поверх рук. */
   cloak: boolean;
   /** Кто сейчас показывает этот костюм и чем: когда никого не осталось, картинку с видеокарты убирают. */
-  users: Map<string, { n: number; pic: unknown; free: () => void }>;
+  users: Map<string, { n: number; pic: unknown; free: () => void; of?: unknown }>;
 }
 interface Part { name: string; k: number; x: number; y: number; w: number; h: number; step: number; bind: Bind | null; sway: number; fast: number; draw: (g: Ink) => void; u: number; v: number }
 /** Вещь в костюме. y0 и y1 - какая её часть видна: остальное закрыто другими вещами и только торчало бы по краям. */
@@ -320,7 +320,7 @@ export const TOOLS = ['shovel', 'can', 'bag', 'full', 'apple'] as const;
 /** По каким картинкам собирается человек. */
 export const keysOf = (d: Doll): string[] => [...Object.entries(d.wear).map(([s, w]) => `${s}/${w![0]}`), ...TOOLS.map(t => 'hold/' + t)];
 
-let pad: [HTMLCanvasElement, Ink] | null = null, lock: [HTMLCanvasElement, Ink] | null = null, tiny: [HTMLCanvasElement, Ink] | null = null;
+let pad: [HTMLCanvasElement, Ink] | null = null, lock: [HTMLCanvasElement, Ink] | null = null, tiny: [HTMLCanvasElement, Ink] | null = null, bits: [HTMLCanvasElement, Ink] | null = null;
 
 /** Что из чего собрать: список кусков и как каждый нарисовать. */
 function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: boolean } {
@@ -366,8 +366,8 @@ function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: bool
   };
   /** Стирает голову. neck - шею под подбородком оставить. */
   const behead = (g: Ink, neck: boolean) => { g.save(); g.globalCompositeOperation = 'destination-out'; if (neck) { g.beginPath(); g.ellipse(HX, HY, 43, 43.5, 0, 0, 7); g.fill(); g.beginPath(); g.rect(0, 0, 140, 330); g.rect(180, 0, 140, 330); g.clip(); } g.beginPath(); g.ellipse(HX, HY, 50, 50.5, 0, 0, 7); g.fill(); g.restore(); };
-  /** Там, где вещь закрывала рука или тело, на картинке дырка. Заполняем всё, куда не пролез бы круг радиусом r клеток: дырка пропадёт, а наружный край не раздуется. Цвет берём у ближайшей ткани или готовый - paint. curtain - ещё и всё между левым и правым краем: волосы за спиной сплошные. */
-  const mend = (g: Ink, [x, y, w, h]: Rect, name: string, mask: HTMLCanvasElement, r: number, paint?: number[], curtain = false) => {
+  /** Там, где вещь закрывала рука или тело, на картинке дырка. Заполняем всё, куда не пролез бы круг радиусом r клеток: дырка пропадёт, а наружный край не раздуется. Цвет берём у ближайшей ткани или готовый - paint. curtain - ещё и всё между левым и правым краем: волосы за спиной сплошные. bar - клетки рукава: их цвет для бока не годится. */
+  const mend = (g: Ink, [x, y, w, h]: Rect, name: string, mask: HTMLCanvasElement, r: number, paint?: number[], curtain = false, bar: Uint8Array | null = null) => {
     const p = parts.find(q => q.name === name)!, W = Math.ceil(w / 4), H = Math.ceil(h / 4), [c, s] = tiny ??= sheet(84, 84), pad = Math.ceil(r) + 2, BW = W + pad * 2, N = BW * (H + pad * 2), at = (i: number, j: number) => (j + pad) * BW + i + pad;
     s.clearRect(0, 0, 84, 84); s.drawImage(mask, (FX - x) / 4, (FY - y) / 4, FW * STEP / 4, FH * STEP / 4); const m = s.getImageData(0, 0, W, H).data;
     s.clearRect(0, 0, 84, 84); s.drawImage(g.canvas, p.u, p.v, w * p.k, h * p.k, 0, 0, w / 4, h / 4); const im = s.getImageData(0, 0, W, H), q = im.data;
@@ -376,11 +376,12 @@ function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: bool
     const spread = (a: Int32Array) => { for (const dir of [1, -1]) for (let t = 0, i = dir > 0 ? 0 : N - 1; t < N; t++, i += dir) for (const o of [1, BW, BW + 1, BW - 1]) { const k = a[i - o * dir] ?? -1; if (k >= 0 && far(i, k) < far(i, a[i])) a[i] = k; } return a; };
     const cloth = new Int32Array(N).fill(-1), free = new Int32Array(N).fill(-1), a = new Float32Array(N * 4), b = new Float32Array(N * 4), fill = new Float32Array(N);
     for (let j = 0; j < H; j++) { let lo = W, hi = -1; for (let i = 0; i < W; i++) if (q[(j * W + i) * 4 + 3] > 128) { cloth[at(i, j)] = at(i, j); lo = Math.min(lo, i); hi = i; } if (curtain) for (let i = lo; i < hi; i++) fill[at(i, j)] = 1; }
-    spread(cloth);
+    const ink = bar ? cloth.map(k => k >= 0 && close(bar, Math.floor((y + ((k / BW | 0) - pad + .5) * 4 - FY) / STEP) * FW + Math.floor((x + (k % BW - pad + .5) * 4 - FX) / STEP)) ? -1 : k) : cloth;
+    spread(cloth); if (bar) spread(ink);
     for (let i = 0; i < N; i++) if (far(i, cloth[i]) > r * r) free[i] = i;
     spread(free);
     for (let i = 0; i < N; i++) {
-      const v = fill[i] = fill[i] || soft(Math.min(r + 2, Math.sqrt(far(i, free[i]))) - r + .4), k = cloth[i];
+      const v = fill[i] = fill[i] || soft(Math.min(r + 2, Math.sqrt(far(i, free[i]))) - r + .4), k = ink[i];
       if (k >= 0 && v > 0) { const o = (((k / BW | 0) - pad) * W + k % BW - pad) * 4; for (let e = 0; e < 3; e++) a[i * 4 + e] = q[o + e]; a[i * 4 + 3] = 1; }
     }
     const blur = (from: Float32Array, to: Float32Array, step: number) => { for (let i = step * 2; i < N - step * 2; i++) for (let e = 0; e < 4; e++) { const o = i * 4 + e, d = step * 4; to[o] = (from[o - d * 2] + from[o - d] + from[o] + from[o + d] + from[o + d * 2]) / 5; } };
@@ -388,6 +389,24 @@ function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: bool
     for (let j = 0, o = 0; j < H; j++) for (let i = 0; i < W; i++, o += 4) { const k = at(i, j), t = a[k * 4 + 3]; for (let e = 0; e < 3; e++) q[o + e] = paint ? paint[e] : t > .01 ? a[k * 4 + e] / t * .96 : 0; q[o + 3] = fill[k] * m[o + 3]; }
     s.putImageData(im, 0, 0);
     g.save(); g.globalCompositeOperation = 'destination-over'; g.drawImage(c, 0, 0, W, H, x, y, W * 4, H * 4); g.restore();
+  };
+
+  /** Рядом с ладонью от бока иногда отстаёт крошка ткани, и вместе с рукой она летала бы по воздуху сама. Оставляем то, что держится за руку. */
+  const crumbs = (g: Ink, [x, y, w, h]: Rect, name: string) => {
+    const p = parts.find(q => q.name === name)!, W = Math.ceil(w / 2), H = Math.ceil(h / 2), [c, s] = bits ??= sheet(162, 164);
+    s.clearRect(0, 0, 162, 164); s.drawImage(g.canvas, p.u, p.v, w * p.k, h * p.k, 0, 0, w / 2, h / 2);
+    const im = s.getImageData(0, 0, W, H), a = im.data, mark = new Uint8Array(W * H), size = [0]; let main = 0;
+    for (let i = 0; i < W * H; i++) {
+      if (mark[i] || a[i * 4 + 3] < 24) continue;
+      const n = size.push(0) - 1, q = [i]; mark[i] = n;
+      for (let k = q.pop(); k !== undefined; k = q.pop()) { size[n]++; const u = k % W; for (const o of [u && k - 1, u < W - 1 && k + 1, k - W, k + W]) if (o !== false && o >= 0 && o < W * H && !mark[o] && a[o * 4 + 3] >= 24) { mark[o] = n; q.push(o); } }
+      if (!main || size[n] > size[main]) main = n;
+      if (n > 250) return;
+    }
+    const crumb = (i: number) => mark[i] > 0 && mark[i] !== main && size[mark[i]] < size[main] * .06; let any = false;
+    for (let j = 0, i = 0; j < H; j++) for (let u = 0; u < W; u++, i++) { const hit = mark[i] !== main && (crumb(i) || u > 0 && crumb(i - 1) || u < W - 1 && crumb(i + 1) || j > 0 && crumb(i - W) || j < H - 1 && crumb(i + W)); a[i * 4 + 3] = hit ? 255 : 0; any ||= hit; }
+    if (!any) return;
+    s.putImageData(im, 0, 0); g.save(); g.globalCompositeOperation = 'destination-out'; g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, W, H, x, y, W * 2, H * 2); g.restore();
   };
 
   // ---- что из-под чего видно
@@ -431,19 +450,19 @@ function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: bool
     mend(g, R, 'torso', stencil(view, 'hole'), 4);
   });
   /** Кусок, который висит на теле целиком: платье, пояс, верхняя одежда. */
-  const hang = (name: string, list: Layer[], whole = false) => add(name, frame(list), trunk(view), 11, (g, R) => {
+  const hang = (name: string, list: Layer[], whole = false) => add(name, frame(list), trunk(view, list.find(v => v.s.tint)?.s.skirt), 11, (g, R) => {
     for (const v of list) {
       if (whole) lay(g, v);
       else through(g, R, [stencil(view, 'trunk', v.slot === 'bottom' ? null : v.s)], s => { s.save(); if (v.s.legs && list === gown) { s.beginPath(); s.rect(0, 0, 320, v.s.skirt + 2); s.clip(); } lay(s, v); s.restore(); });
     }
     const round = list.find(v => v.s.tint);
-    if (!whole) mend(g, R, name, stencil(view, 'hole', round?.s ?? PLAIN), round ? 14 : 7);
+    if (!whole) mend(g, R, name, stencil(view, 'hole', round?.s ?? PLAIN), round ? 14 : 7, undefined, false, round?.s.tint);
   });
   if (gown.length) hang('gown', gown);
   if (L.belt) hang('belt', [L.belt], true);
   if (L.outer) hang('coat', [L.outer], cloak);
 
-  const strap = !back && L.back?.cut ? L.back : null;
+  const strap = !back && !cloak && L.back?.cut ? L.back : null;          // под накидкой лямок не видно
   if (strap) add('strap', frame([strap], [100, 146, 120, 66]), trunk(view), 11, (g, R) => through(g, R, [stencil(view, 'strap'), stencil(view, 'trunk', BARE)], s => lay(s, strap)));
   for (const q of ['r', 'l'] as const) {
     const l = LIMBS[view][q === 'l' ? 'al' : 'ar'], n = q === 'l' ? 0 : 1, right = l.x[3] > 160, x0 = Math.min(l.x[0], l.x[3]), side: Rect = right ? [160, 0, 160, 324] : [0, 0, 160, 324];
@@ -453,6 +472,7 @@ function plan(d: Doll, view: View, closet: Closet): { parts: Part[]; cloak: bool
     add('arm' + q.toUpperCase(), r, arm(view, q), 8, (g, R) => {
       for (const v of sleeves) { through(g, R, [stencil(view, q, v.slot !== 'skin' ? v.s : cloth.some(u => u.s.reach[n] > 20) ? SLEEVED : BARE)], s => lay(s, v)); if (v.slot === 'skin') behead(g, false); }
       if (strap) through(g, R, [stencil(view, q, BARE), stencil(view, 'strap')], s => lay(s, strap));
+      crumbs(g, R, 'arm' + q.toUpperCase());
       if (L.gloves) { g.save(); g.beginPath(); g.rect(...side); g.clip(); lay(g, L.gloves); g.restore(); }
       if (L.wrist?.cut && q === 'l') { const it = L.wrist.cut, k = cloth.some(v => v.s.reach[0] > LONG) ? 1.16 : 1; g.save(); g.translate(l.x[2], l.y[2]); g.rotate(Math.atan2(l.x[1] - l.x[2], l.y[2] - l.y[1])); g.drawImage(it.pic, it.x * k, it.y * k - 1, it.w * k, it.h * k); g.restore(); }
     });

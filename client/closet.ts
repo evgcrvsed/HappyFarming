@@ -83,13 +83,17 @@ export function dye(px: ImageData, paint: Paint, color: string, lash = '', lids 
 /** Глаза с веками. */
 const LIDS = new Set(['eyes/sleepy', 'eyes/tired']);
 
+/** Через сколько миллисекунд пробовать ещё раз, если картинка не загрузилась. Последнее число повторяется, пока она не придёт. */
+const AGAIN = [300, 1000, 2000, 3000, 5000, 10000, 30000];
+
 /** Картинки вещей: список приходит с сервера, сами картинки грузятся по одной, когда понадобились. */
 export class Closet {
-  /** Растёт, когда список вещей сменился: по нему куклы понимают, что пора собраться заново. */
+  /** Растёт, когда сменился список вещей или догрузилась картинка, без которой уже обошлись: по нему куклы понимают, что пора собраться заново. */
   turn = 0;
   private v = ''; private items: Record<string, Entry> = {};
   private subs = new Set<() => void>();
-  private pics = new Map<string, HTMLImageElement>(); private wait = new Map<string, Promise<void>>(); private bad = new Map<string, number>();
+  private pics = new Map<string, HTMLImageElement>(); private wait = new Map<string, Promise<void>>(); private live = new Set<string>();
+  private lost = new Set<string>(); private soon = 0;                      // картинки, которых уже не ждём, и часы, по которым всех переоденем, когда они всё-таки придут
   private cuts = new Map<string, Cut | null>();
   private asked = new WeakMap<HTMLCanvasElement, string>();
 
@@ -103,8 +107,8 @@ export class Closet {
       const d = await r.json() as { v: string; items: Record<string, Entry> };
       if (this.v !== v) return;
       this.items = d.items; this.full = Object.keys(d.items).length > 0; this.cuts.clear(); this.turn++;
-      const live = new Set(Object.values(d.items).map(q => q[0]));
-      for (const f of [...this.pics.keys()]) if (!live.has(f)) this.pics.delete(f);
+      this.live = new Set(Object.values(d.items).map(q => q[0]));
+      for (const m of [this.pics, this.lost]) for (const f of [...m.keys()]) if (!this.live.has(f)) m.delete(f);
       for (const f of this.subs) f();
     } catch (e) { if (this.v === v) { this.v = old; console.warn('список одежды', e); setTimeout(() => { if (this.v === old) this.load(v); }, 8000); } }
   }
@@ -116,19 +120,27 @@ export class Closet {
   /** Позвать, когда появились новые картинки. Возвращает отписку. */
   onChange(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }
 
-  /** Загружены ли картинки этих вещей. Ненарисованные не ждём. */
-  ready(keys: string[]) { return keys.every(k => { const e = this.items[k]; return !e || this.pics.has(e[0]) || (this.bad.get(e[0]) ?? 0) > 2; }); }
+  /** Загружены ли картинки этих вещей. Ненарисованные не ждём. Вещь, которая никак не грузится, пропускаем: придёт позже. Но без кожи и домашнего человека не показываем. */
+  ready(keys: string[]) { return keys.every(k => { const e = this.items[k]; return !e || this.pics.has(e[0]) || !this.soon && this.lost.has(e[0]) && !/^(skin|under)\//.test(k); }); }
   /** Загружает картинки вещей. Не дождались одной - остальные всё равно покажем. */
   async need(keys: string[]) { await Promise.all(keys.map(k => this.items[k] ? this.fetch(this.items[k][0]) : undefined)); }
   private fetch(file: string): Promise<void> {
-    if (this.pics.has(file)) return Promise.resolve();
+    if (this.pics.has(file) || this.lost.has(file)) return Promise.resolve();
     let p = this.wait.get(file);
-    if (!p) {
-      const im = new Image(); im.src = '/art/wear/' + file;
-      p = im.decode().then(() => { this.pics.set(file, im); this.bad.delete(file); }, () => { this.bad.set(file, (this.bad.get(file) ?? 0) + 1); }).finally(() => this.wait.delete(file));
-      this.wait.set(file, p);
-    }
+    if (!p) this.wait.set(file, p = new Promise(done => this.bring(file, 0, () => { this.wait.delete(file); done(); })));
     return p;
+  }
+  /** Одна попытка загрузить картинку. После третьей неудачи её перестают ждать, а сами попытки идут дальше, всё реже. */
+  private bring(file: string, n: number, done: () => void) {
+    const im = new Image(); im.src = '/art/wear/' + file;
+    im.decode().then(() => {
+      this.pics.set(file, im); done();
+      if (this.lost.delete(file)) { clearTimeout(this.soon); this.soon = window.setTimeout(() => { this.soon = 0; this.turn++; for (const f of this.subs) f(); }, 250); }      // кого-то уже одели без неё
+    }, () => {
+      if (n === 2 && this.live.has(file)) this.lost.add(file);
+      if (n >= 2 || !this.live.has(file)) done();
+      if (this.live.has(file)) setTimeout(() => this.bring(file, n + 1, done), AGAIN[Math.min(n, AGAIN.length - 1)]);
+    });
   }
   /** Какие стороны у вещи нарисованы. */
   sides(key: string): [front: boolean, back: boolean] { const e = this.items[key]; return e ? [!!e[1], !!e[2]] : [false, false]; }

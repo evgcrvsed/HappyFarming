@@ -96,7 +96,7 @@ export class Puppet {
     } else {
       draw(act); arms(false, true); arms(false); draw(f.legL ? 'legR' : 'legL'); draw(f.legL ? 'legL' : 'legR'); draw('torso'); draw('gown'); draw('belt');
       if (hide) { if (f.armR && !f.overR) draw('armR'); if (f.armL && !f.overL) draw('armL'); }
-      draw('coat'); if (act === 'bag') draw('strip'); arms(true); draw('neckLow'); draw('neckTop'); draw('tail'); draw('back'); draw('locks'); draw('head'); arms(true, true);
+      draw('coat'); if (act === 'bag') draw('strip'); arms(true); arms(true, true); draw('neckLow'); draw('neckTop'); draw('tail'); draw('back'); draw('locks'); draw('head');      // со спины поднятая рука дальше волос, крыльев и рюкзака
     }
     this.idx.fill(0, n);
   }
@@ -161,11 +161,15 @@ export class Figure {
 // ------------------------------------------------------------ зеркало
 /** Общая маленькая видеокарта для всех зеркал: рисует человека, а холсты окна забирают готовое. */
 class Glass {
-  private canvas = document.createElement('canvas'); private gl: WebGL2RenderingContext | null = null; private at: WebGLUniformLocation | null = null; private buf: WebGLBuffer[] = [];
+  private canvas = document.createElement('canvas'); private gl: WebGL2RenderingContext | null = null; private at: WebGLUniformLocation | null = null; private buf: WebGLBuffer[] = []; private tried = -1e9;
+  /** Видеокарту иногда сбрасывает драйвер или сам телефон. Прежний холст после этого уже не рисует, поэтому заводим новый. */
   private start(): WebGL2RenderingContext | null {
     if (this.gl && !this.gl.isContextLost()) return this.gl;
+    if (performance.now() - this.tried < 400) return null;
+    this.tried = performance.now();
+    if (this.gl) { this.gl = null; this.canvas = document.createElement('canvas'); }
     const gl = this.canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
-    if (!gl) return null;
+    if (!gl || gl.isContextLost()) { this.canvas = document.createElement('canvas'); return null; }
     const p = gl.createProgram()!, add = (t: number, src: string) => { const s = gl.createShader(t)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); };
     add(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 a;layout(location=1) in vec2 b;uniform vec4 m;out vec2 v;void main(){v=b;gl_Position=vec4(a*m.xy+m.zw,0.,1.);}');
     add(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;in vec2 v;uniform sampler2D t;out vec4 c;void main(){c=texture(t,v);}');
@@ -173,19 +177,21 @@ class Glass {
     this.buf = [0, 1, 2].map(() => gl.createBuffer()!); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return this.gl = gl;
   }
-  take(s: Suit): boolean {
-    const old = s.users.get('зеркало'), gl = this.start();
-    if (!gl) return false;
-    if (old) { old.n++; return true; }
+  /** Картинка костюма на видеокарте. Прежняя пропала вместе со сбросом - загружаем снова. */
+  private load(s: Suit, gl: WebGL2RenderingContext) {
+    let u = s.users.get('зеркало');
+    if (u && u.of === gl) return u;
     const pic = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, pic); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.canvas); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    s.users.set('зеркало', { n: 1, pic, free: () => gl.deleteTexture(pic) });
-    return true;
+    s.users.set('зеркало', u = { n: u?.n ?? 0, pic, of: gl, free: () => gl.deleteTexture(pic) });
+    return u;
   }
+  take(s: Suit): boolean { const gl = this.start(); if (!gl) return false; this.load(s, gl).n++; return true; }
   /** Рисует человека на холст: точка (x, y) от ступней попадает в середину холста, k точек холста на единицу. */
   draw(to: HTMLCanvasElement, p: Puppet, x: number, y: number, k: number) {
-    const gl = this.start(), s = p.suit, u = s?.users.get('зеркало'), w = to.width, h = to.height, c = this.canvas, g = to.getContext('2d');
-    if (!gl || !s || !u || !g) return;
+    const gl = this.start(), s = p.suit, w = to.width, h = to.height, c = this.canvas, g = to.getContext('2d');
+    if (!gl || !s || !s.users.has('зеркало') || !g) return;
+    const u = this.load(s, gl);
     if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
     gl.viewport(0, c.height - h, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, u.pic as WebGLTexture);
     gl.uniform4f(this.at, 2 * k / w, -2 * k / h, -2 * x * k / w, 2 * y * k / h);
@@ -228,7 +234,7 @@ export class Mirror {
     dt = this.lag; this.lag = 0;
     if (a.pose !== 'stand') { a.t += dt; if (a.t >= a.dur) { a.pose = 'stand'; a.idle = 0; } } else { a.idle += dt; a.wave = Math.max(0, a.wave - dt); }
     const view: View = this.back ? 'b' : 'f', want = view + tailor.closet.turn;
-    if (this.made !== want) { const s = tailor.get(this.doll, view, !small); if (s) { this.made = want; if (s !== this.suit) { if (!GLASS.take(s)) return false; if (this.suit) leave(this.suit, 'зеркало'); this.suit = s; puppet.wear(s); } } }
+    if (this.made !== want) { const s = tailor.get(this.doll, view, !small); if (s && (s === this.suit || GLASS.take(s))) { this.made = want; if (s !== this.suit) { if (this.suit) leave(this.suit, 'зеркало'); this.suit = s; puppet.wear(s); } } }
     if (!this.suit) return true;
     puppet.move(a, this.doll.tall, this.doll.wide, dt);
     this.zoom += ((this.near ? 1 : 0) - this.zoom) * Math.min(1, dt * 9);
