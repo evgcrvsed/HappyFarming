@@ -21,6 +21,8 @@ export interface Face {
   seeds(then?: { x: number; y: number }): void;
   label(text: string | null, x?: number, y?: number): void;
   busy(): boolean;
+  petted(): void;
+  chat: { isOpen: boolean; open(): void; close(): void; rest(): void };
 }
 interface Touch { x: number; y: number; sx: number; sy: number; t: number; button: number; type: string }
 type Mode = 'maybe' | 'pan' | 'brush' | 'frame' | 'ghost' | 'pinch' | 'tip' | 'none';
@@ -65,15 +67,15 @@ export class Play {
   toggleFrame() { if (this.g.visit) return; if (!['hand', 'shovel', 'water', 'sow', 'fert', 'area'].includes(this.tool)) this.set('hand'); this.frameOn = !this.frameOn; this.sound('click'); this.ui.toolChanged(); this.refresh(); }
   private putBack() { const o = this.moving; this.moving = null; if (o) this.w.event({ t: 'obj', o, how: 'change' }); }
   rotate() {
-    if (this.moving) { if (this.moving.kind === 'plot' || this.moving.kind === 'tree' || this.moving.kind === 'animal') return; } else if (!this.thing || this.thing.kind === 'tree' || this.thing.kind === 'animal') return;
+    if (!this.turnable) return;
     this.rot = (this.rot + 1) % 4;
     const o = this.moving, id = o ? o.id : this.thing!.id, kind = o ? o.kind : this.thing!.kind;
     if (this.sides(kind, id) === 2) this.rot = this.rot % 2;
     this.sound('click'); this.refresh();
   }
   /** У предмета с видом сзади четыре положения, у остальных два. */
-  sides(kind: string, id: string) { return kind === 'build' || this.w.art.has(`decor_${id}_b`) ? 4 : 2; }
-  get turnable() { const k = this.moving?.kind ?? this.thing?.kind; return k === 'decor' || k === 'build'; }
+  sides(kind: string, id: string) { return kind === 'build' || id === 'bee' || this.w.art.has(`decor_${id}_b`) ? 4 : 2; }
+  get turnable() { const q = this.moving ?? this.thing; return !!q && (q.kind === 'decor' || q.kind === 'build' || q.id === 'bee'); }
 
   // ------------------------------------------------------------ что можно сделать на клетке
   /** Дело для клетки с нынешним инструментом: [дело, x, y] или null. */
@@ -88,6 +90,16 @@ export class Play {
     return act === 'sow' && o && g.can('dig', o, cx, cy) ? ['dig', cx, cy] : null;           // семенами по убранной грядке: вскопать и сразу посадить
   }
   private put(j: [Act, number, number]) { const seed = this.tool === 'sow' && !this.g.visit; return this.sim.add(j[0], j[1], j[2], j[0] === 'sow' ? this.crop : null, seed && j[0] === 'dig' ? { act: 'sow', arg: this.crop } : null); }
+  /** В гостях нажали на само дело: фермер помогает на ближайшей грядке, которой это нужно. */
+  deed(act: Act | 'pet') {
+    const { g, sim, w } = this, v = g.visit;
+    if (!v) return;
+    if (act === 'pet') { if (!v.st.pet) return; const { x, y } = sim.pet; g.clickPet(x, y); sim.pleased(true); w.sparks.love(...iso(x, y), 5); return; }
+    const left = v.st[act as 'shoo' | 'water' | 'fert'] - sim.jobs.filter(j => j.act === act).length, far = (o: Obj) => Math.hypot(o.cx - sim.me.x, o.cy - sim.me.y);
+    if (left < 1) return;
+    const o = g.farm.objs.filter(q => g.can(act, q, q.x, q.y) && sim.find(q.x, q.y) < 0).sort((a, b) => far(a) - far(b))[0];
+    if (o) this.queue([act, o.x, o.y]); else g.toast('Здесь это сейчас никому не нужно');
+  }
   /** Инструменту на этом предмете делать нечего: тогда тап делает то же, что рукой, а на вскопанной грядке предлагает семена. */
   private instead(o?: Obj): Act | 'seeds' | null {
     const { g } = this;
@@ -109,7 +121,7 @@ export class Play {
     if (this.tool === 'hand') {
       if (hit.pet) { const [x, y] = [sim.pet.x, sim.pet.y], fed = g.petHungry && (!!g.visit || g.s.gold >= 10); g.clickPet(x, y); sim.pleased(fed); w.sparks.love(...iso(x, y), 5); return; }
       if (hit.folk) return this.guests.greet(hit.folk);
-      if (hit.ivan) { const v = sim.ivan; g.petIvan(v.x, v.y); sim.hug(); w.sparks.love(...iso(v.x, v.y), 5); return; }
+      if (hit.ivan) { this.ui.petted(); const v = sim.ivan; g.petIvan(v.x, v.y); sim.hug(); w.sparks.love(...iso(v.x, v.y), 5); return; }
       if (hit.house && !g.visit) return this.ui.open('stylist');
     }
     if (o && sim.drop(o.x, o.y)) return this.sound('cancel');
@@ -245,7 +257,7 @@ export class Play {
 
   // ------------------------------------------------------------ подсказка о предмете
   describe(o: Obj): string[] {
-    const sp = this.g.s.opts.speed, t = (h: number) => realTime(h, sp);
+    const sp = this.g.visit?.real?.speed ?? this.g.s.opts.speed, t = (h: number) => realTime(h, sp);
     if (o.kind === 'plot') {
       if (o.state !== 'crop') return o.state === 'dug' ? ['Вскопанная грядка', 'Можно сажать'] : ['Урожай собран', `Вскопать: ${D.DIG_COST} монет`];
       const name = D.CROPS[o.id].name;
@@ -331,7 +343,7 @@ export class Play {
   private down(e: PointerEvent, el: HTMLElement) {
     this.touchy = e.pointerType !== 'mouse';
     el.setPointerCapture(e.pointerId);
-    this.w.stop(); this.ui.tip(null);
+    this.w.stop(); this.ui.tip(null); this.ui.chat.rest();
     this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), button: e.button, type: e.pointerType });
     clearTimeout(this.hold);
     if (this.pts.size === 2) {
@@ -431,13 +443,15 @@ export class Play {
   // ------------------------------------------------------------ клавиши
   private key(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape' && this.ui.chat.isOpen && !this.ui.busy()) { this.ui.chat.close(); return; }
     if (e.code === 'Escape') { if (!this.ui.busy() && !this.cancel()) { if (this.sim.jobs.length || this.sim.rigLeft) { this.sim.stopAll(); this.sound('cancel'); } } return; }
     if (this.ui.busy()) return;
     if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); return; }
     const n = Number(e.key);
     if (n >= 1 && n <= TOOLS.length && !this.g.visit) { const t = TOOLS[n - 1][0]; if (t === 'sow') this.ui.seeds(); else this.set(t); this.sound('click'); }
     else if (e.code === 'KeyR') this.rotate(); else if (e.code === 'KeyF') this.toggleFrame(); else if (e.code === 'KeyB') this.ui.open('shop');
-    else if (e.code === 'KeyH') this.ui.open('helper'); else if (e.code === 'Enter' && (this.moving || this.tool === 'place')) this.confirm();
+    else if (e.code === 'KeyH') this.ui.open('helper'); else if (e.key === 'Enter' && (this.moving || this.tool === 'place')) this.confirm();
+    else if ((e.key === 'Enter' || e.code === 'KeyT') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.ui.chat.open(); }
     else if (e.key === '+' || e.key === '=') this.w.zoom(1.2); else if (e.key === '-') this.w.zoom(1 / 1.2);
   }
   tick(dt: number) {

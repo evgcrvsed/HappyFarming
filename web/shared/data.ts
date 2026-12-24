@@ -46,9 +46,7 @@ export const dia = (v: number) => String(Math.round(v * 10) / 10).replace('.', '
 /** Игровые часы -> сколько ждать на самом деле. */
 export function realTime(hours: number, speed: number): string {
   const s = Math.max(0, Math.ceil(hours * 3600 / speed - 1e-6));
-  if (s >= 86400) return `${Math.floor(s / 86400)} д ${Math.floor(s % 86400 / 3600)} ч`;
-  if (s >= 3600) return `${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`;
-  if (s >= 60) return `${Math.floor(s / 60)} мин` + (s % 60 ? ` ${s % 60} с` : '');
+  for (const [big, a, small, b] of [[86400, 'д', 3600, 'ч'], [3600, 'ч', 60, 'мин'], [60, 'мин', 1, 'с']] as const) if (s >= big) { const n = Math.floor(s % big / small); return `${Math.floor(s / big)} ${a}` + (n ? ` ${n} ${b}` : ''); }
   return `${s} с`;
 }
 /** Русское окончание: plural(5, 'монета', 'монеты', 'монет'). */

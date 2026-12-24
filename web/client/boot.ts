@@ -9,6 +9,7 @@
   const ask = (rel: string, href: string, as = '') => { const l = document.createElement('link'); l.rel = rel; l.href = href; if (as) { l.as = as; l.crossOrigin = 'anonymous'; } document.head.append(l); };
   ask('modulepreload', d.dataset.app!);
   if (b.art) ask('preload', `/art/manifest-${b.art}.json`, 'fetch');
+  try { if (localStorage.getItem('draft')) return; } catch { /* без памяти браузера черновика и нет */ }      // прошлая вкладка не успела с последним сохранением: игра сначала дошлёт его
   window.early = fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   window.early.catch(() => {});
 })();

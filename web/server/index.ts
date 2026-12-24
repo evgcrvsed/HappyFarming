@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gunzip, gzip } from 'node:zlib';
 import * as auth from './auth.ts';
+import * as chat from './chat.ts';
 import * as db from './db.ts';
 import * as farms from './farms.ts';
 import * as guests from './guests.ts';
@@ -100,8 +101,7 @@ async function body(req: IncomingMessage, limit = 900_000): Promise<Record<strin
   let n = 0;
   for await (const c of req) { n += c.length; if (n > limit) throw new Refuse(413, 'слишком большой запрос'); parts.push(c); }
   let raw = Buffer.concat(parts);
-  if (req.headers['content-encoding'] === 'gzip') raw = await ungz(raw, { maxOutputLength: 4_000_000 });
-  try { const v = JSON.parse(raw.toString()); if (v && typeof v === 'object') return v; } catch { /* ниже */ }
+  try { if (req.headers['content-encoding'] === 'gzip') raw = await ungz(raw, { maxOutputLength: 4_000_000 }); const v = JSON.parse(raw.toString()); if (v && typeof v === 'object') return v; } catch { /* ниже */ }
   throw new Refuse(400, 'непонятный запрос');
 }
 async function json(req: IncomingMessage, res: ServerResponse, data: unknown, code = 200) {
@@ -116,16 +116,21 @@ const human = (s: number) => s >= 90 ? `${Math.ceil(s / 60)} мин` : `${s} с`
 /** Все игроки за Docker видны с одного адреса, поэтому на адрес предел большой, а главный предел на логин. */
 const MANY = 600;
 async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) {
-  const b = await body(req, 5000), login = String(b.login ?? ''), pass = b.password, key = 'l:' + db.loginKey(login), addr = 'a:' + req.socket.remoteAddress;
+  const b = await body(req, 5000), login = typeof b.login === 'string' ? b.login : '', pass = b.password, key = (isNew ? 'r:' : 'l:') + db.loginKey(login), addr = 'a:' + req.socket.remoteAddress;
   const wait = auth.mustWait(key, addr);
-  if (wait) throw new Refuse(429, `Слишком много попыток. Подождите ${human(wait)}`);
+  if (wait) throw new Refuse(429, `Слишком много попыток. Подожди ${human(wait)}`);
   let user: db.User | undefined;
   if (isNew) {
     const bad = auth.badLogin(login) || auth.badPassword(pass);
     if (bad) throw new Refuse(400, bad);
     user = await db.addUser(login, await auth.hashPassword(pass as string));
-    if (!user) { auth.failed(addr, MANY); throw new Refuse(409, 'Такой логин уже занят'); }
-    console.log('новый игрок:', user.login);
+    if (user) console.log('новый игрок:', user.login);
+    else {                                                            // логин завели только что, и пароль тот же: это он сам, просто первый ответ до него не дошёл
+      auth.failed(key, 6); auth.failed(addr, MANY);
+      user = await db.userByLogin(login);
+      if (!user?.fresh || !await auth.checkPassword(pass as string, user.pass_hash)) throw new Refuse(409, 'Такой логин уже занят');
+      auth.succeeded(key); auth.succeeded(addr);
+    }
   } else {
     // попытку засчитываем до проверки: иначе сотня одновременных запросов проскочит разом. Верный пароль её снимает
     auth.failed(key, 6); auth.failed(addr, MANY);
@@ -139,6 +144,8 @@ async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) 
   await json(req, res, { login: user.login });
 }
 let DUMMY = '';
+/** Какая игра сейчас на сервере. Открытая страница по этому имени узнаёт, что вышло обновление. */
+let BUILD = '';
 
 async function api(req: IncomingMessage, res: ServerResponse, name: string, url: URL) {
   if (req.method === 'POST') {
@@ -161,6 +168,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     if (name === 'visit') return json(req, res, await guests.visit(who, b));
     if (name === 'word') return json(req, res, guests.word(who.id, b));
     if (name === 'help') return json(req, res, await guests.help(who, b));
+    if (name === 'say') return json(req, res, await chat.say(who, b));
     if (name === 'away') { guests.away(who.id, b.lease, !!b.on); return json(req, res, {}); }
     if (name === 'sound-mark') {
       const id = String(b.id || '').slice(0, 60);
@@ -173,7 +181,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
       res.write('retry: 3000\n\n');
       await farms.listen(who, url.searchParams.get('lease') || '', res);
-      return farms.send(res, 'hello', { art: art?.v || '' });                       // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
+      return farms.send(res, 'hello', { art: art?.v || '', build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
     }
     if (name === 'players') return json(req, res, await guests.players(who.id));
     if (name === 'sound-marks') return json(req, res, await db.marks());
@@ -224,17 +232,22 @@ const server = createServer(async (req, res) => {
     give(req, res, f, /-[\w-]{8,}\.\w+$/.test(p) ? FOREVER : 'no-cache');
   } catch (e) {
     const r = e instanceof Refuse ? e : null;
+    if (!r && !req.complete) return void res.destroy();                      // браузер оборвал запрос на полпути: отвечать некому
     if (!r) console.error(req.method, req.url, e);
     if (res.headersSent) return void res.end();
-    await json(req, res, { error: r ? r.message : 'На сервере что-то сломалось, попробуйте ещё раз', ...r?.data }, r ? r.code : 500);
+    await json(req, res, { error: r ? r.message : 'На сервере что-то сломалось, попробуй ещё раз', ...r?.data }, r ? r.code : 500);
   }
 });
 const artKeep: string[] = [];
 
 server.listen(PORT);
 await Promise.all([db.init(), loadDist(), auth.hashPassword('несуществующий игрок').then(h => { DUMMY = h; })]);
+await chat.init();
+BUILD = /data-build="([^"]*)"/.exec(packed.get('index.html')?.body.toString() ?? '')?.[1] ?? '';
 await makePages();
 await watchArt();
+const tidy = () => db.archive().then(n => { if (n) console.log('ферм ушло в архив:', n); }, e => console.error('архив:', e.message));
+tidy(); setInterval(tidy, 3600_000).unref();
 ready();
 console.log(`игра открыта на порту ${PORT}`);
 for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => { server.close(); server.closeAllConnections(); db.pool.end().finally(() => process.exit(0)); });

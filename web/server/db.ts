@@ -1,6 +1,7 @@
 // База: таблицы, пользователи, сессии, фермы и их прошлые снимки.
 import pg from 'pg';
 import type { Save } from '../shared/game.ts';
+import type { Say } from '../shared/live.ts';
 
 export const pool = new pg.Pool({
   host: process.env.PGHOST || 'db', user: process.env.PGUSER || 'ferma', password: process.env.PGPASSWORD || 'ferma', database: process.env.PGDATABASE || 'ferma',
@@ -16,6 +17,10 @@ create table if not exists sessions(
 create index if not exists sessions_user on sessions(user_id);
 create table if not exists farms(
   user_id int primary key references users on delete cascade, state jsonb not null, version int not null default 1, saved_at timestamptz not null default now(), lease text);
+alter table farms add column if not exists aids jsonb not null default '[]';
+alter table farms add column if not exists archived_at timestamptz;
+create table if not exists chat(
+  id serial primary key, user_id int not null references users on delete cascade, text text not null, at timestamptz not null default now());
 create table if not exists farm_backups(
   id bigserial primary key, user_id int not null references users on delete cascade, saved_at timestamptz not null, state jsonb not null);
 create index if not exists farm_backups_user on farm_backups(user_id, saved_at desc);
@@ -37,14 +42,15 @@ export async function init() {
 }
 const q = async <T extends pg.QueryResultRow>(sql: string, args: unknown[] = []) => (await pool.query<T>(sql, args)).rows;
 
-export interface User { id: number; login: string; pass_hash: string }
+/** fresh - игрок появился только что. */
+export interface User { id: number; login: string; pass_hash: string; fresh?: boolean }
 export const loginKey = (l: string) => l.trim().normalize('NFC').toLowerCase();
-export const userByLogin = async (l: string) => (await q<User>('select id, login, pass_hash from users where login_key = $1', [loginKey(l)]))[0];
+export const userByLogin = async (l: string) => l.includes('\0') ? undefined : (await q<User>(`select id, login, pass_hash, created_at > now() - interval '10 minutes' as fresh from users where login_key = $1`, [loginKey(l)]))[0];
 export const addUser = async (l: string, hash: string) =>
   (await q<User>('insert into users(login, login_key, pass_hash) values($1, $2, $3) on conflict do nothing returning id, login, pass_hash', [l.trim().normalize('NFC'), loginKey(l), hash]))[0];
 export const setPassword = async (id: number, hash: string) => { await q('update users set pass_hash = $2 where id = $1', [id, hash]); await q('delete from sessions where user_id = $1', [id]); };
-export const users = () => q<{ login: string; created_at: Date; saved_at: Date | null; level: number | null }>(
-  `select login, created_at, saved_at, (state->>'level')::int as level from users left join farms on user_id = id order by id`);
+export const users = () => q<{ login: string; created_at: Date; saved_at: Date | null; archived_at: Date | null; level: number | null }>(
+  `select login, created_at, saved_at, archived_at, (state->>'level')::int as level from users left join farms on user_id = id order by id`);
 
 export const addSession = (h: Buffer, user: number, until: Date) => q('insert into sessions values($1, $2, $3)', [h, user, until]);
 export const session = async (h: Buffer) => (await q<{ user_id: number; login: string; expires_at: Date }>(
@@ -52,29 +58,43 @@ export const session = async (h: Buffer) => (await q<{ user_id: number; login: s
 export const prolong = (h: Buffer, until: Date) => q('update sessions set expires_at = $2 where token_hash = $1', [h, until]);
 export const dropSession = (h: Buffer) => q('delete from sessions where token_hash = $1', [h]);
 
-export interface FarmRow { state: Save; version: number; lease: string | null }
-export const farm = async (user: number) => (await q<FarmRow>('select state, version, lease from farms where user_id = $1', [user]))[0];
+/** Помощь гостя, о которой открытая вкладка хозяина ещё не знает. since - до какого момента ферма выросла перед ней. */
+export interface Aided { who: string; act: string; x: number; y: number; since: number }
+export interface FarmRow { state: Save; version: number; lease: string | null; aids: Aided[]; saved_at: Date; archived_at: Date | null }
+export const farm = async (user: number) => (await q<FarmRow>('select state, version, lease, aids, saved_at, archived_at from farms where user_id = $1', [user]))[0];
 export const createFarm = (user: number, state: Save) => q('insert into farms(user_id, state) values($1, $2) on conflict do nothing', [user, JSON.stringify(state)]);
-export const setLease = (user: number, lease: string) => q('update farms set lease = $2 where user_id = $1', [user, lease]);
+/** Вкладка получает ферму целиком, вся помощь гостей в ней уже есть. Хозяин вернулся, значит, ферма больше не в архиве. */
+export const setLease = (user: number, lease: string) => q(`update farms set lease = $2, aids = '[]', archived_at = null where user_id = $1`, [user, lease]);
+/** Хозяин не заходил ARCHIVE дней: ферма уходит в архив, и другие игроки её не видят. Ничего не стирается: вернётся хозяин, вернётся и ферма. */
+export const ARCHIVE = 7;
+export const archive = async () => (await q(`update farms set archived_at = now() where archived_at is null and saved_at < now() - make_interval(days => $1) returning user_id`, [ARCHIVE])).length;
 
-/** Записывает ферму, только если её никто не изменил и устройство всё ещё главное. Возвращает новую версию или null. */
-export async function saveFarm(user: number, state: Save, lease: string, version: number): Promise<number | null> {
-  const r = await q<{ version: number }>('update farms set state = $2, version = version + 1, saved_at = now() where user_id = $1 and lease = $3 and version = $4 returning version', [user, JSON.stringify(state), lease, version]);
+/** Записывает ферму, только если её никто не изменил и устройство всё ещё главное. Возвращает новую версию или null. keep - вкладка о помощи гостей так и не узнала. */
+export async function saveFarm(user: number, state: Save, lease: string, version: number, keep = false): Promise<number | null> {
+  const r = await q<{ version: number }>(`update farms set state = $2, version = version + 1, saved_at = now(), archived_at = null, aids = case when $5 then aids else '[]' end where user_id = $1 and lease = $3 and version = $4 returning version`, [user, JSON.stringify(state), lease, version, keep]);
   return r[0]?.version ?? null;
 }
 
-/** Правка фермы, пока её хозяина нет в игре. Если ферму успели сохранить, ничего не меняет. */
-export async function patchFarm(user: number, state: Save, version: number): Promise<boolean> {
-  return (await q('update farms set state = $2, version = version + 1, saved_at = saved_at where user_id = $1 and version = $3 returning version', [user, JSON.stringify(state), version])).length > 0;
+/** Гость помог, пока хозяина нет в игре. Если ферму успели сохранить, ничего не меняет. */
+export async function patchFarm(user: number, state: Save, version: number, aid: Aided): Promise<boolean> {
+  return (await q(`update farms set state = $2, version = version + 1, aids = case when jsonb_array_length(aids) < 200 then aids || $4::jsonb else aids end where user_id = $1 and version = $3 returning version`, [user, JSON.stringify(state), version, JSON.stringify([aid])])).length > 0;
 }
 
-/** Другие игроки, которые пускают гостей: сначала те, кто играл недавно. */
-export const players = (but: number) => q<{ id: number; login: string; level: number | null; look: unknown; saved_at: Date }>(
+/** Игроки, которые пускают гостей: сначала те, кто играл недавно. */
+export const players = () => q<{ id: number; login: string; level: number | null; look: unknown; saved_at: Date }>(
   `select id, login, (state->>'level')::numeric::int as level, state->'look' as look, saved_at from users join farms on user_id = id
-   where id <> $1 and coalesce(state->'opts'->>'guests', 'true') <> 'false' order by saved_at desc limit 80`, [but]);
+   where archived_at is null and coalesce(state->'opts'->>'guests', 'true') <> 'false' order by saved_at desc limit 81`);
 /** Записка хозяину: кто заходил без него и сколько раз помог. Хозяин увидит её, когда откроет ферму. */
 export const note = (user: number, guest: string, helped: number) => q('insert into guest_notes(user_id, guest, helped) values($1, $2, $3) on conflict (user_id, guest) do update set helped = guest_notes.helped + excluded.helped, at = now()', [user, guest, helped]);
 export const takeNotes = (user: number) => q<{ guest: string; helped: number }>('delete from guest_notes where user_id = $1 returning guest, helped', [user]);
+
+/** Последние сообщения чата, старые впереди. */
+export const said = async (n: number) => (await q<Say>('select c.id, u.login as who, c.text, extract(epoch from c.at)::float8 as at from chat c join users u on u.id = c.user_id order by c.id desc limit $1', [n])).reverse();
+export async function say(user: number, text: string): Promise<{ id: number; at: number }> {
+  const [r] = await q<{ id: number; at: number }>('insert into chat(user_id, text) values($1, $2) returning id, extract(epoch from at)::float8 as at', [user, text]);
+  if (r.id % 50 === 0) await q('delete from chat where id <= $1', [r.id - 1000]);
+  return r;
+}
 
 /** Кладёт нынешнюю ферму в снимки, если последний снимок старше часа (или force), и убирает лишние. */
 export async function backup(user: number, force = false) {
@@ -90,7 +110,7 @@ export const backupState = async (user: number, id: string) => (await q<{ state:
 /** Заменяет ферму целиком. Прежняя уходит в снимки, открытые вкладки увидят, что версия изменилась. */
 export async function replaceFarm(user: number, state: Save) {
   await backup(user, true);
-  await q(`insert into farms(user_id, state) values($1, $2) on conflict (user_id) do update set state = excluded.state, version = farms.version + 1, saved_at = now(), lease = null`, [user, JSON.stringify(state)]);
+  await q(`insert into farms(user_id, state) values($1, $2) on conflict (user_id) do update set state = excluded.state, version = farms.version + 1, saved_at = now(), lease = null, aids = '[]', archived_at = null`, [user, JSON.stringify(state)]);
 }
 
 export const marks = () => q<{ id: string; note: string }>('select id, note from sound_marks order by id');

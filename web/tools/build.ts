@@ -36,6 +36,7 @@ await make('app.ts', 'esm', [lean]);
 // Экран входа и игра лежат в разных файлах: первый крошечный, второй подгружается по имени с хешем.
 await make('main.ts', 'esm', [{ name: 'app', setup(b) { b.onResolve({ filter: /^\.\/app\.ts$/ }, () => ({ path: names['app.js'], external: true })); } }]);
 await Promise.all([make('art-page.ts', 'esm'), make('sounds-page.ts', 'esm'), make('boot.ts', 'iife'), make('style.css', 'esm')]);
+names.build = hash(Buffer.from(readFileSync(at('client/index.html'), 'utf8') + Object.values(names).join()));      // по этому имени открытая страница узнаёт, что вышло обновление
 for (const page of ['index', 'art', 'sounds']) {
   const html = readFileSync(at('client', page + '.html'), 'utf8').replace(/%([\w.-]+)%/g, (_, k) => { if (!names[k]) throw new Error('не собрано: ' + k); return names[k]; });
   writeFileSync(path.join(OUT, page + '.html'), html);

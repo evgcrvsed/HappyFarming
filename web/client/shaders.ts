@@ -28,9 +28,10 @@ export class Wind {
   off = new Float32Array(4); sky = new Float32Array(4);
   power = 1;
 
-  update(dt: number) {
-    this.t += dt;
-    const t = this.t, w = (v: number) => v - Math.floor(v);
+  /** t - общие часы: у всех на ферме ветер дует одинаково. */
+  update(t: number) {
+    this.t = t;
+    const w = (v: number) => v - Math.floor(v);
     this.off.set([w(-t * .62 / CELLS), w(t * .05 / CELLS), w(-t * 1.05 / CELLS), 0]);
     this.sky.set([w(-t * .05 / CELLS), w(t * .012 / CELLS), w(-t * .07 / CELLS), 0]);
     this.power = .85 + .3 * Math.sin(t * .11) * Math.sin(t * .047 + 1);
@@ -118,14 +119,13 @@ void main(){
 const BLADE_F = HEAD + `in vec3 vCol;in vec2 vK;out vec4 o;
 void main(){float r=length(vK);if(r>.0){float a=atan(vK.y,vK.x);if(r>.80+.24*cos(a*5.+vCol.b*9.))discard;vec3 c=vCol*(.90+.14*r);o=vec4(r<.33?mix(vec3(1.,.80,.36),vec3(.95,.66,.30),r*2.):c,1.);}else o=vec4(vCol,1.);}`;
 
-const seedOf = seeded('трава');
+const seedOf = seeded('трава'), petal = seeded('цветы');
+/** Цветочки в траве: в каждой густоте одни и те же, поэтому они на месте при любом увеличении и на любом устройстве. */
+const FLOWERS = Array.from({ length: 60 }, () => [petal(), petal(), 16 + petal() * 10, petal(), petal(), 1.9 + petal() * 1.1, 1 + Math.floor(petal() * 3.99)]);
 /** Кусок луга, из повторов которого складывается вся трава. Травинки идут по порядку сверху вниз, чтобы ближние закрывали дальние. */
 function meadow(count: number, W: number, H: number, wide: number, bloom: number): Geometry {
   const list: number[][] = [];
-  for (let i = 0; i < count; i++) {
-    const f = seedOf() < bloom;
-    list.push([seedOf() * W, seedOf() * H, f ? 16 + seedOf() * 10 : 12 + seedOf() * 14, seedOf(), seedOf(), f ? 1.9 + seedOf() * 1.1 : (.95 + seedOf() * .85) * wide, f ? 1 + Math.floor(seedOf() * 3.99) : 0]);
-  }
+  for (let i = 0; i < count; i++) list.push(i < bloom ? [FLOWERS[i][0] * W, FLOWERS[i][1] * H, ...FLOWERS[i].slice(2)] : [seedOf() * W, seedOf() * H, 12 + seedOf() * 14, seedOf(), seedOf(), (.95 + seedOf() * .85) * wide, 0]);
   list.sort((a, b) => a[1] - b[1]);
   const buffer = new Float32Array(list.flat()), stride = 28;
   return new Geometry({
@@ -164,7 +164,7 @@ export class Lawn {
 
   constructor(wind: Wind) {
     this.wind = wind;
-    this.geo = [meadow(2600, TW, TH, 1, .022), meadow(1150, TW, TH, 1.4, .032), meadow(480, TW, TH, 2.1, .05)];
+    this.geo = [meadow(2600, TW, TH, 1, 57), meadow(1150, TW, TH, 1.4, 38), meadow(480, TW, TH, 2.1, 25)];
     const common = {
       uOff: { value: wind.off, type: 'vec4<f32>' as const }, uSky: { value: wind.sky, type: 'vec4<f32>' as const },
       uLow: { value: new Float32Array(3), type: 'vec3<f32>' as const }, uHigh: { value: new Float32Array(3), type: 'vec3<f32>' as const }, uFar: { value: new Float32Array(3), type: 'vec3<f32>' as const },

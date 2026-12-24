@@ -12,9 +12,11 @@ import type { World } from './world.ts';
 
 /** Иван хозяина: ключ, которого не может быть у игрока. */
 const IVAN = '#ivan';
+/** Хозяина нет или игра у него свёрнута: созревшее ждёт и не сохнет. */
+const resting = (s: Soul) => s.host && (s.state === 'off' || s.state === 'away');
 interface People { room: string; list: Soul[]; home: number }
 interface Said extends Word { who: string }
-interface Full { farm: FarmDump; n: number; level: number; speed: number }
+interface Full { who: string; farm: FarmDump; n: number; level: number; speed: number; season?: string; hours?: number }
 
 /** Человек с другого экрана и табличка с его именем. */
 export class Folk {
@@ -49,10 +51,12 @@ export class Guests {
   private room: string;                                        // чья это ферма; у соседа, которого придумала игра, пусто
   private last: People | null = null;                          // что сервер сказал о людях последним
   private at = new Map<string, { m: Move; t: number }>();      // последнее известие о каждом, чтобы вернуть его на место после перерисовки
-  private entering = ''; private early: [string, unknown][] = [];
+  private entering = ''; private trip = 0; private early: [string, unknown][] = [];        // куда идём, который это переход и что пришло по дороге
+  private lost: { act: string; x: number; y: number }[] = [];                             // помощь, которая не дошла
   private line: Promise<unknown> = Promise.resolve(); private asking = 0;          // просьбы о переходах идут строго по порядку
   // что рассказать остальным
   private rows = new Map<string, Obj | null>(); private fx: Fx[] = []; private hi = '';
+  private toldPet = '';
   private n = 0; private told = [-1, -1]; private wait = 0; private busy = false;
   // что уже известно о грядках на чужой ферме
   private fresh = new Map<string, number>();
@@ -60,7 +64,6 @@ export class Guests {
   constructor(app: App) {
     this.app = app; this.room = app.login;
     const { keeper, w } = app;
-    keeper.onTalk = (ev, d) => this.hear(ev, d);
     keeper.more = () => ({ n: this.n });
     keeper.onAids = list => { for (const a of list) this.aided(a); };
     w.crew = () => this.show();
@@ -71,20 +74,19 @@ export class Guests {
 
   // ------------------------------------------------------------ в гости и домой
   async visit(login: string) {
-    if (this.entering) return;
-    const { app } = this, { keeper } = app;
+    if (this.entering === login) return;
+    const { app } = this, trip = ++this.trip;
     this.entering = login; this.early = [];
-    try {
-      const r = await this.ask(login);
-      if (r.no) app.ui.toast(r.no, true);
-      if (!r.farm || keeper.status === 'taken') return;
-      this.room = r.login; this.fresh.clear(); this.souls = []; this.at.clear();
-      app.enter({ ...r, live: !(r.list as Soul[]).some(s => s.host && s.state === 'off') } as Player);
-      this.people(this.last?.room === r.login ? this.last! : r);
-      const early = this.early;
-      this.entering = ''; this.early = [];
-      for (const [ev, d] of early) if (ev === 'word' || (d as Full).n > r.n) this.hear(ev, d, r.n);      // что случилось, пока мы шли
-    } catch { app.ui.toast('Нет связи с сервером', true); } finally { this.entering = ''; this.early = []; }
+    const r = await this.ask(login).catch(() => ({ no: 'Нет связи с сервером' }));
+    if (trip !== this.trip) return;                              // за это время игрок передумал: пошёл домой или к другому
+    const { early } = this, went = r.farm && app.keeper.status !== 'taken';
+    if (went) {
+      this.room = r.login; this.fresh.clear(); this.lost = []; this.souls = []; this.at.clear();
+      app.enter({ ...r, live: !(r.list as Soul[]).some(resting) } as Player);
+    } else if (r.no) app.ui.toast(r.no, true);
+    this.entering = ''; this.early = [];
+    if (went || this.last?.room === this.room) this.people(this.last?.room === this.room ? this.last! : r); else if (this.last) this.again();
+    for (const [ev, d] of early) if (!went) this.hear(ev, d); else if (ev === 'word' || (d as Full).who === r.login && (d as Full).n > r.n) this.hear(ev, d, r.n);      // что случилось по дороге
   }
   private ask(to: string): Promise<any> {
     this.asking++;
@@ -93,24 +95,27 @@ export class Guests {
     return next;
   }
   /** Ушёл с чужой фермы: рядом снова те, кто у меня дома. out - ушёл к соседу, которого придумала игра: там других игроков нет. */
-  leave(out = false) { this.room = out ? '' : this.app.login; this.souls = []; this.at.clear(); this.told = [-1, -1]; this.last = null; this.ask(out ? '*' : '').catch(() => {}); }
+  leave(out = false) { this.trip++; this.entering = ''; this.early = []; this.lost = []; this.room = out ? '' : this.app.login; this.souls = []; this.at.clear(); this.told = [-1, -1]; this.last = null; this.ask(out ? '*' : '').catch(() => {}); }
   /** Связь моргнула: сервер мог забыть, где я, а на ферме могло что-то измениться. */
   private async again() {
     const v = this.app.g.visit;
     if (this.entering || this.asking) return;
     if (!v?.real) { if (v || this.last?.room !== this.room) this.ask(v ? '*' : '').catch(() => {}); return; }
     const r = await this.ask(v.name).catch(() => null);
-    if (r?.farm && this.app.g.visit === v) { this.fresh.clear(); this.full(r); }
+    if (r?.farm && this.app.g.visit === v) {
+      this.fresh.clear(); this.full({ ...r, who: r.login }); this.told = [-1, -1];
+      for (const a of this.lost.splice(0)) this.help(a.act, a.x, a.y);
+    }
     else if (r?.no && this.app.g.visit === v) { this.app.ui.toast(r.no, true); this.app.goHome(); }
   }
 
   // ------------------------------------------------------------ что пришло с сервера
-  private hear(ev: string, d: any, from = 0) {
+  hear(ev: string, d: any, from = 0) {
     if (ev === 'people') {
       this.last = d;
       if (d.room === this.room && !this.entering) this.people(d); else { this.home = d.home; this.again(); }      // сервер думает, что я в другом месте: поправляем
     }
-    else if (ev === 'hello') this.again();
+    else if (ev === 'hello') { this.told = [-1, -1]; this.again(); }
     else if (ev === 'help') this.aided(d);
     else if (this.entering) this.early.push([ev, d]);
     else if (ev === 'word') this.word(d, from);
@@ -122,12 +127,13 @@ export class Guests {
       for (const s of d.list) if (!was.has(s.login)) { app.ui.toast(`К тебе в гости: ${s.login}`, false, 'ui_people'); app.snd.play('notify'); }
       for (const s of this.souls) if (!now.has(s.login)) app.ui.toast(`${s.login} возвращается домой`);
     }
-    for (const s of d.list) { if (s.m && !this.at.has(s.login)) this.at.set(s.login, { m: s.m, t: performance.now() - (s.ago ?? 0) * 1000 }); if (s.ivan && !this.at.has(IVAN)) this.at.set(IVAN, { m: s.ivan, t: performance.now() - (s.iago ?? 0) * 1000 }); }
+    for (const s of d.list) { if (s.m && !this.at.has(s.login)) this.at.set(s.login, { m: s.m, t: performance.now() - (s.ago ?? 0) * 1000 }); if (s.ivan && !this.at.has(IVAN)) this.at.set(IVAN, { m: s.ivan, t: performance.now() - (s.iago ?? 0) * 1000 }); if (s.host && s.pet && !was.has(s.login)) app.sim.lead(s.pet, s.pago); }
     for (const k of [...this.at.keys()]) if (k !== IVAN && !now.has(k)) this.at.delete(k);
-    if ([...now].some(l => !was.has(l)) || d.home > this.home) this.told = [-1, -1];       // пришёл новый человек: расскажем ему, где мы стоим
+    if ([...now].some(l => !was.has(l)) || d.home > this.home) { this.told = [-1, -1]; this.toldPet = ''; }       // пришёл новый человек: расскажем ему, где мы стоим
     this.souls = d.list; this.home = d.home;
     const h = this.host, v = app.g.visit;
-    if (v?.real && h) { v.real.live = h.state !== 'off'; if (v.level !== h.level) v.level = h.level; }
+    if (v?.real && h?.state === 'off') app.sim.lead(null);
+    if (v?.real && h) { v.real.live = !resting(h); if (v.level !== h.level) v.level = h.level; }
     this.show(); app.ui.refresh();
   }
   /** Расставляет людей по местам. Кто уже есть, того не трогает. */
@@ -153,13 +159,14 @@ export class Guests {
   private word(d: Said, from: number) {
     const { app } = this, { w, g } = app, c = cleanWord(d);
     if (c.m && this.souls.some(s => s.login === d.who)) this.moved(d.who, c.m);
-    if (c.hi) {
+    if (c.hi && !app.ui.chat.muted(d.who)) {
       const a = w.folk.get(d.who)?.k, me = c.hi === app.login, b = me ? app.sim.me : w.folk.get(c.hi)?.k;
       for (const q of [a, b]) if (q) w.sparks.love(...iso(q.x, q.y), 4);
       if (me && a) { app.ui.toast(`${d.who} машет тебе!`, false, 'ui_heart'); app.snd.play('stroke'); if (!app.sim.jobs.length) app.sim.me.face(a); }
     }
     if (!g.visit?.real || d.who !== this.room) return;
     if (c.ivan) this.moved(IVAN, c.ivan);
+    if (c.pet) app.sim.lead(c.pet);
     const n = c.n ?? 0;
     if (n > from) {
       for (const [x, y] of c.gone ?? []) this.gone(x, y, n);
@@ -194,8 +201,8 @@ export class Guests {
   /** Вся ферма целиком: приходит после каждого сохранения хозяина и ставит на место всё, что потерялось по дороге. */
   private full(d: Full) {
     const { app } = this, v = app.g.visit;
-    if (!v?.real || !d.farm) return;
-    v.real.speed = d.speed; v.level = d.level;
+    if (!v?.real || !d.farm || d.who !== v.name) return;
+    v.real.speed = d.speed; v.real.season = d.season; v.real.hours = d.hours; v.level = d.level;
     if (d.farm.size !== v.farm.size) { v.farm = Farm.load(d.farm); this.fresh.clear(); app.w.load(); return; }
     const later = (x: number, y: number) => (this.fresh.get(x + ',' + y) ?? 0) > d.n, keep = new Set(d.farm.objs.map(r => r[2] + ',' + r[3]));
     for (const o of [...v.farm.objs]) if (!keep.has(o.x + ',' + o.y) && !later(o.x, o.y)) { v.farm.remove(o); app.w.event({ t: 'obj', o, how: 'remove' }); }
@@ -205,6 +212,11 @@ export class Guests {
   }
 
   // ------------------------------------------------------------ помощь и приветствия
+  /** Я помог хозяину. Связь моргнула - повторим, когда вернёмся на его ферму. */
+  help(act: string, x: number, y: number) {
+    const { room } = this, later = () => { if (this.room !== room || this.lost.length > 8) return; this.lost.push({ act, x, y }); setTimeout(() => { if (this.lost.length) this.again(); }, 3000); };
+    post('help', { lease: this.app.keeper.lease, act, x, y }).then(r => { if (r.lost) later(); }, later);
+  }
   /** Мне помогли на моей ферме. */
   private aided(d: { who: string; act: unknown; x: number; y: number }) {
     const { g, ui, keeper } = this.app;
@@ -247,6 +259,8 @@ export class Guests {
     if (near && this.hi) { say.hi = this.hi; this.hi = ''; }
     if (this.home) {
       if (sim.ivan.turn !== this.told[1]) { this.told[1] = sim.ivan.turn; say.ivan = moveOf(sim.ivan); }
+      const pet = sim.pet.turn + sim.mood;
+      if (pet !== this.toldPet) { this.toldPet = pet; say.pet = { ...moveOf(sim.pet), pose: 'stand', hi: false, mood: sim.mood }; }
       if (this.rows.size) {
         const rows: Row[] = [], gone: [number, number][] = [];
         for (const [k, o] of this.rows) if (o) rows.push(o.dump()); else gone.push(k.split(',').map(Number) as [number, number]);
@@ -256,6 +270,6 @@ export class Guests {
     }
     if (!Object.keys(say).length) return;
     this.wait = .1; this.busy = true;
-    post('word', { lease: keeper.lease, ...say }, 5000).catch(() => { this.told = [-1, -1]; this.wait = 2; }).finally(() => { this.busy = false; });
+    post('word', { lease: keeper.lease, ...say }, 5000).catch(() => { this.told = [-1, -1]; this.toldPet = ''; this.wait = 2; }).finally(() => { this.busy = false; });
   }
 }

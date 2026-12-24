@@ -23,7 +23,7 @@ async function user() {
 }
 try {
   await db.init();
-  if (cmd === 'users') for (const u of await db.users()) console.log(`${u.login}: уровень ${u.level ?? '-'}, последнее сохранение ${when(u.saved_at)}`);
+  if (cmd === 'users') for (const u of await db.users()) console.log(`${u.login}: уровень ${u.level ?? '-'}, последнее сохранение ${when(u.saved_at)}${u.archived_at ? ', ферма в архиве' : ''}`);
   else if (cmd === 'import-save') {
     const u = await user();
     const raw = JSON.parse(readFileSync(arg, 'utf8').replace(/^\uFEFF/, '')), s = upgrade(raw, now()), bad = check(s);

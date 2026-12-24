@@ -1,16 +1,16 @@
 // Правила игры без графики: деньги, опыт, действия, соседи. Перенос main.py один в один.
 // Игра сообщает интерфейсу о событиях через on(): всплывающие надписи, звуки, изменения на ферме.
-import { D, dia, info, itemName, itemPrice, neighbourCount, xpNeed, type Thing } from './data.ts';
+import { D, dia, info, itemName, itemPrice, neighbourCount, plural, xpNeed, type Thing } from './data.ts';
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
 export interface NbState { t: number; shoo: number; water: number; fert: number; pet: number }
 export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean }
-/** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму. */
-export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean }
+/** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
+export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean; mute: string[] }
 export interface Helper {
-  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; love: number;
+  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; sell: boolean; love: number;
   crop: string;                // 'same' - то же, что росло, иначе культура
   area: [number, number][] | null;   // обведённые грядки, null - вся ферма
   keep: number;                // сколько монет не трогать
@@ -33,15 +33,18 @@ export type Ev =
   | { t: 'obj'; o: Obj; how: 'add' | 'change' | 'remove' }
   | { t: 'level'; level: number }
   | { t: 'tut'; done: number }
+  | { t: 'advice'; id: 'pest' | 'sell' }                      // случилось впервые: Иван подскажет, что делать
   | { t: 'award'; id: string; tier: number }
   | { t: 'size' }
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
 
-export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100, love: 1 });
+export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, sell: true, crop: 'same', area: null, keep: 100, love: 1 });
 /** За столько секунд работы без ласки любовь Ивана падает со 100% до нуля. */
 const LOVE_SEC = 3600;
 
+/** С этого уровня на грядки прилетают вороны и жабы: новичку хватает других забот. */
+export const PEST_LEVEL = 5;
 /** На сколько полуклеток вокруг себя пугало прогоняет ворон и жаб: три грядки. */
 export const SCARE = 6;
 type Spot = { cx: number; cy: number };
@@ -64,7 +67,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: 60, sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
+    opts: { speed: 60, sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
   };
 }
 
@@ -73,18 +76,20 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   if (!d || typeof d !== 'object' || !d.farm || !Array.isArray(d.farm.objs) || typeof d.gold !== 'number') throw new Error('это не сохранение фермы');
   const n = newSave(now), out = { ...n, ...d, schema: SCHEMA } as Save;
   out.opts = { ...n.opts, ...d.opts };
+  if (!Array.isArray(out.opts.mute)) out.opts.mute = [];
   out.look = { ...n.look, ...d.look };
   out.helper = { ...n.helper, ...d.helper };
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   out.time = typeof d.time === 'number' ? d.time : now;
+  if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
   return out;
 }
 
 /** real - это настоящий игрок: ферма растёт с его скоростью, а пока его нет в игре (live), созревшее ждёт. */
-export interface Visit { name: string; farm: Farm; level: number; st: NbState; real?: { speed: number; live: boolean } }
+export interface Visit { name: string; farm: Farm; level: number; st: NbState; real?: { speed: number; live: boolean; season?: string; hours?: number } }
 /** Ферма другого игрока, какой её прислал сервер. */
-export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean }
+export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean; season?: string; hours?: number }
 /** Чем гость помогает на грядке. */
 export type Aid = 'shoo' | 'water' | 'fert';
 export const isAid = (a: unknown): a is Aid => a === 'shoo' || a === 'water' || a === 'fert';
@@ -104,6 +109,7 @@ export class Game {
   private scared = new Map<Obj, number>();     // кого заметило пугало и через сколько секунд прогонит
   private scareT = 0;
   private pollen = POLLEN_HOURS;
+  private saleT = 0;                           // через сколько секунд Иван снова скажет, что продаёт урожай
   private flight: { o: Obj; t: number } | null = null;                       // к какой грядке летит пчела и через сколько секунд сядет
 
   constructor(s: Save) {
@@ -155,7 +161,7 @@ export class Game {
       if (got < tiers.length && (s.stats[id] || 0) >= tiers[got]) {
         s.awards[id] = got + 1;
         s.gems += .5 * (got + 1);
-        this.toast(`Награда «${name}»! +${dia(.5 * (got + 1))} бриллианта`);
+        this.toast(`Награда «${name}»! +${dia(.5 * (got + 1))} ${got === 1 ? 'бриллиант' : 'бриллианта'}`);
         this.sound('award');
         this.emit({ t: 'award', id, tier: got + 1 });
       }
@@ -175,14 +181,22 @@ export class Game {
     }
     this.emit({ t: 'money' });
   }
+  /** Денег не хватило. */
+  short(gems = false): false { if (!gems) this.broke(); return this.fail(gems ? 'Не хватает бриллиантов' : 'Не хватает монет'); }
+  /** Монет нет, а на складе лежит урожай: в первый раз Иван подскажет, что его можно продать. */
+  private broke() {
+    const s = this.s;
+    if (s.seen.includes('sell') || !Object.values(s.items).some(n => n > 0)) return;
+    s.seen.push('sell'); this.touch(); this.emit({ t: 'advice', id: 'sell' });
+  }
   earn(n: number) { this.s.gold += n; this.count('earned', n); this.emit({ t: 'money' }); }
   pay(cost: number, gems = false): boolean {
     const s = this.s;
     if (gems) {
-      if (s.gems + 1e-9 < cost) return this.fail('Не хватает бриллиантов');
+      if (s.gems + 1e-9 < cost) return this.short(true);
       s.gems -= cost;
     } else {
-      if (s.gold < cost) return this.fail('Не хватает монет');
+      if (s.gold < cost) return this.short();
       s.gold -= cost;
     }
     this.touch();
@@ -341,7 +355,7 @@ export class Game {
   }
   /** В гости к настоящему игроку. Отметки о помощи ему свои, чтобы не спутать с соседом, которого зовут так же. */
   goPlayer(p: Player) {
-    this.visit = { name: p.login, farm: Farm.load(p.farm), level: p.level, st: this.nbState('@' + p.login), real: { speed: p.speed, live: p.live } };
+    this.visit = { name: p.login, farm: Farm.load(p.farm), level: p.level, st: this.nbState('@' + p.login), real: { speed: p.speed, live: p.live, season: p.season, hours: p.hours } };
     this.touch();
   }
   /** Гость помог на моей ферме. */
@@ -398,7 +412,7 @@ export class Game {
       const n = this.int(20, 60) + s.level * 2;
       this.earn(n);
       this.emit({ t: 'coins', n, x, y });
-      this.float(x, y, `Кукусик сыт и нашёл ${n} монет!`, 'gold');
+      this.float(x, y, `Кукусик сыт и нашёл ${n} ${plural(n, 'монету', 'монеты', 'монет')}!`, 'gold');
       this.addXp(3);
       this.sound('pet_happy', x, y);
     } else this.float(x, y, 'Мур-р!', 'love');
@@ -413,6 +427,8 @@ export class Game {
     this.sound('stroke', x, y);
     this.touch();
   }
+  /** Занят ли Иван делом прямо сейчас: любовь убывает только за работой. */
+  ivanBusy = false;
   /** С какой скоростью Иван работает: при полной любви в полную силу, на нуле в десять раз медленнее. */
   get ivanPace() { return .1 + .9 * this.s.helper.love; }
 
@@ -443,23 +459,26 @@ export class Game {
     this.pestT -= dt;
     if (this.pestT < 0) {
       this.pestT = 25 + this.rnd() * 35;
-      const plots = this.home.objs.filter(o => o.growing);
+      const plots = s.level < PEST_LEVEL ? [] : this.home.objs.filter(o => o.growing);
       if (plots.length >= 4 && plots.filter(o => o.pest).length < 3) {
         const o = this.pick(plots);
         o.pest = this.pick(['crow', 'toad']);
         if (scarer(this.home, o)) this.scared.set(o, 2 + this.rnd());          // даём долететь: так видно, что пугало работает
+        else if (!this.visit && !s.seen.includes('pest')) { s.seen.push('pest'); this.emit({ t: 'advice', id: 'pest' }); }
         this.changed(o);
         this.touch();
       }
     }
     this.scare(dt);
     this.bees(dt, dh);
+    if (s.gold < D.DIG_COST * 2) this.broke();
+    this.saleT -= dt;
     if (s.level > 1 && !s.seen.includes('bee')) {                              // первый улей дарит Иван
       s.seen.push('bee'); s.inbox.push(['animal/bee', 'Иван']);
       this.toast('Иван подарил тебе улей! Он в подарках'); this.sound('notify'); this.touch(); this.emit({ t: 'money' });
     }
     const h = s.helper;
-    if (h.on) h.love = Math.max(0, h.love - dt / LOVE_SEC);
+    if (h.on && this.ivanBusy) h.love = Math.max(0, h.love - dt / LOVE_SEC);
   }
   /** Пчёлы сами удобряют грядки в цвету, по одной. */
   private bees(dt: number, dh: number) {
@@ -469,7 +488,7 @@ export class Game {
       if ((this.flight.t -= dt) > 0) return;
       this.flight = null;
       if (f.at(o.x, o.y) !== o || !thirsty(o)) return;
-      f.fertilize(o); this.touch(); this.changed(o);
+      f.fertilize(o); if (o.ready) o.pest = ''; this.touch(); this.changed(o);          // созрело - ворона улетает, как всегда
       this.emit({ t: 'fx', kind: 'pollen', x: o.cx, y: o.cy });
       this.float(o.cx, o.cy, 'Удобрено', 'item');
       return;
@@ -578,6 +597,21 @@ export class Game {
     this.count('sold', n);
   }
   thingPrice(key: string): number { const [k, id] = key.split('/'), i = info(k, id); return i.dia ? 0 : Math.trunc(i.cost * .3); }
+  /** Иван продаёт часть урожая с грядок, когда не хватает на семена. Что просят соседи, не трогает. Возвращает, получилось ли. */
+  ivanSell(): boolean {
+    const s = this.s, h = s.helper, spare = (k: string) => (s.items[k] || 0) - s.orders.reduce((n, o) => n + (o.item === k ? o.n : 0), 0);
+    if (!h.sell || s.tut <= D.TUTORIAL.findIndex(t => t[1] === 'sold')) return false;                  // продавать учится сам игрок
+    const want = plots(this).map(o => price(this, o)).filter(p => p !== null), dear = Math.max(0, ...want.map(p => p.cost));
+    let need = h.keep + want.reduce((n, p) => n + p.cost, 0) - s.gold;
+    if (!want.length || need <= 0) return false;
+    need = Math.max(need, h.keep + dear * 8 - s.gold);                          // чтобы не бегать на склад ради каждой грядки
+    const crops = Object.keys(D.CROPS).filter(k => spare(k) > 0), same = new Set(want.map(p => p.crop)), had = s.gold;
+    crops.sort((a, b) => Number(same.has(b)) - Number(same.has(a)) || spare(b) - spare(a));             // сначала то, что сам и растит
+    for (const k of crops) { if (need <= 0) break; const n = Math.min(spare(k), Math.ceil(need / itemPrice(k))); need -= n * itemPrice(k); this.sell(k, n); }
+    if (s.gold === had) return false;
+    if (this.saleT <= 0) { this.saleT = 180; this.toast('Иван продаёт часть урожая, чтобы хватило на семена'); }
+    return true;
+  }
   sellThing(key: string) {
     const p = this.thingPrice(key);
     if (!p || !((this.s.things[key] || 0) > 0)) return;
@@ -686,8 +720,17 @@ export class Game {
 function passed(s: Save, f: Farm, sec: number): Obj[] {
   const dh = sec / 3600 * s.opts.speed, free = f.objs.filter(o => o.pest && scarer(f, o));
   for (const o of free) o.pest = '';
-  for (const o of f.objs.filter(thirsty).slice(0, Math.floor(dh * f.hives / POLLEN_HOURS))) { f.fertilize(o); free.push(o); }
-  f.advance(dh, s.opts.speed > 1);
+  // с ульями идём по часу: пока игрока нет, цветы распускаются, пчёлы удобряют их по одному, а мёд от цветов прибывает быстрее
+  let left = dh, due = 0;
+  for (let n = 0; f.hives && left > 0 && n < 200; n++) {
+    const q = Math.min(left, 1);
+    left -= q; due += q * f.hives / POLLEN_HOURS;
+    f.advance(q, s.opts.speed > 1);
+    const list = f.objs.filter(thirsty).slice(0, Math.floor(due));
+    due = list.length ? due - list.length : Math.min(due, 1);
+    for (const o of list) { f.fertilize(o); if (o.ready) o.pest = ''; free.push(o); }
+  }
+  f.advance(left, s.opts.speed > 1);
   s.hours += dh;
   return free;
 }
@@ -711,6 +754,17 @@ export function helpSaved(s: Save, act: Aid, x: number, y: number): boolean {
 }
 
 // ------------------------------------------------------------ Помощник
+/** Во сколько обойдётся Помощнику вскопать и засеять эту грядку и какие нужны семена. null - денег она не просит. */
+function price(g: Game, o: Obj): { cost: number; crop: string } | null {
+  const h = g.s.helper, crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level ? c.cost : 0;
+  if (h.dig && g.can('dig', o, o.x, o.y, g.home)) return { cost: D.DIG_COST + seed, crop: seed ? crop : '' };
+  return seed && o.state === 'dug' ? { cost: seed, crop } : null;
+}
+/** Грядки, которые отдали Помощнику. */
+function plots(g: Game): Obj[] {
+  const { area } = g.s.helper, mine = area && new Set(area.map(p => p.join()));
+  return g.home.objs.filter(o => o.kind === 'plot' && (!mine || mine.has(`${o.x},${o.y}`)));
+}
 export interface Chore { act: Act; x: number; y: number; arg: string | null }
 
 /** Что Помощнику сделать следующим. busy - клетки, которые занял игрок или трактор. */
@@ -726,9 +780,8 @@ export function nextChore(g: Game, at: { x: number; y: number }, busy: (o: Obj) 
     } else if (h.shoo && o.pest && !scarer(g.home, o)) act = 'shoo';               // возле пугала справится оно само
     else if (h.water && g.can('water', o, o.x, o.y, g.home)) act = 'water';
     else if (o.kind === 'plot') {
-      const crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level ? c.cost : 0;
-      if (h.dig && g.can('dig', o, o.x, o.y, g.home) && spare >= D.DIG_COST + seed) act = 'dig';
-      else if (seed && o.state === 'dug' && spare >= seed) { act = 'sow'; arg = crop; }
+      const p = price(g, o);
+      if (p && spare >= p.cost) { if (o.state === 'dug') { act = 'sow'; arg = p.crop; } else act = 'dig'; }
     }
     if (!act) continue;
     const d = Math.hypot(o.cx - at.x, o.cy - at.y);
@@ -744,14 +797,8 @@ export function withinLimit(g: Game, c: Chore): boolean {
 }
 /** Почему Помощник стоит без дела, хотя грядки просят работы. */
 export function helperStuck(g: Game): string {
-  const h = g.s.helper, area = h.area && new Set(h.area.map(p => p.join()));
-  let money = false, seeds = false;
-  for (const o of g.home.objs) {
-    if (o.kind !== 'plot' || area && !area.has(`${o.x},${o.y}`)) continue;
-    const crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop];
-    if (h.dig && g.can('dig', o, o.x, o.y, g.home)) money = true;
-    else if (h.sow && o.state === 'dug') { if (c && c.lvl <= g.s.level) money = true; else seeds = true; }
-  }
-  return money ? 'money' : seeds ? 'seeds' : '';
+  let seeds = false;
+  for (const o of plots(g)) if (price(g, o)) return 'money'; else if (g.s.helper.sow && o.state === 'dug') seeds = true;
+  return seeds ? 'seeds' : '';
 }
 export { itemName, itemPrice };

@@ -2,12 +2,11 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import { D } from '../shared/data.ts';
 import type { Obj } from '../shared/farm.ts';
-import { seeded } from '../shared/farm.ts';
 import type { Look } from '../shared/game.ts';
-import { cost } from '../shared/path.ts';
 import { Pic } from './assets.ts';
 import type { Rig, Sim, Walker } from './sim.ts';
-import { TOP, Water, type Wind } from './shaders.ts';
+import { Routine } from './life.ts';
+import { Water, type Wind } from './shaders.ts';
 import type { World } from './world.ts';
 import { Leaves, lookOf } from './year.ts';
 
@@ -332,12 +331,12 @@ export class PathView extends View {
 
 // ------------------------------------------------------------ животное
 export class BeastView extends View {
-  p: Pic; private shade: Shade; private mood = 'idle'; private walked = 0; private t = rnd(0, 9); private next = rnd(1, 5); private ox = 0; private oy = 0; private gx = 0; private gy = 0; private back = false; private dir = 1; private hop = 0;
+  p: Pic; private shade: Shade; private life: Routine; private turn = 0; private glad = 0; private t = 0; private ox = 0; private oy = 0; private hop = 0;
   constructor(w: World, o: Obj) {
     super(w, o);
     this.p = this.keep(new Pic(w.art)); w.things.addChild(this.p);
     this.shade = this.keep(w.shadow(40, 16, .34));
-    this.back = Math.random() < .25; this.dir = Math.random() < .5 ? -1 : 1;
+    this.life = new Routine(o);
   }
   override sync(how: 'add' | 'change') { if (how === 'change') this.spring.kick(1.4); this.place(); }
   private place() {
@@ -347,34 +346,24 @@ export class BeastView extends View {
     const wd = (this.p.rec?.s[0] ?? 40);
     this.shade.position.set(this.bx + 2, this.by - 2); this.shade.size(wd * .92, wd * .4);
   }
-  happy() { this.mood = 'happy'; this.next = 1.7; this.t = 0; this.back = false; }
+  happy() { this.glad = 1.7; this.t = 0; }
   override tick(dt: number) {
     const { o, w, p } = this;
-    this.t += dt; this.next -= dt;
-    if (this.mood === 'step') {
-      const dx = this.gx - this.ox, dy = this.gy - this.oy, d = Math.hypot(dx, dy), s = Math.min(d, dt * .75);
-      if (d < .02) { this.mood = 'idle'; this.next = rnd(1.5, 5); } else { this.ox += dx / d * s; this.oy += dy / d * s; this.walked += s; }
-    } else if (this.next < 0) {
-      const r = Math.random(), was = this.mood;
-      if (was === 'happy' || was === 'sleep' || r < .34) { this.mood = 'idle'; this.next = rnd(2, 6); if (r < .2) this.dir *= -1; if (Math.random() < .5 && w.seen(this.bx, this.by - 20)) w.voice(o.id, this.bx, this.by); }
-      else if (r < .62) { this.mood = 'eat'; this.next = rnd(2, 5); }
-      else if (r < .74 && !o.ready) { this.mood = 'sleep'; this.next = rnd(8, 18); }
-      else {
-        const lim = Math.max(.12, Math.min(o.w, o.h) / 2 - .32);
-        this.gx = rnd(-lim, lim) * (o.w > o.h ? 1.6 : 1); this.gy = rnd(-lim, lim) * (o.h > o.w ? 1.6 : 1);
-        const sx = (this.gx - this.ox) - (this.gy - this.oy), sy = (this.gx - this.ox) + (this.gy - this.oy);
-        this.mood = 'step'; this.back = sy < -Math.abs(sx) * .25; this.dir = sx > 0 ? -1 : 1;
-      }
-    }
+    this.t += dt; this.glad = Math.max(0, this.glad - dt);
+    // чем занят, решает распорядок: он один и тот же у хозяина и у гостей
+    const { d, age } = this.life.at(w.now), far = Math.hypot(d.x - d.px, d.y - d.py), u = far ? Math.min(1, age * .75 / far) : 1, step = d.mood === 'step' && u < 1;
+    this.ox = d.px + (d.x - d.px) * u; this.oy = d.py + (d.y - d.py) * u;
+    const mood: string = this.glad ? 'happy' : step ? 'step' : d.mood === 'step' || d.mood === 'sleep' && o.ready ? 'idle' : d.mood, back = d.back && !this.glad;
+    if (this.turn !== this.life.turn) { this.turn = this.life.turn; if (mood === 'idle' && Math.random() < .5 && w.seen(this.bx, this.by - 20)) w.voice(o.id, this.bx, this.by); }
     if (!w.seen(this.bx, this.by - 20, 70)) return;
     // шаг тем длиннее, чем крупнее зверь: ноги не скользят
-    const side = this.back ? 'b' : 'f', id = `animal_${o.id}`, tall = p.rec?.s[1] ?? 40;
-    p.show(this.mood === 'step' ? w.art.frame(`${id}_walk_${side}`, this.walked * 26.8 / (tall * .3)) : this.back && this.mood === 'idle' ? `${id}_walk_b3` : w.art.frame(`${id}_${this.mood}_f`, this.t * ({ idle: .34, eat: 1.1, happy: 2.2, sleep: .3 }[this.mood] ?? .4) + this.phase));
-    this.hop = this.mood === 'happy' ? Math.abs(Math.sin(this.t * 7)) * 7 : 0;
+    const side = back ? 'b' : 'f', id = `animal_${o.id}`, tall = p.rec?.s[1] ?? 40;
+    p.show(step ? w.art.frame(`${id}_walk_${side}`, far * u * 26.8 / (tall * .3)) : back && mood === 'idle' ? `${id}_walk_b3` : w.art.frame(`${id}_${mood}_f`, (this.glad ? this.t : age) * (({ idle: .34, eat: 1.1, happy: 2.2, sleep: .3 } as Record<string, number>)[mood] ?? .4) + this.phase));
+    this.hop = this.glad ? Math.abs(Math.sin(this.t * 7)) * 7 : 0;
     this.spring.tick(dt);
-    const breath = Math.sin(this.t * (this.mood === 'sleep' ? 1.5 : 2.4) + this.phase * 6) * .007;
-    p.dir = this.dir; p.kx = 1 - this.spring.x * .6; p.ky = 1 + breath + this.spring.x; p.fit();
-    if (this.mood === 'sleep' && Math.random() < dt * .7) w.sparks.fly('fx_zzz', { x: this.bx + 10 * -this.dir, y: this.by - (p.rec?.s[1] ?? 30), vx: 6, vy: -14, life: 1.8, size: 13, grow: .4 });
+    const breath = Math.sin(this.t * (mood === 'sleep' ? 1.5 : 2.4) + this.phase * 6) * .007;
+    p.dir = d.dir; p.kx = 1 - this.spring.x * .6; p.ky = 1 + breath + this.spring.x; p.fit();
+    if (mood === 'sleep' && Math.random() < dt * .7) w.sparks.fly('fx_zzz', { x: this.bx + 10 * -d.dir, y: this.by - (p.rec?.s[1] ?? 30), vx: 6, vy: -14, life: 1.8, size: 13, grow: .4 });
     this.place();
   }
   override top() { return this.p.rec ? this.p.rec.o[1] : 40; }
@@ -489,86 +478,4 @@ export class House {
   }
   hit(x: number, y: number) { return this.w.art.solid(this.p, x, y + 26); }
   destroy() { this.p.destroy(); this.lit.destroy(); this.ember.destroy(); this.halo.destroy(); this.shade.destroy(); }
-}
-
-// ------------------------------------------------------------ живность, которая ни на что не влияет
-interface Bug { kind: 'butterfly' | 'bee' | 'dragonfly'; n: number; p: Pic; x: number; y: number; h: number; tx: number; ty: number; t: number; sit: number }
-interface Bird { p: Pic; s: Sprite; kind: string; x: number; y: number; z: number; mode: 'come' | 'peck' | 'go'; t: number; dir: number; vx: number; vy: number }
-
-export class Wild {
-  private w: World; private bugs: Bug[] = []; private birds: Bird[] = []; private clouds: { p: Pic; v: number; y: number }[] = []; private leaf = 2; private wait = 5; private motes = 0; private fire = 0;
-  constructor(w: World, few: boolean) {
-    this.w = w;
-    for (let i = 0; i < (few ? 5 : 11); i++) this.bugs.push(this.bug(i < (few ? 3 : 7) ? 'butterfly' : i % 3 ? 'bee' : 'dragonfly', i));
-    const r = seeded('облака');
-    for (let i = 0; i < 6; i++) { const p = new Pic(w.art, `cloud${1 + i % 4}`); p.base = p.alpha = .92; const y = TOP + 40 + r() * 135; p.position.set((r() - .5) * 2600, y); p.kx = p.ky = 1.1 + r() * .7; p.fit(); w.sky.addChild(p); this.clouds.push({ p, v: 3.5 + r() * 5, y }); }
-  }
-  private bug(kind: Bug['kind'], n: number): Bug {
-    const p = new Pic(this.w.art), s = this.w.g.farm.n * 24;
-    this.w.air.addChild(p);
-    return { kind, n, p, x: rnd(-s, s), y: rnd(0, s), h: rnd(20, 60), tx: 0, ty: 0, t: rnd(0, 9), sit: 0 };
-  }
-  /** Куда лететь: к цветам, прудам или просто над лугом. */
-  private spot(kind: Bug['kind']): [number, number] {
-    const f = this.w.g.farm, like = f.objs.filter(o => kind === 'dragonfly' ? o.id === 'pond' || o.id === 'fountain' : o.kind === 'plot' ? o.state === 'crop' && o.stage > 1 && o.stage < 4 : o.kind === 'tree' || o.id === 'flowers' || o.id === 'cart');
-    if (like.length && Math.random() < .75) { const o = like[Math.floor(Math.random() * like.length)]; const [x, y] = iso(o.cx, o.cy); return [x + rnd(-26, 26), y + rnd(-14, 14)]; }
-    return iso(rnd(-5, f.n + 5), rnd(-3, f.n + 6));
-  }
-  tick(dt: number, t: number) {
-    const { w } = this, f = w.g.farm, me = w.sim.me;
-    const cold = w.year.season() === 'winter', wet = w.weather.now === 'rain';
-    for (const b of this.bugs) {
-      if (cold || wet || w.sun.night > .5) { b.p.visible = false; continue; }     // зимой, в дождь и ночью бабочки прячутся
-      b.t += dt;
-      const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy), v = b.kind === 'butterfly' ? 34 : b.kind === 'bee' ? 60 : 95;
-      if (b.sit > 0) { b.sit -= dt; b.h += (12 - b.h) * dt * 3; } else if (d < 6 || b.t > 14) { [b.tx, b.ty] = this.spot(b.kind); b.t = 0; if (b.kind !== 'dragonfly' && Math.random() < .5) b.sit = rnd(1.5, 5); }
-      else { b.x += dx / d * v * dt + Math.sin(t * 2.7 + b.n) * 16 * dt; b.y += dy / d * v * .6 * dt; b.h += ((b.kind === 'bee' ? 26 : 38) + Math.sin(t * 3 + b.n * 2) * 10 - b.h) * dt * 2; }
-      const on = w.seen(b.x, b.y, 30);
-      b.p.visible = on;
-      if (!on) continue;
-      b.p.show(w.art.frame(b.kind === 'butterfly' ? `butterfly${1 + b.n % 4}_` : b.kind + '_', b.sit > 0 && b.kind === 'butterfly' ? t * .45 + b.n * .3 : t * (b.kind === 'butterfly' ? 3.6 : 9) + b.n * .3));
-      b.p.dir = dx > 0 ? -1 : 1; b.p.fit();
-      b.p.position.set(b.x, b.y - b.h + Math.sin(t * 6 + b.n) * 2);
-      if (b.kind === 'bee' && Math.random() < dt * .03) w.noise('bee', b.x, b.y, .35);
-    }
-    // воробьи прилетают на свободную траву, клюют и улетают, если подойти
-    if ((this.wait -= dt) < 0 && this.birds.length < 4) {
-      this.wait = rnd(9, 26);
-      for (let i = 0; i < 20; i++) {
-        const cx = Math.floor(rnd(-4, f.n + 5)), cy = Math.floor(rnd(-4, f.n + 5));
-        if (cost(f, cx, cy) !== 1 || Math.hypot(cx - me.x, cy - me.y) < 5) continue;
-        const flock = 1 + Math.floor(Math.random() * 2.6), side = Math.random() < .5 ? 1 : -1;
-        for (let j = 0; j < flock; j++) { const [x, y] = iso(cx + rnd(.1, .9), cy + rnd(.1, .9)); const p = new Pic(w.art); w.things.addChild(p); this.birds.push({ p, kind: cold && w.art.has('bullfinch_sit_f1') && Math.random() < .75 ? 'bullfinch' : 'sparrow', s: w.shadow(15, 6, .3), x: x + j * 13, y, z: 260 + j * 30, mode: 'come', t: -j * .2, dir: side, vx: 0, vy: 0 }); }
-        break;
-      }
-    }
-    const j = (x: number) => (x * .137 % 1 + 1) % 1;
-    this.birds = this.birds.filter(b => {
-      b.t += dt;
-      const { p } = b, c = { x: b.x / 48 + b.y / 24, y: b.y / 24 - b.x / 48 };
-      if (b.mode === 'come') { b.z = Math.max(0, b.z - dt * (60 + b.z * 1.5)); if (!b.z) { b.mode = 'peck'; b.t = 0; if (Math.random() < .6) w.noise('sparrow', b.x, b.y, .4); } p.show(w.art.frame(b.kind + '_fly_f', t * 4.5 + j(b.x))); }
-      else if (b.mode === 'peck') {
-        const k = Math.floor(b.t * 1.1 + j(b.x) * 9) % 3; p.show(w.art.frame(b.kind + (k ? '_peck_f' : '_sit_f'), b.t * (k ? 2.1 : .6) + j(b.x)));
-        if (Math.random() < dt * .5) { b.dir *= -1; b.x += b.dir * -4; }
-        const scared = [me, w.sim.ivan, w.sim.pet].some((q, i) => (i !== 1 || !w.g.visit) && Math.hypot(q.x - c.x, q.y - c.y) < 2.3);
-        if (scared || b.t > 16) { b.mode = 'go'; b.t = 0; b.vx = rnd(70, 150) * (Math.random() < .5 ? 1 : -1); b.vy = rnd(-190, -130); if (scared) w.noise('sparrow', b.x, b.y, .6); }
-      } else { b.z += -b.vy * dt; b.x += b.vx * dt; b.dir = b.vx > 0 ? -1 : 1; p.show(w.art.frame(b.kind + (w.art.count(b.kind + '_fly_b') ? '_fly_b' : '_fly_f'), t * 5 + j(b.x))); if (b.t > 3) { p.destroy(); b.s.destroy(); return false; } }
-      p.dir = b.dir; p.fit(); p.position.set(b.x + (b.mode === 'come' ? b.z * b.dir * .9 : 0), b.y - b.z); p.zIndex = b.mode === 'peck' ? c.x + c.y : 8e3;
-      b.s.position.set(p.x, b.y); b.s.alpha = .3 * Math.max(0, 1 - b.z / 80);
-      return true;
-    });
-    for (const c of this.clouds) { c.p.x += c.v * dt; if (c.p.x > 1700) c.p.x = -1700; const n = c.p.id.split('!')[0], r = wet && w.art.has(n + '!rain') ? n + '!rain' : n; if (r !== c.p.id) { w.ghostOf(c.p, 3); c.p.show(r); } c.p.tint = w.cloudTint; }
-    // листья и лепестки, которые несёт ветер
-    if ((this.leaf -= dt) < 0 && !cold) {
-      const gold = w.year.gold;
-      this.leaf = rnd(.7, 2.6) * (1 - gold * .7);
-      const v = w.view, x = v.x0 + rnd(-.1, .8) * (v.x1 - v.x0), y = v.y0 + rnd(.1, .9) * (v.y1 - v.y0);
-      if (y > -300) w.sparks.fly(gold > .3 ? ['fx_leaf2', 'fx_leaf_birch', 'fx_leaf_maple', 'fx_leaf2'].filter(q => w.art.has(q))[Math.floor(Math.random() * 3)] ?? 'fx_leaf2' : ['fx_petal1', 'fx_petal2', 'fx_leaf1', 'fx_petal1'][Math.floor(Math.random() * 4)], { x, y: y - 60, vx: rnd(20, 50), vy: rnd(8, 22), wind: 90, vr: rnd(-3, 3), rot: rnd(0, 6), life: rnd(3, 5), size: rnd(6, 9), alpha: .85 });
-    }
-    // пылинки в солнечном свете, вечером светлячки
-    const v = w.view, eve = w.light.eve;
-    if (w.rich && (this.motes -= dt) < 0) { this.motes = .22; w.sparks.fly('fx_spark', { x: rnd(v.x0, v.x1), y: rnd(Math.max(-300, v.y0), v.y1), vx: rnd(4, 14), vy: rnd(-9, -2), life: rnd(2.5, 4.5), size: rnd(2.5, 4.5), add: true, alpha: .4, pulse: true }); }
-    if (eve > .4 && !cold && !wet && w.year.gold < .5 && (this.fire -= dt) < 0) { this.fire = .3; w.sparks.fly('fx_spark', { x: rnd(v.x0, v.x1), y: rnd(Math.max(-200, v.y0), v.y1), vx: rnd(-12, 12), vy: rnd(-12, 4), life: rnd(3, 6), size: rnd(6, 9), add: true, tint: 0xffe27a, alpha: .95, pulse: true }); }
-  }
-  destroy() { for (const b of this.bugs) b.p.destroy(); for (const b of this.birds) { b.p.destroy(); b.s.destroy(); } for (const c of this.clouds) c.p.destroy(); }
 }

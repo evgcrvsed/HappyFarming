@@ -30,11 +30,11 @@ async function farm(first: Promise<Opened>, keeper: Keeper) {
     if (x.code === 401) { try { localStorage.removeItem('login'); } catch { /* приватный режим */ } guest(); return; }
     console.error(e);
     if (x.code === 0) { say('Нет связи с сервером, пробую ещё…'); await wait(2500); location.reload(); return; }
-    if (/webgl|context|gpu/i.test(String(e))) { say('Браузер не может показать игру: включите аппаратное ускорение в его настройках.'); return; }
+    if (/webgl|context|gpu/i.test(String(e))) { say('Браузер не может показать игру: включи аппаратное ускорение в его настройках.'); return; }
     // страницу открыли давно, а игру с тех пор обновили: перезагружаемся сами, но не по кругу
     let was = 0;
     try { was = +(sessionStorage.getItem('again') || 0); sessionStorage.setItem('again', String(Date.now())); } catch { was = Date.now(); }
-    if (Date.now() - was > 30000) { say('Обновляю игру…'); await wait(400); location.reload(); } else say('Что-то пошло не так. Обновите страницу.');
+    if (Date.now() - was > 30000) { say('Обновляю игру…'); await wait(400); location.reload(); } else say('Что-то пошло не так. Обнови страницу.');
   } finally { clearTimeout(slow); }
 }
 

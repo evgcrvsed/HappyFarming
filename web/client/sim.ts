@@ -2,7 +2,7 @@
 import { D } from '../shared/data.ts';
 import type { Farm, Obj } from '../shared/farm.ts';
 import { nextChore, withinLimit, type Act, type Chore, type Game } from '../shared/game.ts';
-import type { Move, Pose } from '../shared/live.ts';
+import type { Move, PetMood, PetMove, Pose } from '../shared/live.ts';
 import { cost, findPath, standPoints, type Pt } from '../shared/path.ts';
 
 export type { Pose };
@@ -13,6 +13,8 @@ export type SimEv = { t: 'step'; who: Walker; x: number; y: number } | { t: 'que
 const poseOf = (act: Act, o?: Obj): Pose => act === 'collect' ? (o?.kind === 'tree' ? 'reach' : o?.kind === 'animal' ? 'pet' : 'pick') : act === 'care' ? (o?.kind === 'tree' ? 'water' : 'pet')
   : ({ dig: 'dig', sow: 'sow', water: 'water', fert: 'sow', harvest: 'pick', shoo: 'stand' } as const)[act];
 const between = (a: number, b: number) => a + Math.random() * (b - a);
+/** Как быстро бегает питомец. */
+const PET = 2.1;
 
 export class Walker {
   x: number; y: number;
@@ -117,13 +119,14 @@ export class Far extends Walker {
 /** Тракторы: одна машина, которая объезжает грядки змейкой. */
 export interface Rig { kind: 'dig' | 'sow' | 'water' | 'harvest'; x: number; y: number; back: boolean; dir: number; dist: number; cells: { x: number; y: number; arg: string | null; kind: Rig['kind'] }[]; work: number; out: number; show: number }
 
-export type PetMood = 'walk' | 'sit' | 'sleep' | 'happy' | 'eat' | 'wash' | 'stretch' | 'play';
 
 export class Sim {
   g: Game;
   me = new Walker(8.5, 12.5, 5.5);
   ivan = new Walker(-1.5, 2.5, 5);
-  pet = new Walker(10.5, 13.5, 2.1);
+  pet = new Far();
+  /** Чужой питомец: чем он занят, рассказывает его хозяин. null - питомец живёт сам. */
+  private led: PetMood | null = null;
   mood: PetMood = 'sit';
   jobs: Job[] = [];
   phase: 'idle' | 'walk' | 'work' = 'idle';
@@ -146,7 +149,7 @@ export class Sim {
     this.g = g;
     const n = g.home.n;
     this.me.x = n / 2 + .5; this.me.y = n + 1.5;
-    this.pet.x = this.me.x + 2; this.pet.y = this.me.y + .5; this.pet.cycle = .8;
+    this.pet.x = this.me.x + 2; this.pet.y = this.me.y + .5; this.pet.speed = PET; this.pet.cycle = .8;
   }
   get farm() { return this.g.farm; }
 
@@ -194,11 +197,12 @@ export class Sim {
     this.petAt ??= { x: this.pet.x, y: this.pet.y };
     this.me.stop(); this.me.pose = 'stand';
     this.me.x = n / 2 + .5 + off; this.me.y = n + 1.5; this.me.back = true;
-    this.pet.stop(); this.pet.x = n / 2 + 3; this.pet.y = n + .5; this.mood = 'sit'; this.moodT = 4;
+    this.lead(null); this.pet.stop(); this.pet.x = n / 2 + 3; this.pet.y = n + .5; this.mood = 'sit'; this.moodT = 4;
   }
   leaveVisit() {
     this.cancel(); this.stroll = null; this.me.stop(); this.me.pose = 'stand';
     if (this.homeAt) { this.me.x = this.homeAt.x; this.me.y = this.homeAt.y; }
+    this.lead(null);
     if (this.petAt) { this.pet.stop(); this.pet.x = this.petAt.x; this.pet.y = this.petAt.y; }
     this.homeAt = this.petAt = null;
   }
@@ -277,6 +281,7 @@ export class Sim {
     w.back = false; w.start('stand', 1.1); this.hugT = 1.1;
   }
   private helper(dt: number) {
+    this.g.ivanBusy = !!this.chore;
     const w = this.ivan, g = this.g, f = g.home, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y }), pace = g.s.helper.on ? g.ivanPace : 1, k = (1 + Math.min(2, this.chores * .06)) * pace;
     const c = this.chore, o = c && f.at(c.x, c.y);
     if (c && (!g.s.helper.on || !o || this.busy(o) || !this.ivanHit && (!g.can(c.act, o, c.x, c.y, f) || !withinLimit(g, c)))) { this.chore = null; this.ivanWork = false; w.stop(); w.pose = 'stand'; return; }
@@ -296,7 +301,7 @@ export class Sim {
       return;
     }
     if (g.s.helper.on && (this.resting -= dt * pace) <= 0) {
-      const next = nextChore(g, w, this.busy);
+      const next = nextChore(g, w, this.busy) ?? (g.ivanSell() ? nextChore(g, w, this.busy) : null);
       if (next) { const t = f.at(next.x, next.y)!; this.chore = next; this.ivanHit = false; w.go(f, standPoints(f, t, t.kind === 'plot')); return; }
       this.resting = .6; this.chores = 0;
     }
@@ -345,10 +350,16 @@ export class Sim {
   }
 
   // ------------------------------------------------------------ питомец
+  /** Что делает питомец хозяина. ago - сколько секунд назад это началось. */
+  lead(m: PetMove | null, ago = 0) {
+    if (!m) { if (this.led) { this.led = null; this.pet.put(this.pet.x, this.pet.y, this.pet.back, this.pet.dir); this.pet.speed = PET; this.mood = 'sit'; this.moodT = 3; } return; }
+    this.led = m.mood; this.pet.take(m, ago); this.mood = this.pet.moving ? 'walk' : m.mood === 'walk' ? 'sit' : m.mood; this.moodT = 0;
+  }
   private pets(dt: number) {
     const w = this.pet, f = this.farm, m = this.me;
     this.moodT -= dt;
     w.t += dt;
+    if (this.led) { if (w.moving) { w.follow(dt); this.mood = 'walk'; } else if (this.moodT <= 0) this.mood = this.led === 'walk' ? 'sit' : this.led; return; }
     if (w.moving) { this.mood = 'walk'; const far = Math.hypot(m.x - w.x, m.y - w.y); if (w.step(dt, f, far > 9 ? 2 : 1)) { this.mood = 'sit'; this.moodT = between(3, 9); w.t = 0; } return; }
     if (this.moodT > 0) return;
     const far = Math.hypot(m.x - w.x, m.y - w.y);

@@ -44,8 +44,8 @@ export class Weather {
     while (this.list.length < n) { const s = new Sprite(this.flake), i = this.list.length; s.anchor.set(.5); this.box.addChild(s); this.list.push({ s, u: Math.random(), v: Math.random(), z: .35 + .65 * Math.random(), ph: Math.random() * 6.3, k: i, spin: Math.random() * 2 - 1 }); }
   }
   /** Экран W на H, камера в точке мира (cx, cy) с увеличением zoom: частички чуть отстают от неё, и кажется, что они в воздухе. */
-  tick(dt: number, t: number, season: Season, W: number, H: number, cx: number, cy: number, zoom: number, wind: number, splash: () => void) {
-    const want = this.force ?? skyAt(season, Date.now() / 1000);
+  tick(dt: number, t: number, now: number, season: Season, W: number, H: number, cx: number, cy: number, zoom: number, wind: number, splash: () => void) {
+    const want = this.force ?? skyAt(season, now);
     if (want !== this.now) { this.power = Math.max(0, this.power - dt / 3); if (!this.power) { this.now = want; this.fill(); } } else { this.power = Math.min(1, this.power + dt / 6); if (this.list.length !== Math.round(COUNT[this.now] * this.rich)) this.fill(); }
     this.gloom += ((this.now === 'rain' ? .8 * this.power : this.now === 'snow' ? .3 * this.power : 0) - this.gloom) * Math.min(1, dt * .8);
     this.box.scale.set(1 / zoom); this.box.position.set(cx - W / 2 / zoom, cy - H / 2 / zoom);

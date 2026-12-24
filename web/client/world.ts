@@ -13,7 +13,8 @@ import { FAR_W, HORIZON, Lawn, Light, Sky, TOP, Water, Wind, sunlight } from './
 import type { Sim } from './sim.ts';
 import { Sparks } from './sparks.ts';
 import { Tree, TreeView } from './trees.ts';
-import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, Wild, cellAt, hash, iso, rnd, type View } from './views.ts';
+import { Wild } from './life.ts';
+import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
 import { Weather } from './weather.ts';
 import { Seasons, Year, type Season } from './year.ts';
 
@@ -106,6 +107,7 @@ export class World {
   }
   async start(box: HTMLElement) {
     await this.r.init({ width: innerWidth, height: innerHeight, resolution: Math.min(devicePixelRatio || 1, weak ? 1.5 : 2), autoDensity: true, antialias: false, backgroundAlpha: 1, background: '#cfe8f3', powerPreference: 'high-performance' });
+    if (!(this.r.gl instanceof WebGL2RenderingContext)) throw new Error('нужен WebGL 2');
     this.light = new Light(this.r as never, this.wind);
     this.seasons = new Seasons(this.r as never, this.art, this.wind);
     this.light.on = !weak;
@@ -144,7 +146,7 @@ export class World {
     for (const q of this.folk.values()) q.destroy();
     this.folk.clear(); this.sparks.clear();
     const f = this.g.farm, home = !this.g.visit;
-    this.year.mode = this.g.s.opts.season; this.year.update(0, this.g.s.hours); this.dress(true);
+    this.now = this.clock(); this.year.mode = this.season; this.year.jump(); this.year.update(0, this.now, this.hours); this.dress(true);
     this.size();
     this.house = new House(this); this.house.set(home ? this.g.s.level : this.g.visit!.level);
     for (const o of f.objs) this.show(o, 'add');
@@ -280,7 +282,7 @@ export class World {
     const b = new BitmapText({ text, style: FLOAT_STYLE[kind] });
     b.anchor.set(.5);
     this.stack = (this.stack + 1) % 3;
-    const y0 = wy - 44 - this.stack * 13, x0 = wx + (this.stack - 1) * 5;
+    const y0 = wy - 44 - this.stack * 16 / Math.min(1.1, this.cam.z ** .6), x0 = wx + (this.stack - 1) * 5;
     this.floats.addChild(b);
     let t = -this.stack * .07;
     this.play(dt => {
@@ -300,6 +302,8 @@ export class World {
       this.play(dt => { t += dt; const k = Math.max(0, t) / .7; s.scale.set(.25 + k * .75); s.alpha = t < 0 ? 0 : (1 - k) * .95; if (k < 1) return true; s.destroy(); return false; });
     }
   }
+  /** Иван стоит без дела: не хватает монет или не знает, что сажать. */
+  woe = false;
   private bubbles = new Map<number, { box: Container; name: string }>();
   private bubble(id: number, name: string, x: number, y: number, bob: number) {
     let b = this.bubbles.get(id);
@@ -335,7 +339,7 @@ export class World {
       }
     }
     if (g.petHungry) { const [x, y] = this.pet.pos; live.add(-1); this.bubble(-1, 'ui_heart', x, y - 40, 0); }
-    if (!g.visit && g.s.helper.on && g.s.helper.love < .5) { const [x, y] = iso(this.sim.ivan.x, this.sim.ivan.y); live.add(-2); this.bubble(-2, 'ui_heart', x, y - 74, .5); }      // соскучился по ласке
+    if (!g.visit && g.s.helper.on && (this.woe || g.s.helper.love < .5)) { const [x, y] = iso(this.sim.ivan.x, this.sim.ivan.y); live.add(-2); this.bubble(-2, this.woe ? 'ui_coin' : 'ui_heart', x, y - 74, .5); }      // соскучился по ласке
     for (const [id, b] of this.bubbles) if (!live.has(id)) { b.box.destroy({ children: true }); this.bubbles.delete(id); }
   }
   private badges: { box: Container; bg: Sprite; tx: BitmapText; n: number }[] = [];
@@ -405,12 +409,16 @@ export class World {
   /** Кто или что под точкой экрана. */
   pick(px: number, py: number): { o?: Obj; pet?: boolean; ivan?: boolean; house?: boolean; folk?: string } {
     const { x, y } = this.toWorld(px, py), v = [...this.views.values()].filter(q => q.o.kind !== 'plot' && q.o.id !== 'path').sort((a, b) => b.depth - a.depth);
+    // пузырь над головой: сердечко просит ласки, готовый подарок просит его забрать
+    for (const [id, { box: b }] of this.bubbles) if (Math.hypot(x - b.x, y - b.y + 29 * b.scale.x) < 21 * b.scale.x) return id === -1 ? { pet: true } : id === -2 ? { ivan: true } : { o: this.views.get(id)?.o };
     if (this.pet.hit(x, y)) return { pet: true };
     for (const [k, q] of this.folk) if (q.person.hit(x, y)) return { folk: k };
-    for (const q of v) if (q.hit(x, y)) return { o: q.o };
+    // Иван ходит среди грядок и деревьев: закрывает его только то, что стоит ближе к нам
+    const near = this.ivan.box.zIndex, his = !this.g.visit && this.ivan.hit(x, y);
+    for (const q of v) { if (his && q.depth < near) return { ivan: true }; if (q.hit(x, y)) return { o: q.o }; }
     const c = cellAt(x, y), o = this.g.farm.at(c.x, c.y);
+    if (his && !(o && o.cx + o.cy > near)) return { ivan: true };
     if (o) return { o };
-    if (!this.g.visit && this.ivan.hit(x, y)) return { ivan: true };
     return this.house.hit(x, y) ? { house: true } : {};
   }
 
@@ -552,17 +560,25 @@ export class World {
     this.half = low; this.light.on = !low; this.rich = !low; this.lawn.density = low ? .4 : innerWidth < 800 && q !== 'high' ? .75 : 1; this.sparks.limit = low ? 90 : 260;
     this.r.resolution = Math.min(devicePixelRatio || 1, low ? 1.25 : 2); this.resize();
   }
+  /** Общие часы всех, кто на ферме: время сервера в секундах. Идут плавно, даже когда уточняются. */
+  now = Date.now() / 1000; clock = () => Date.now() / 1000;
+  /** Чья это ферма: по имени у неё свои птицы и бабочки. */
+  place = () => this.g.visit?.name ?? '';
+  /** Время года на этой ферме. В гостях оно такое, какое выбрал хозяин. */
+  get season() { return this.g.visit?.real?.season || this.g.s.opts.season; }
+  private get hours() { return this.g.visit?.real?.hours ?? this.g.s.hours; }
   tick(dt: number) {
-    this.t += dt;
+    this.t += dt; this.now += dt;
+    const lag = this.clock() - this.now; this.now += Math.abs(lag) > 1.5 ? lag : lag * Math.min(1, dt * .7);
     const c = this.cam, t = this.t;
     this.measure(dt); this.focus(dt);
-    this.seasons.frame(); this.year.update(dt, this.g.s.hours); this.dress();
+    this.seasons.frame(); this.year.mode = this.season; this.year.update(dt, this.now, this.hours); this.dress();
     if (this.goal) { const k = 1 - Math.exp(-dt * 5); c.x += (this.goal.x - c.x) * k; c.y += (this.goal.y - c.y) * k; if (this.goal.z) c.z += (this.goal.z - c.z) * k; if (Math.hypot(this.goal.x - c.x, this.goal.y - c.y) < .6) this.goal = null; this.clampCam(); }
     if (this.vel.x || this.vel.y) { c.x += this.vel.x * dt; c.y += this.vel.y * dt; const k = Math.exp(-dt * 5.5); this.vel.x *= k; this.vel.y *= k; if (Math.hypot(this.vel.x, this.vel.y) < 6) this.vel.x = this.vel.y = 0; this.clampCam(); }
     const hw = this.W / 2 / c.z, hh = this.H / 2 / c.z;
     this.view = { x0: c.x - hw, y0: c.y - hh, x1: c.x + hw, y1: c.y + hh };
     for (const box of [this.root, this.over]) { box.scale.set(c.z); box.position.set(this.W / 2 - c.x * c.z, this.H / 2 - c.y * c.z); }
-    this.wind.update(dt);
+    this.wind.update(this.now % 86400);
     this.sun = sunlight(this.evening ? this.hour() : 12); this.stretch(Math.min(1, this.sun.eve / .88) * (1 - this.sun.night) * (1 - this.weather.wet));
     const L = this.light, s = this.sun, lit = this.waves.length > 0 && !!(this.waves[0] as Water & { lit?: string }).lit;
     L.eve = s.eve; L.night = s.night;
@@ -577,11 +593,11 @@ export class World {
     for (const z of this.zones) { z.box.alpha += (z.want - z.box.alpha) * Math.min(1, dt * 11); z.box.visible = z.box.alpha > .01; z.pic.rotation += dt * .09; }
     for (const v of this.views.values()) { v.cull(!this.seen(v.bx, v.by - 50, 170)); v.tick(dt, t); }
     for (const q of this.folk.values()) q.tick(dt);
-    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.wild.tick(dt, t); this.bees.tick(dt, t);
+    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.wild.tick(dt, t, this.now); this.bees.tick(dt, this.now);
     if (!(this.beat % 40)) this.bloom();
     for (const q of this.grove) { q.hide(!this.seen(q.box.x, q.box.y - 50, 170)); q.tick(dt, t, 0, false); }
     if ((this.sweep -= dt) < 0) { this.sweep = 9; const live = new Set<Texture>(); for (const q of this.trees) { live.add(q.texture); if (q.past) live.add(q.past); } this.seasons.gc(live); }
-    this.weather.tick(dt, t, this.year.season(), this.W, this.H, c.x, c.y, c.z, this.wind.gust(c.x, c.y), this.splash);
+    this.weather.tick(dt, t, this.now, this.year.season(), this.W, this.H, c.x, c.y, c.z, this.wind.gust(c.x, c.y), this.splash);
     this.anims = this.anims.filter(f => f(dt));
     this.sparks.update(dt);
     // трава расступается под ногами и потом поднимается

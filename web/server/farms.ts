@@ -3,22 +3,22 @@
 import { randomBytes } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { D } from '../shared/data.ts';
-import { catchUp, newSave, upgrade, type Save } from '../shared/game.ts';
-import { exists, type Move } from '../shared/live.ts';
+import { catchUp, helpSaved, newSave, upgrade, type Aid, type Save } from '../shared/game.ts';
+import { exists, type Move, type PetMove } from '../shared/live.ts';
 import type { Who } from './auth.ts';
 import * as db from './db.ts';
 import * as guests from './guests.ts';
 
 export const now = () => Date.now() / 1000;
-/** Игрок с открытой игрой. Нижние поля про гостей: на чьей он ферме (room), свернул ли игру, что делают он и его Иван, номер последних перемен дома. */
+/** Игрок с открытой игрой. leaving - ферму забирает другое устройство, grew - до какого момента игрок играл сам. Нижние поля про гостей: на чьей он ферме (room), свернул ли игру, что делают он и его Иван, номер последних перемен дома. */
 export interface Live {
-  lease: string; res: ServerResponse | null; seq: number; final: (() => void)[];
-  card: guests.Card; room: number; away: boolean; m?: Move; mt: number; ivan?: Move; it: number; n: number; bye?: NodeJS.Timeout; calm: number; spoke: number; aids: { who: string; act: string; x: number; y: number }[];
+  lease: string; res: ServerResponse | null; seq: number; final: (() => void)[]; leaving?: boolean; grew?: number;
+  card: guests.Card; room: number; away: boolean; m?: Move; mt: number; ivan?: Move; it: number; pet?: PetMove; pt: number; n: number; bye?: NodeJS.Timeout; calm: number; spoke: number;
 }
 export const live = new Map<number, Live>();
 function put(who: { id: number; login: string }, lease: string, state: Save): Live {
   clearTimeout(live.get(who.id)?.bye);
-  const l: Live = { lease, res: null, seq: 0, final: [], card: guests.card(who.login, state), room: who.id, away: false, mt: 0, it: 0, n: 0, calm: 40, spoke: 0, aids: [] };
+  const l: Live = { lease, res: null, seq: 0, final: [], card: guests.card(who.login, state), room: who.id, away: false, mt: 0, it: 0, pt: 0, n: 0, calm: 40, spoke: 0 };
   live.set(who.id, l);
   return l;
 }
@@ -37,25 +37,24 @@ export const send = (res: ServerResponse, ev: string, data: unknown = {}) => {
   if (res.writableLength > 2e6) { res.destroy(); return; }                      // вкладка давно не читает: пусть подключится заново
   res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
 };
-/** Просит открытую вкладку досохранить последнее и ждёт, но недолго. */
+/** Просит открытую вкладку досохранить последнее и ждёт, но недолго. Если уже попросили, ждёт того же ответа. */
 export const ask = (l: Live, ms: number) => new Promise<void>(done => {
-  const ok = () => { clearTimeout(t); done(); }, t = setTimeout(ok, ms);
-  l.final.push(ok);
-  send(l.res!, 'handover');
+  const ok = () => { clearTimeout(t); l.final = l.final.filter(f => f !== ok); done(); }, t = setTimeout(ok, ms);
+  if (l.final.push(ok) === 1) send(l.res!, 'handover');
 });
 const settled = (l: Live) => { for (const f of l.final.splice(0)) f(); };
 
-export type Opened = { state: Save; now: number; away: number; lease: string; version: number; news: { guest: string; helped: number }[] } | { taken: true };
+export type Opened = { state: Save; now: number; away: number; lease: string; version: number; news: { guest: string; helped: number }[]; stored?: boolean } | { taken: true };
 
 /** Открывает ферму. Без lease это новая вкладка, она забирает ферму себе. С lease проснувшаяся: ферма ей отдаётся, если её не забрали. */
 export async function open(who: Who, lease?: string): Promise<Opened> {
   const user = who.id;
-  if (!lease) { const old = live.get(user); if (old?.res) await ask(old, 1500); }      // прежнее устройство досохраняет последнее
+  if (!lease) { const old = live.get(user); if (old?.res) { old.leaving = true; await ask(old, 1500); } }      // прежнее устройство досохраняет последнее
   return inTurn(user, async () => {
     let f = await db.farm(user);
     if (!f) { await db.createFarm(user, newSave(now())); f = await db.farm(user); }
     if (lease && f.lease !== lease) return { taken: true as const };
-    const t = now(), state = upgrade(f.state, t), away = catchUp(state, t);
+    const t = now(), state = upgrade(f.state, t), away = Math.max(catchUp(state, t), t - f.saved_at.getTime() / 1000, t - (live.get(user)?.grew ?? t));      // гость мог дорастить ферму минуту назад, а хозяина не было давно
     let news: { guest: string; helped: number }[] = [];
     if (!lease) {
       lease = randomBytes(12).toString('base64url');
@@ -65,9 +64,20 @@ export async function open(who: Who, lease?: string): Promise<Opened> {
       put(who, lease, state);
       if (room && room !== user) guests.crowd(room);                              // прежняя вкладка была в гостях
       news = await db.takeNotes(user);
-    }
-    return { state, now: t, away, lease, version: f.version, news };
+    } else if (f.aids.length) await db.setLease(user, lease);
+    return { state, now: t, away, lease, version: f.version, news, ...(f.archived_at ? { stored: true } : {}) };
   });
+}
+
+/** Открытая вкладка игрока. Сервер только что перезапустили, и она ещё не подключилась: узнаём её по базе. */
+export async function known(who: Who, lease: unknown): Promise<Live | undefined> {
+  if (typeof lease !== 'string' || !lease) return undefined;
+  if (!live.has(who.id)) await inTurn(who.id, async () => {
+    const f = live.has(who.id) ? undefined : await db.farm(who.id);
+    if (f?.lease === lease) guests.left(who.id, put(who, lease, f.state));
+  });
+  const l = live.get(who.id);
+  return l?.lease === lease ? l : undefined;
 }
 
 /** Постоянная связь с открытой вкладкой: по ней приходит «ферму открыли на другом устройстве». */
@@ -109,9 +119,12 @@ export function check(s: Save): string {
   return '';
 }
 
-export type Saved = { version: number; now: number; aids?: Live['aids'] } | { taken: true } | { stale: true } | { bad: string } | { skipped: true };
-/** grown - до какого момента по часам сервера выросла присланная ферма. Недостающее дорастёт при следующем открытии. */
-export function save(user: number, body: { lease: string; seq: number; state: Save; grown?: number; final?: boolean; n?: number }): Promise<Saved> {
+export type Saved = { version: number; now: number; aids?: Omit<db.Aided, 'since'>[] } | { taken: true } | { stale: true } | { bad: string } | { skipped: true };
+/**
+ * grown - до какого момента по часам сервера выросла присланная ферма. Недостающее дорастёт при следующем открытии.
+ * bye - прощальное сохранение, ответ на него никто не прочтёт. away - игра свёрнута.
+ */
+export function save(user: number, body: { lease: string; seq: number; state: Save; grown?: number; final?: boolean; bye?: boolean; away?: boolean; n?: number }): Promise<Saved> {
   return inTurn(user, async () => {
     const f = await db.farm(user), l = live.get(user);
     if (!f || !body.lease || f.lease !== body.lease) return { taken: true as const };
@@ -120,13 +133,20 @@ export function save(user: number, body: { lease: string; seq: number; state: Sa
     }
     const bad = check(body.state);
     if (bad) return { bad };
-    const t = now(), time = finite(body.grown) ? Math.min(t, Math.max(f.state.time || 0, body.grown!)) : t, state = { ...body.state, time };
+    const { aids } = f, t = now(), from = aids.length ? aids[0].since : f.state.time || 0, time = finite(body.grown) ? Math.min(t, Math.max(from, body.grown!)) : t;
+    let state: Save = { ...body.state, time };
+    // гости помогали, пока вкладка спала: в её ферме этого нет. Доращиваем её до нынешнего времени и помогаем ещё раз
+    if (aids.length) { state = upgrade(state, t); catchUp(state, t); for (const a of aids) helpSaved(state, a.act as Aid, a.x, a.y); }
     await db.backup(user);
-    const version = await db.saveFarm(user, state, body.lease, f.version);
+    const version = await db.saveFarm(user, state, body.lease, f.version, !!body.bye);
     if (version === null) return { stale: true as const };
-    if (l && l.lease === body.lease) { l.seq = body.seq; guests.saved(user, l, state, body.n); if (body.final) settled(l); }
-    const aids = l?.aids.splice(0);
-    if (aids?.length) await db.takeNotes(user);                                   // о помощи игрок узнает прямо сейчас, записки уже не нужны
-    return { version, now: t, ...(aids?.length ? { aids } : {}) };
+    if (l && l.lease === body.lease) {
+      l.seq = body.seq; l.grew = time; guests.saved(user, l, state, body.n);
+      if (typeof body.away === 'boolean') guests.away(user, body.lease, body.away);
+      if (body.final) settled(l);
+    }
+    if (!aids.length || body.bye) return { version, now: t };
+    if (!l?.leaving) await db.takeNotes(user);                                    // о помощи игрок узнает прямо сейчас, записки уже не нужны
+    return { version, now: t, aids: aids.map(({ since, ...a }) => a) };
   });
 }

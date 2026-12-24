@@ -20,6 +20,8 @@ export function add(el: Element, kids: Kid[]) {
     else if (k !== null && k !== undefined && k !== false) el.append(k instanceof Node ? k : String(k));
   }
 }
+/** Значок, нарисованный прямо здесь: inner - фигуры, box - сторона холста, на котором они нарисованы. */
+export function svg(inner: string, size: number, box: number): HTMLElement { const el = h('span', { class: 'svg', 'aria-hidden': 'true' }); el.innerHTML = `<svg viewBox="0 0 ${box} ${box}" width="${size}" height="${size}">${inner}</svg>`; return el; }
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

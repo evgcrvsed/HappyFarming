@@ -18,9 +18,9 @@ class Client {
   post(name: string, data: unknown = {}, headers = {}) { return this.req('POST', name, data, headers); }
   get(name: string) { return this.req('GET', name); }
   /** Слушает события и складывает их в список. */
-  async events(lease: string) {
+  async events(lease: string, said = 0) {
     const list: { ev: string; data: any }[] = [], stop = new AbortController();
-    const r = await fetch(`${BASE}/api/events?lease=${lease}`, { headers: { cookie: this.cookie }, signal: stop.signal });
+    const r = await fetch(`${BASE}/api/events?lease=${lease}&said=${said}`, { headers: { cookie: this.cookie }, signal: stop.signal });
     const rd = r.body!.pipeThrough(new TextDecoderStream()).getReader();
     (async () => {
       let buf = '';
@@ -52,6 +52,7 @@ ok('cookie защищён', /HttpOnly/.test(r.set) && /SameSite=Lax/.test(r.set)
 ok('логин занят в любом регистре', (await b.post('register', { login: la.toUpperCase(), password: 'secret2' })).code === 409);
 ok('чужая страница', (await a.post('open', {}, { Origin: 'http://evil.example' })).code === 403);
 ok('второй игрок', (await b.post('register', { login: lb, password: 'secret2' })).code === 200);
+ok('ответ потерялся, начал ещё раз с тем же паролем: пускаем', (await new Client().post('register', { login: la, password: 'secret1' })).code === 200);
 ok('кто я', (await a.get('me')).d.login === la);
 ok('неверный пароль', (await new Client().post('login', { login: la, password: 'nope1' })).code === 401);
 
@@ -169,19 +170,63 @@ ev.stop();
   await lena.post('away', { lease: ol.lease, on: false }); el.stop();
   ok('хозяйка вышла не сразу: страница могла просто перезагрузиться', last(ep, 'people').list[0].state !== 'off');
   ok('хозяйки нет в игре', await until(() => last(ep, 'people')?.list[0]?.state === 'off', 9000), last(ep, 'people'));
-  await aid(dry[1]); await aid(dry[1]); await wait(100);
-  const back = (await lena.post('open')).d, wet = back.state.farm.objs.find((q: any[]) => q[2] === dry[1].x && q[3] === dry[1].y);
+  await aid(dry[0]); await aid(dry[0]); await wait(100);
+  const back = (await lena.post('open')).d, bedOf = (d: any, q: { x: number; y: number }) => d.state.farm.objs.find((r: any[]) => r[2] === q.x && r[3] === q.y), wet = bedOf(back, dry[0]);
   ok('помощь без хозяйки дождалась её', wet[8] > 0 && back.news.length === 1 && back.news[0].guest === np && back.news[0].helped === 1, [wet, back.news]);
   ok('записку показали один раз', !(await lena.post('open')).d.news.length);
+  // хозяйка свернула игру, ей помогли, а она открыла ферму на другом устройстве: и рост, и помощь на месте
+  { const own = (await lena.post('open')).d, e = await lena.events(own.lease), h = new Game(own.state); await wait(1200);
+    await lena.post('save', { lease: own.lease, seq: 1, state: h.dump(), grown: own.now, bye: true, away: true });
+    ok('о том, что игра свёрнута, говорит и сохранение', await until(() => last(ep, 'people')?.list[0]?.state === 'away'), last(ep, 'people')?.list);
+    await aid(dry[0], 'fert'); await aid(dry[1], 'fert');
+    await lena.post('save', { lease: own.lease, seq: 2, state: h.dump(), grown: own.now, bye: true });
+    const go = lena.post('open'); await until(() => e.has('handover'));
+    const s = (await lena.post('save', { lease: own.lease, seq: 3, state: h.dump(), grown: own.now, final: true })).d, two = (await go).d, grew = (two.now - own.now) * 60 / 3600;
+    ok('прощальное сохранение помощь не забыло', s.aids?.length === 2, s);
+    ok('на другом устройстве помощь на месте', bedOf(two, dry[0])[9] === true && bedOf(two, dry[1])[9] === true && two.news.length === 1 && two.news[0].helped === 2, [bedOf(two, dry[1]), two.news]);
+    ok('и рост не потерялся', Math.abs(two.state.hours - own.state.hours - grew) < 1e-4, [two.state.hours - own.state.hours, grew]);
+    e.stop(); }
   // домой, двери закрыты
   const e2 = await lena.events((await lena.post('open')).d.lease); await until(() => last(e2, 'people')?.home === 1);
   await petya.post('visit', { lease: op.lease, to: '' }); ok('гость ушёл', await until(() => last(e2, 'people')?.home === 0), last(e2, 'people'));
   const shut = (await lena.post('open')).d; shut.state.opts.guests = false; await lena.post('save', { lease: shut.lease, seq: 1, state: shut.state });
   ok('кто не пускает гостей, того нет в списке', !(await petya.get('players')).d.some((q: any) => q.login === nl)); ok('и прийти к нему нельзя', !!(await petya.post('visit', { lease: op.lease, to: nl })).d.no);
+  shut.state.opts.guests = true; await lena.post('save', { lease: shut.lease, seq: 2, state: shut.state }); await petya.post('visit', { lease: op.lease, to: nl }); await until(() => last(ep, 'people')?.room === nl);
+  shut.state.opts.guests = false; await lena.post('save', { lease: shut.lease, seq: 3, state: shut.state }); ok('закрыли двери, и гость оказался дома', await until(() => last(ep, 'people')?.room === np), last(ep, 'people'));
+  ok('странное имя фермы ничего не ломает', (await petya.post('visit', { lease: op.lease, to: 'а\0б' })).code === 200 && (await petya.post('visit', { lease: op.lease, to: { a: 1 } })).code === 200);
   // болтун: известий больше, чем может прислать живая игра
   await third.post('visit', { lease: ot.lease, to: np }); const had = ep.list.length; await Promise.all(Array.from({ length: 120 }, (_, i) => third.post('word', { lease: ot.lease, m: { ...m, x: i / 10 } }))); await wait(200);
   ok('лишние известия не пересылаются', ep.list.length - had < 70, ep.list.length - had);
   for (const e of [ep, et, e2]) e.stop();
+}
+
+// чат: все слышат всех, порядок один, длинное и хитрое не проходит
+{
+  const make = async (p: string) => { const c = new Client(), login = name(p); await c.post('register', { login, password: 'secret8' }); const o = (await c.post('open')).d; return { c, login, lease: o.lease as string, e: await c.events(o.lease) }; };
+  const [x, y] = await Promise.all([make('Галя'), make('Юра')]), said = (e: typeof x.e) => e.list.filter(q => q.ev === 'say').map(q => q.data), until = async (f: () => unknown, ms = 2000) => { for (let t = 0; t < ms && !f(); t += 25) await wait(25); return !!f(); };
+  const say = (w: typeof x, text: unknown, key?: string) => w.c.post('say', { lease: w.lease, text, key });
+  await until(() => x.e.has('hello') && y.e.has('hello')); const hi = y.e.list.find(q => q.ev === 'hello')!.data;
+  ok('при входе приходит переписка и имя сборки', Array.isArray(hi.chat) && typeof hi.build === 'string', hi);
+  const one = (await say(x, '  Привет,\n<b>соседи</b>! 👋 ')).d; ok('сообщение принято, лишние пробелы убраны', one.id > 0 && one.who === x.login && one.text === 'Привет, <b>соседи</b>! 👋' && Math.abs(one.at - Date.now() / 1000) < 60, one);
+  ok('его услышали все', await until(() => said(y.e).some(m => m.id === one.id && m.text === one.text)) && await until(() => said(x.e).some(m => m.id === one.id)), said(y.e));
+  ok('пустое не отправить', !!(await say(x, ' \u200b\n ')).d.no && !!(await say(x, 7)).d.no && !!(await say(x, null)).d.no);
+  const twice = await Promise.all([say(y, 'один раз', 'k1'), say(y, 'один раз', 'k1')]); await say(y, 'один раз', 'k1');
+  ok('повтор после обрыва не раздваивается', twice[0].d.id === twice[1].d.id && twice[0].d.id > one.id, twice.map(q => q.d)); await wait(150); ok('и у других оно одно', said(x.e).filter(m => m.text === 'один раз').length === 1, said(x.e));
+  ok('длинное обрезано', [...(await say(y, 'ы'.repeat(3000))).d.text].length === 200);
+  const many = await Promise.all(Array.from({ length: 12 }, (_, i) => say(x, 'поток ' + i))), took = many.filter(q => q.d.id).length; ok('поток придержан, и сказано почему', took >= 3 && took <= 6 && many.some(q => /быстро/.test(q.d.no)), many.map(q => q.d.no ?? q.d.id));
+  await wait(200); const ids = (e: typeof x.e) => said(e).map(m => m.id); ok('порядок у всех один и по возрастанию', ids(x.e).join() === ids(y.e).join() && ids(x.e).every((n, i, l) => !i || n > l[i - 1]), [ids(x.e), ids(y.e)]);
+  const late = await y.c.events(y.lease, one.id); await until(() => late.has('hello')); const rest = late.list.find(q => q.ev === 'hello')!.data.chat; ok('после обрыва приходит только пропущенное', rest.length === ids(x.e).length - 1 && rest.every((m: any) => m.id > one.id), rest); late.stop();
+  const lost = await new Client().post('say', { lease: x.lease, text: 'чужой' }); ok('без входа не напишешь', lost.code === 401); ok('с чужой страницы тоже', (await y.c.post('say', { lease: x.lease, text: 'чужая аренда' })).d.taken === true);
+  // архив: только когда у проверки есть доступ к базе
+  if (process.env.PGHOST) {
+    const db = await import('../server/db.ts'), seen = async () => { const v = (await x.c.post('visit', { lease: x.lease, to: y.login })).d; if (!v.no) await x.c.post('visit', { lease: x.lease, to: '' }); return !v.no; }, age = (days: number) => db.pool.query(`update farms set saved_at = now() - make_interval(secs => $2) where user_id = (select id from users where login = $1)`, [y.login, days * 86400]);
+    const mine = (await y.c.post('open')).d; mine.state.gold = 777; mine.state.items = { carrot: 5 }; await y.c.post('save', { lease: mine.lease, seq: 1, state: mine.state, final: true }); y.e.stop();
+    await age(6.9); await db.archive(); ok('неделя ещё не прошла: ферма на виду', await seen());
+    await age(7.1); await db.archive(); ok('не заходил неделю: в списке его нет', !(await x.c.get('players')).d.some((q: any) => q.login === y.login)); const no = (await x.c.post('visit', { lease: x.lease, to: y.login })).d; ok('в гости не пускают и говорят почему', /архив/.test(no.no), no);
+    const home = (await y.c.post('open')).d; ok('вернулся: ферма цела', home.stored === true && home.state.gold === 777 && home.state.items.carrot === 5 && home.away > 6e5, [home.stored, home.state?.gold, home.away]); ok('и его снова видно', await seen());
+    ok('второй раз про архив не говорим', !(await y.c.post('open')).d.stored); await db.pool.end();
+  }
+  x.e.stop(); y.e.stop();
 }
 
 // файлы

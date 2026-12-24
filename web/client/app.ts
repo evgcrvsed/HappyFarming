@@ -4,6 +4,8 @@ import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
 import { $, h, wait } from './dom.ts';
 import { Guests } from './guests.ts';
+import { D } from '../shared/data.ts';
+import type { Say } from '../shared/live.ts';
 import { Keeper, post, type Opened } from './net.ts';
 import { Play } from './play.ts';
 import { Sim } from './sim.ts';
@@ -46,10 +48,18 @@ export class App {
     this.play.sound = id => this.snd.play(id);
     this.link(); keeper.attach(this.g);
     this.art.skip = f => /-(winter|autumn|spring|summer)\d?-|_(winter|autumn|spring|summer)\d?-/.test(f) && !f.includes(w.year.season()) || f.startsWith(this.g.s.look.girl ? 'farmer_' : 'girl_') || f.startsWith('shop');
-    this.scene(); w.load(); w.fit();
+    w.clock = () => keeper.time; w.place = () => this.g.visit?.name ?? this.login;
+    this.scene(); w.load(); w.resize(); w.fit();                                  // пока игра качалась, телефон могли повернуть
+    if (this.g.s.tut < D.TUTORIAL.length && document.body.matches('.phone:not(.tall)')) w.pan(Math.min(165, innerWidth * .22), 0);      // на лежащем телефоне грядки не должны прятаться под словами Ивана
     this.play.bind(w.r.canvas);
     document.body.append(this.veil);
     this.snd.opts = this.g.s.opts;
+    keeper.onTalk = (ev, d) => {
+      if (ev === 'say') { this.ui.chat.hear(d as Say); return; }
+      if (ev === 'hello') this.ui.chat.hello((d as { chat?: Say[] }).chat ?? []);
+      this.guests.hear(ev, d);
+    };
+    keeper.onFresh = v => { if (v !== document.documentElement.dataset.build) this.renew(v); };
     w.onNoise = (id, x, y, vol) => { const [v, p] = this.hear(x, y); this.snd.play(id, vol * v, p, 'nature'); };
     keeper.onStatus = () => this.ui.refresh();
     keeper.onTaken = () => { this.stopped = true; this.ui.taken(() => this.back()); };
@@ -62,6 +72,9 @@ export class App {
     document.addEventListener('visibilitychange', () => { keeper.away(document.hidden); if (document.hidden) { keeper.farewell(); this.snd.sleep(); } else { this.last = 0; this.snd.wake(); keeper.wake(); } });
     addEventListener('pagehide', () => { keeper.farewell(); keeper.part(); });
     this.ui.welcome(o.away, o.news);
+    if (o.stored) this.ui.toast('Ферма ждала тебя в архиве. Теперь её снова видят другие игроки', false, 'ivan_face_happy');
+    keeper.ready();
+    try { const to = sessionStorage.getItem('visit'); sessionStorage.removeItem('visit'); if (to) this.guests.visit(to); } catch { /* приватный режим */ }
     requestAnimationFrame(this.frame);
     w.scenery().then(() => wait(1500)).then(() => this.art.prefetch());
     setInterval(() => this.art.gc(), 15000);
@@ -77,7 +90,7 @@ export class App {
   }
   event(e: Ev) {
     this.w.event(e); this.ui.event(e);
-    if (e.t === 'help') post('help', { lease: this.keeper.lease, act: e.act, x: e.x, y: e.y }).catch(() => {});
+    if (e.t === 'help') this.guests.help(e.act, e.x, e.y);
     if (e.t === 'sound') { if (e.x === undefined) this.snd.play(e.id); else { const [x, y] = iso(e.x, e.y!), [v, p] = this.hear(x, y); this.snd.play(e.id, v, p, /^(crow|toad|sparrow|bee)$/.test(e.id) ? 'nature' : 'sound'); } }
   }
   /** Насколько громко и с какой стороны слышно точку мира. */
@@ -107,6 +120,20 @@ export class App {
     this.ui.look(); this.ui.refresh(); this.ui.win.renew();
     if (o.away > 300 || o.news?.length) this.ui.welcome(o.away, o.news);
   }
+  /** На сервере уже новая игра. Как только игрок ничем не занят, сохраняемся и открываем страницу заново. */
+  private async renew(build: string) {
+    if (this.renewing) return;
+    this.renewing = true;
+    try { if (sessionStorage.getItem('build') === build) return; sessionStorage.setItem('build', build); } catch { return; }        // ради этой версии уже перезагружались: по кругу не ходим
+    this.ui.toast('Вышло обновление! Сейчас страница откроется заново', false, 'ivan_face_happy');
+    await wait(3000);
+    const busy = () => !document.hidden && (this.sim.jobs.length > 0 || this.sim.rigLeft > 0 || this.ui.busy() || this.play.tool === 'place' || document.activeElement instanceof HTMLInputElement);
+    for (let i = 0; i < 180 && busy(); i++) await wait(1000);
+    try { await this.keeper.save(true); } catch { /* последнее останется в браузере и уедет со следующей страницы */ }
+    try { if (this.g.visit?.real) sessionStorage.setItem('visit', this.g.visit.name); } catch { /* приватный режим */ }
+    location.reload();
+  }
+  private renewing = false;
   private async back() {
     try { const o = await this.keeper.open(); this.keeper.status = 'ok'; this.replace(o); this.stopped = false; this.last = 0; }
     catch { this.ui.taken(() => this.back()); }
@@ -129,12 +156,12 @@ export class App {
     this.g.goHome(); this.sim.leaveVisit(); this.play.set('hand'); this.guests.leave();
     this.change();
   }
-  private change() { this.mist(); this.ui.shut(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
+  private change() { this.mist(); this.ui.shut(); this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
 
   // ------------------------------------------------------------ мелочи для окон
   /** Сегодняшнее число по часам игрока: по нему дают ежедневный бонус. */
   today() { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
   /** Время суток и время года из настроек. */
-  scene() { this.w.evening = this.g.s.opts.evening; this.w.year.mode = this.g.s.opts.season; }
+  scene() { this.w.evening = this.g.s.opts.evening; this.w.year.mode = this.w.season; }
   store() { try { localStorage.setItem('local', JSON.stringify(this.local)); } catch { /* приватный режим */ } }
 }

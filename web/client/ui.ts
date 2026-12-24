@@ -3,13 +3,22 @@ import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
 import { helperStuck, type Ev } from '../shared/game.ts';
 import type { App } from './app.ts';
 import { icon, portrait, setIcon } from './assets.ts';
-import { add, clamp, h, type Kid } from './dom.ts';
+import { Chat, CHAT } from './chat.ts';
+import { add, clamp, h, svg, type Kid } from './dom.ts';
 import { TOOLS, type Face, type Tool } from './play.ts';
 import { thingPic } from './views.ts';
 import { Windows } from './windows.ts';
 
 const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Стилист', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award']];
 const TOOL_PIC: Partial<Record<Tool, string>> = { hand: 'ui_hand', shovel: 'ui_shovel', water: 'ui_water', sow: 'item_basket', fert: 'ui_fert', move: 'ui_move', remove: 'ui_remove' };
+/** Подписи инструментов на телефоне. */
+const VERBS: Partial<Record<Tool, string>> = { hand: 'Рука', shovel: 'Копать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', move: 'Двигать', remove: 'Убрать' };
+/** Что делать с инструментом, который сейчас в руках: на телефоне это написано над нижней панелью. */
+const HINTS: Partial<Record<Tool, string>> = {
+  shovel: 'Копаем: нажимай на траву и пустые грядки', water: 'Поливаем: нажимай на грядки или веди по ним', sow: 'Сажаем: нажимай на грядки или веди по ним', fert: 'Удобряем: нажимай на ростки',
+  move: 'Двигаем: нажми на предмет', remove: 'Убираем на склад: нажми на предмет',
+};
+const BARS = '<path d="M7 12h26M7 20h26M7 28h26" fill="none" stroke="#a9683a" stroke-width="4.6" stroke-linecap="round"/>';
 /** Слова Ивана к шагам обучения. Само задание и награда берутся из баланса. */
 const LINES: Record<string, string> = {
   harvest: 'Привет! Я Иван, твой друг. Редис уже созрел: нажми на две готовые грядки, фермер сам подойдёт и всё соберёт.',
@@ -25,6 +34,7 @@ const LINES: Record<string, string> = {
 export class Ui implements Face {
   app: App;
   win: Windows;
+  chat: Chat;
   root = h('div', { id: 'hud' });
   private e: Record<string, HTMLElement> = {};
   private gold = 0;
@@ -40,13 +50,14 @@ export class Ui implements Face {
   private seedBox = h('div', { class: 'seeds panel', hidden: true });
   private more = h('div', { class: 'more panel', hidden: true });
   private stuckAt = -99;
+  private advice = '';                          // разовая подсказка Ивана, которая сейчас на экране
   private greeted = '';
 
   constructor(app: App) {
     this.app = app;
-    this.win = new Windows(app);
+    this.win = new Windows(app); this.chat = new Chat(app);
     this.build();
-    document.body.append(this.root, this.win.el, this.tipEl, this.lab, this.finger);
+    document.body.append(this.root, this.chat.el, this.win.el, this.tipEl, this.lab, this.finger);
     this.gold = app.g.s.gold;
     this.layout(); addEventListener('resize', () => this.layout());
     this.toolChanged(); this.look(); this.refresh();
@@ -55,8 +66,8 @@ export class Ui implements Face {
   private get art() { return this.app.art; }
 
   // ------------------------------------------------------------ разметка
-  private round(pic: string, label: string, fn: (b: HTMLElement) => void, cls = '', size = 30): HTMLButtonElement {
-    const b = h('button', { class: 'round ' + cls, type: 'button', 'aria-label': label, 'data-tip': label, onclick: () => { this.app.snd.play('click'); fn(b); b.blur(); } }, icon(this.art, pic, size));
+  private round(pic: string | HTMLElement, label: string, fn: (b: HTMLElement) => void, cls = '', size = 30): HTMLButtonElement {
+    const b = h('button', { class: 'round ' + cls, type: 'button', 'aria-label': label, 'data-tip': label, onclick: () => { this.app.snd.play('click'); fn(b); b.blur(); } }, typeof pic === 'string' ? icon(this.art, pic, size) : pic);
     return b;
   }
   private badge(key: string, b: HTMLElement) { const n = h('em', { class: 'badge', hidden: true }); b.append(n); this.badges.set(key, [...(this.badges.get(key) ?? []), n]); return b; }
@@ -68,30 +79,37 @@ export class Ui implements Face {
       h('button', { class: 'face', type: 'button', 'aria-label': 'Стилист', onclick: go('stylist') }, face),
       h('div', { class: 'heart', 'aria-label': 'Уровень' }, icon(a, 'ui_heart', 44), e.lvl = h('b')),
       h('div', { class: 'bar xp' }, e.xp = h('i'), e.xpT = h('span')),
-      h('div', { class: 'cash' }, e.goldBox = h('span', { class: 'gold' }, icon(a, 'ui_coin', 20), e.gold = h('b')), e.gemBox = h('span', { class: 'gems' }, icon(a, 'ui_gem', 20), e.gems = h('b'))),
+      h('button', { class: 'cash', type: 'button', 'aria-label': 'Монеты и бриллианты: открыть банк', onclick: go('bank') }, e.goldBox = h('span', { class: 'gold' }, icon(a, 'ui_coin', 20), e.gold = h('b')), e.gemBox = h('span', { class: 'gems' }, icon(a, 'ui_gem', 20), e.gems = h('b'))),
       e.fuelBox = h('div', { class: 'fuel', 'data-tip': 'Топливо для трактора' }, icon(a, 'ui_fuel', 20), h('div', { class: 'bar' }, e.fuel = h('i'), e.fuelT = h('span'))));
     e.want = h('button', { class: 'want panel', type: 'button', 'data-tip': 'Соседи видят, какой подарок ты хочешь', onclick: go('gift') }, h('span', {}, 'Я хочу:'), e.wantPic = icon(a, 'ui_gift', 46));
     e.side = h('div', { class: 'extras' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_quest', 'Как играть', go('help'), 'small', 24));
     e.menu = h('nav', { class: 'menu' }, MENU.map(([w, label, pic]) => { const b = this.round(pic, label, go(w), 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, h('span', {}, label), b); }));
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
+    e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
     e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small', 24)));
 
     // снизу: Иван, рамка, инструменты, тракторы
     e.ivan = h('button', { class: 'ivan', type: 'button', 'aria-label': 'Иван помогает', 'data-tip': 'Иван: помогать или отдыхать', onclick: () => this.toggleIvan() }, icon(a, 'ivan_face_smile', 58, 58), h('i', { class: 'heart' }), h('i', { class: 'dot' }));
+    this.badge('ivan', e.ivan);
     e.ivanSet = this.round('ui_gear', 'Что делать Ивану', go('helper'), 'tool', 26);
     e.frame = this.round('ui_frame', 'Рамка: выделить много грядок', () => this.app.play.toggleFrame(), 'tool', 30);
-    e.rigs = this.round('pic_tractor_dig', 'Тракторы', () => this.flip(e.tractors), 'tool phone-only', 38);
-    const quick = h('div', { class: 'quick panel' }, h('div', { class: 'duo' }, e.ivan, e.ivanSet), e.frame, e.rigs, this.badge('shop', this.round('ui_shop', 'Магазин', go('shop'), 'tool phone-only', 32)), e.storeP = this.round('ui_store', 'Склад', go('store'), 'tool phone-only', 32),
-      e.moreB = this.round('ui_quest', 'Меню', () => this.flip(this.more), 'tool phone-only menu-btn', 30));
-    this.badge('all', e.moreB);
+    const quick = h('div', { class: 'quick panel' }, h('div', { class: 'duo' }, e.ivan, e.ivanSet), e.frame), cap = (t: string) => h('span', { class: 'cap' }, t);
     e.tools = h('div', { class: 'tools panel' }, TOOLS.map(([t, name, hint], i) => {
-      const b = this.round(TOOL_PIC[t]!, `${name}. ${hint} [${i + 1}]`, () => t === 'sow' ? this.seeds() : this.app.play.set(t), 'tool', 32);
-      this.toolBtn.set(t, b); return b;
+      const b = this.round(TOOL_PIC[t]!, `${name}. ${hint} [${i + 1}]`, () => { if (t === 'sow') this.seeds(); else { this.shut(); this.app.play.set(t); } }, 'tool', 32);
+      b.append(cap(VERBS[t]!)); this.toolBtn.set(t, b); return b;
     }));
+    e.frameP = this.round('ui_frame', 'Рамка: выделить много грядок', () => { this.shut(); this.app.play.toggleFrame(); }, 'tool phone-only frame', 32); e.frameP.append(cap('Обвести'));
+    this.toolBtn.get('fert')!.after(e.frameP);
     e.tractors = h('div', { class: 'tractors panel' }, Object.entries(D.TRACTORS).map(([k, t]) => {
       const b = this.round(`pic_tractor_${k}`, t.name, () => this.tractor(k), 'rig', 46);
-      b.append(h('i', { class: 'lock' }, icon(a, 'ui_lock', 18))); this.rigBtn.set(k, b); return b;
+      b.append(h('i', { class: 'lock' }, icon(a, 'ui_lock', 18)), cap('')); this.rigBtn.set(k, b); return b;
     }));
+    e.box = h('div', { class: 'box' }, h('header', { class: 'phone-only' }, h('b', {}, 'Что будем делать?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.shut() })), e.tools, h('small', { class: 'phone-only' }, 'Рука сама собирает, копает и поливает: просто нажми на грядку'), e.tractors);
+    // на телефоне внизу один ряд кнопок с подписями
+    const tab = (cls: string, label: string, pic: HTMLElement, fn: () => void) => h('button', { class: 'tab ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); fn(); } }, pic, cap(label));
+    e.face2 = h('i', { class: 'ivan' }, icon(a, 'ivan_face_smile', 58, 58), h('i', { class: 'heart' }), h('i', { class: 'dot' }));
+    e.dockP = h('nav', { class: 'tabbar panel phone-only' }, this.badge('ivan', tab('', 'Иван', e.face2, go('helper'))), e.storeP = this.badge('store', tab('', 'Склад', icon(a, 'ui_store', 36), go('store'))),
+      e.toolP = tab('main', 'Инструменты', icon(a, 'ui_hand', 38), () => this.flip(e.box)), this.badge('shop', tab('', 'Магазин', icon(a, 'ui_shop', 36), go('shop'))), e.moreB = this.badge('all', tab('menu-btn', 'Меню', svg(BARS, 36, 40), () => this.flip(this.more))));
     // в гостях
     e.visit = h('div', { class: 'visit panel', hidden: true });
     e.guest = h('div', { class: 'guest panel', hidden: true });
@@ -104,11 +122,11 @@ export class Ui implements Face {
     e.sprout.innerHTML = '<svg viewBox="0 0 40 40"><path class="soil" d="M6 34q14-7 28 0z"/><path class="stem" d="M20 33V14"/><path class="l1" d="M20 22q-11 0-12-9 11-1 12 9z"/><path class="l2" d="M20 17q1-10 12-10 0 10-12 10z"/></svg>';
     e.net = h('div', { class: 'net panel', hidden: true });
     this.more.append(...([['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
-      .map(([w, label, pic]) => { const b = this.round(pic, label, () => { this.more.hidden = true; this.open(w); }, 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, b, h('span', {}, label)); }));
+      .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi', type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
     add(this.root, [
       h('div', { class: 'top' }, e.card, e.want, e.side), e.menu, e.guest, e.tut, e.level,
-      h('div', { class: 'corner' }, e.people, e.sprout), e.nav,
-      h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock = h('div', { class: 'dock' }, quick, e.tools, e.tractors))]);
+      h('div', { class: 'corner' }, e.people, e.chat, e.sprout), e.nav,
+      e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP))]);
   }
   private flip(el: HTMLElement) {
     const open = el.classList.contains('open') || el === this.more && !el.hidden;
@@ -116,10 +134,13 @@ export class Ui implements Face {
     if (el === this.more) el.hidden = open; else el.classList.toggle('open', !open);
   }
   /** Закрывает всё, что раскрыто над панелью инструментов. */
-  shut() { this.more.hidden = true; this.seedBox.hidden = true; this.e.tractors.classList.remove('open'); }
+  shut() { this.more.hidden = true; this.seedBox.hidden = true; this.e.box.classList.remove('open'); }
   private layout() {
     const w = innerWidth, hh = innerHeight, phone = Math.min(w, hh) < 540 || w < 860, c = document.body.classList;
+    const was = c.contains('phone');
     c.toggle('phone', phone); c.toggle('tall', phone && w < 640); c.toggle('tight', !phone && w < 1240);
+    (phone ? this.e.bottom : this.root).prepend(this.chat.heard);
+    if (was !== phone) this.toolChanged();
   }
   private hide() { this.hidden = !this.hidden; document.body.classList.toggle('bare', this.hidden); this.shut(); this.e.eye.setAttribute('aria-label', this.hidden ? 'Показать кнопки' : 'Спрятать кнопки'); this.e.eye.dataset.tip = this.hidden ? 'Показать кнопки' : 'Спрятать кнопки'; }
 
@@ -127,6 +148,7 @@ export class Ui implements Face {
   busy() { return this.win.isOpen; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
+    if (name === 'store' && this.advice === 'sell') this.heeded();
     if (this.g.visit && !['people', 'settings', 'help', 'stylist', 'level'].includes(name)) this.app.goHome();
     this.win.open(name, arg);
   }
@@ -135,9 +157,10 @@ export class Ui implements Face {
     for (const [t, b] of this.toolBtn) b.setAttribute('aria-pressed', String(play.tool === t));
     const seed = this.toolBtn.get('sow')!.querySelector<HTMLElement>('.ic')!;
     setIcon(this.art, seed, play.crop ? 'item_' + play.crop : 'item_basket');
-    for (const [k, b] of this.rigBtn) { const own = g.s.tractors.includes(k); b.classList.toggle('locked', !own); b.setAttribute('aria-pressed', String(play.tool === 'tractor' && play.rig === k)); b.dataset.tip = own ? `${D.TRACTORS[k].name}: ${D.TRACTORS[k].hint.toLowerCase()}` : `${D.TRACTORS[k].name}: в магазине с ${D.TRACTORS[k].lvl} уровня`; }
-    e.frame.setAttribute('aria-pressed', String(play.frameOn));
-    const held = play.holding;
+    for (const [k, b] of this.rigBtn) { const own = g.s.tractors.includes(k); b.querySelector('.cap')!.textContent = own || D.TRACTORS[k].lvl <= g.s.level ? D.TRACTORS[k].name.replace('Трактор-п', 'П') : `с ${D.TRACTORS[k].lvl} уровня`; b.classList.toggle('locked', !own); b.setAttribute('aria-pressed', String(play.tool === 'tractor' && play.rig === k)); b.dataset.tip = own ? `${D.TRACTORS[k].name}: ${D.TRACTORS[k].hint.toLowerCase()}` : `${D.TRACTORS[k].name}: в магазине с ${D.TRACTORS[k].lvl} уровня`; }
+    for (const b of [e.frame, e.frameP]) b.setAttribute('aria-pressed', String(play.frameOn));
+    const phone = document.body.classList.contains('phone'), { tool } = play, held = play.holding ?? (!phone || g.visit ? null : play.frameOn ? { pic: 'ui_frame', text: 'Обведи пальцем сразу много грядок' } : HINTS[tool] ? { pic: TOOL_PIC[tool]!, text: HINTS[tool]! } : null);
+    setIcon(this.art, e.toolP.querySelector<HTMLElement>('.ic')!, held && !['place', 'area'].includes(tool) ? held.pic : 'ui_hand'); e.toolP.classList.toggle('on', !!held);
     e.hold.hidden = !held;
     if (held) {
       const key = held.pic + held.text + play.turnable + play.touchy;
@@ -148,7 +171,7 @@ export class Ui implements Face {
         if (play.turnable) e.hold.append(h('button', { class: 'btn small blue', type: 'button', 'aria-label': 'Повернуть', onclick: () => play.rotate() }, icon(this.art, 'ui_rotate', 20), h('span', { class: 'wide' }, 'Повернуть')));
         if (play.touchy && (play.moving || play.tool === 'place')) e.hold.append(small('Поставить', () => play.confirm()));
         if (play.tool === 'area' && g.s.helper.area) e.hold.append(small('Вся ферма', () => { g.s.helper.area = null; g.dirty++; this.toolChanged(); play.refresh(); }, 'gray'));
-        e.hold.append(small(play.tool === 'area' ? 'Готово' : 'Хватит', () => { const area = play.tool === 'area'; play.cancel(); if (area) this.open('helper'); }, 'orange'));
+        e.hold.append(small(play.moving ? 'Отмена' : play.tool === 'place' ? 'Хватит' : 'Готово', () => { const area = play.tool === 'area'; play.cancel(); if (area) this.open('helper'); }, 'orange'));
       }
     }
     void sim;
@@ -158,7 +181,8 @@ export class Ui implements Face {
     if (this.g.visit) return;
     if (!this.seedBox.hidden && !then) { this.seedBox.hidden = true; return; }
     this.shut();
-    const { play } = this.app, s = this.g.s, ids = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= s.level).reverse();
+    const { play } = this.app, s = this.g.s, ids = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= s.level);
+    if (s.tut >= D.TUTORIAL.length) ids.reverse();             // новичку сначала то, что растёт быстрее, а потом сначала новое
     if (play.crop) { ids.splice(ids.indexOf(play.crop), 1); ids.unshift(play.crop); }
     const next = Object.values(D.CROPS).find(c => c.lvl > s.level);
     this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что посадим?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
@@ -199,7 +223,7 @@ export class Ui implements Face {
   private tractor(k: string) {
     const { play } = this.app, g = this.g;
     if (!g.s.tractors.includes(k)) { this.win.tab.shop = 'tech'; this.open('shop'); return; }
-    this.e.tractors.classList.remove('open');
+    this.shut();
     if (play.tool === 'tractor' && play.rig === k) { play.set('hand'); return; }
     play.set('tractor', { rig: k as never });
     if (k === 'sow' && !play.crop) { this.toast('Выбери семена, и сеялка поедет', true); this.seeds(); }
@@ -231,10 +255,11 @@ export class Ui implements Face {
   /** Событие от правил игры. */
   event(e: Ev) {
     if (e.t === 'toast') this.toast(e.msg, e.bad);
+    else if (e.t === 'advice') this.advise(e.id);
     else if (e.t === 'gain') this.fly('item_' + e.item, e.x, e.y, this.storeButton);
     else if (e.t === 'coins') for (let i = 0; i < Math.min(5, e.n); i++) this.fly('ui_coin', e.x + (i - 2) * .16, e.y - (i % 2) * .2, this.e.goldBox, 24, i * 70);
     else if (e.t === 'level') this.levelUp(e.level);
-    else if (e.t === 'tut') { this.greeted = ''; this.idle = 0; this.tutorial(e.done >= D.TUTORIAL.length); }
+    else if (e.t === 'tut') { this.greeted = ''; this.advice = ''; this.idle = 0; this.tutorial(e.done >= D.TUTORIAL.length); }
     if (e.t === 'money' || e.t === 'level') this.refresh();
   }
   private levelUp(lvl: number) {
@@ -246,6 +271,24 @@ export class Ui implements Face {
     clearTimeout(this.levelT); this.levelT = window.setTimeout(() => { el.hidden = true; }, 6500);
   }
   private levelT = 0;
+  /** Случилось впервые: Иван один раз объясняет, что с этим делать. Пока он говорит, обучение ждёт. */
+  private advise(id: 'pest' | 'sell') {
+    const { helper } = this.g.s;
+    if (id === 'pest' && helper.on && helper.shoo) { this.toast('Прилетела ворона! Не волнуйся, я её прогоню', false, 'ivan_face_happy'); return; }
+    const pest = id === 'pest', text = pest ? 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.' : 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.';
+    const btn = (t: string, cls: string, fn: () => void) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.heeded(); fn(); } }, t);
+    this.advice = id;
+    this.e.tut.replaceChildren(h('div', { class: 'who' }, this.speak(icon(this.art, 'ivan_face_smile', 92, 104), 'point', text)), h('div', { class: 'say panel' }, h('p', {}, text),
+      h('div', { class: 'btns' }, pest ? btn('Позвать Ивана', '', () => this.toggleIvan(true)) : btn('Открыть склад', '', () => this.open('store')), btn(pest ? 'Прогоню сам' : 'Понятно', 'gray', () => {}))));
+    this.e.tut.hidden = false; this.e.tut.classList.remove('short');
+    this.e.tut.animate([{ transform: 'translateX(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'ease-out' });
+  }
+  private heeded() { this.advice = ''; this.greeted = ''; this.e.tut.hidden = true; }
+  /** Почему Иван стоит, хотя грядки просят работы. Пусто - всё в порядке. */
+  get ivanWoe(): string {
+    const { g } = this.app, h = g.s.helper, why = h.on && !this.app.sim.chore ? helperStuck(g) : '';
+    return why === 'seeds' ? 'Не знаю, что сажать. Выбери в моих настройках' : why !== 'money' ? '' : `Монет на семена не хватает${h.keep ? `, запас ${num(h.keep)} я не трогаю` : ''}. ` + (Object.keys(g.s.items).some(k => g.s.items[k] > 0) ? h.sell ? 'Продай что-нибудь на складе' : 'Продай урожай или разреши мне продавать его самому' : 'Помоги соседям, они заплатят');
+  }
   /** Что случилось, пока игрока не было. */
   welcome(away: number, news: { guest: string; helped: number }[] = []) {
     if (news.length) {
@@ -270,6 +313,7 @@ export class Ui implements Face {
     setIcon(this.art, k.el, 'ivan_face_' + (this.art.has('ivan_face_' + n) ? n : k.rest));
   }
   private tutorial(finished = false) {
+    if (this.advice) return;
     const s = this.g.s, el = this.e.tut, now = D.TUTORIAL[s.tut];
     if (finished) {
       const bye = () => { el.hidden = true; };
@@ -304,17 +348,19 @@ export class Ui implements Face {
   /** Куда показать пальцем: клетка мира или кнопка. */
   private target(): { x: number; y: number } | HTMLElement | null {
     const g = this.g, key = D.TUTORIAL[g.s.tut]?.[1], w = this.app.w, plots = g.farm.objs.filter(o => o.kind === 'plot'), q = this.app.sim;
-    if (!key || this.win.isOpen || !this.seedBox.hidden || q.jobs.length) return null;
-    const cell = (o?: { cx: number; cy: number }) => { if (!o) return null; const p = w.screenOf(o.cx, o.cy); return p.x > 10 && p.y > 60 && p.x < innerWidth - 10 && p.y < innerHeight - 90 ? { x: p.x, y: p.y - 26 * w.cam.z } : null; };
-    if (g.visit) return key === 'help' ? cell(g.farm.objs.find(o => g.visitAct(o))) : null;
-    const phone = document.body.classList.contains('phone'), menu = (n: string) => phone && n !== 'shop' && n !== 'store' ? this.e.moreB : this.badges.get(n)!.map(b => b.parentElement!).find(b => b.offsetWidth) ?? null;
+    if (!key || this.advice || this.win.isOpen || !this.seedBox.hidden || q.jobs.length) return null;
+    const over = !this.more.hidden || this.e.box.classList.contains('open') && !!this.e.toolP.offsetWidth;      // грядки сейчас под панелью
+    const cell = (o?: { cx: number; cy: number }) => { if (!o || over) return null; const p = w.screenOf(o.cx, o.cy); return p.x > 10 && p.y > 60 && p.x < innerWidth - 10 && p.y < innerHeight - 90 ? { x: p.x, y: p.y - 26 * w.cam.z } : null; };
+    if (g.visit) return key === 'help' ? cell(g.farm.objs.find(o => g.visitAct(o))) : this.e.visit.querySelector<HTMLElement>('.btn');      // помог, пора домой
+    const menu = (n: string) => this.badges.get(n)!.map(b => b.parentElement!).find(b => b.offsetWidth) ?? (n === 'store' ? this.e.storeP : this.e.moreB);      // на телефоне почти всё лежит в «Меню»
     if (key === 'harvest') return cell(plots.find(o => o.ready));
-    if (key === 'dig') return cell(plots.find(o => g.can('dig', o, o.x, o.y))) ?? (this.app.play.tool === 'shovel' ? this.lawn(cell) : this.toolBtn.get('shovel')!);
+    const spade = this.toolBtn.get('shovel')!;
+    if (key === 'dig') return cell(plots.find(o => g.can('dig', o, o.x, o.y))) ?? (this.app.play.tool === 'shovel' ? this.lawn(cell) : spade.offsetWidth ? spade : over ? null : this.e.toolP);
     if (key === 'sow') return cell(plots.find(o => o.state === 'dug')) ?? cell(plots.find(o => g.can('dig', o, o.x, o.y)));
     if (key === 'water') return cell(plots.find(o => g.can('water', o, o.x, o.y)));
     if (key === 'sold') return menu('store');
     if (key === 'tree') return this.app.play.tool === 'place' ? null : menu('shop');
-    if (key === 'help') return phone ? this.e.moreB : this.e.people;
+    if (key === 'help') return menu('people');
     return key === 'orders' ? menu('quests') : null;
   }
 
@@ -326,14 +372,18 @@ export class Ui implements Face {
   private put(el: HTMLElement, v: string | number) { const t = String(v); if (el.textContent !== t) el.textContent = t; }
   refresh() {
     const { g, sim, keeper, guests } = this.app, s = g.s, e = this.e, need = xpNeed(s.level), v = g.visit;
-    this.put(e.lvl, s.level); this.put(e.xpT, `${num(s.xp)} / ${num(need)}`); e.xp.style.width = `${Math.min(100, s.xp / need * 100)}%`;
+    this.put(e.lvl, s.level); this.put(e.xpT, `Опыт ${num(s.xp)} / ${num(need)}`); e.xp.style.width = `${Math.min(100, s.xp / need * 100)}%`;
     this.put(e.gems, dia(s.gems)); this.put(e.fuelT, `${s.fuel} / ${D.FUEL_MAX}`); e.fuel.style.width = `${s.fuel / D.FUEL_MAX * 100}%`;
     const [k, i] = s.wish.split('/'); setIcon(this.art, e.wantPic, thingPic(this.art, k, i));
-    const ready = s.orders.filter(o => (s.items[o.item] || 0) >= o.n).length, set = (key: string, n: number) => { for (const b of this.badges.get(key) ?? []) { b.hidden = !n; this.put(b, n > 9 ? '9+' : n); } };
+    const ready = s.orders.filter(o => (s.items[o.item] || 0) >= o.n).length, set = (key: string, n: number | '!') => { for (const b of this.badges.get(key) ?? []) { b.hidden = !n; this.put(b, n !== '!' && n > 9 ? '9+' : n); } };
     const bonus = s.bonus_day !== this.app.today() ? 1 : 0;
     set('gift', s.inbox.length); set('quests', ready); set('bank', bonus); set('people', v ? 0 : guests.home); set('all', s.inbox.length + ready + bonus);
+    set('chat', this.chat.unread); set('store', s.gold < 30 && Object.values(s.items).some(q => q > 0) ? '!' : 0);
+    e.fuelBox.classList.toggle('idle', !s.tractors.length);
     // Иван
-    e.ivan.style.setProperty('--love', s.helper.love.toFixed(2)); e.ivan.setAttribute('aria-pressed', String(s.helper.on)); e.ivan.classList.toggle('work', s.helper.on && !!sim.chore);
+    const woe = sim.resting > 0 ? this.ivanWoe : '';
+    for (const el of [e.ivan, e.face2]) { el.style.setProperty('--love', s.helper.love.toFixed(2)); el.classList.toggle('on', s.helper.on); el.classList.toggle('work', s.helper.on && !!sim.chore); }
+    e.ivan.setAttribute('aria-pressed', String(s.helper.on)); set('ivan', woe ? '!' : 0); this.app.w.woe = !!woe;
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;
@@ -344,8 +394,8 @@ export class Ui implements Face {
       const host = guests.host, sig = JSON.stringify([v.name, v.st, v.level, host?.state]);
       if (e.visit.dataset.sig !== sig) {
         e.visit.dataset.sig = sig;
-        const rows: [string, string, number, number][] = [['crow_sit_f1', 'Прогнать', v.st.shoo, 3], ['ui_water', 'Полить', v.st.water, 3], ['ui_fert', 'Удобрить', v.st.fert, 3], ['pet_sit_f1', 'Покормить', v.st.pet, 1]];
-        e.visit.replaceChildren(...rows.map(([pic, name, left, all]) => h('div', { class: 'deed' + (left ? '' : ' done') }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, `${all - left} / ${all}`)))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
+        const rows: [string, string, number, number, 'shoo' | 'water' | 'fert' | 'pet'][] = [['crow_sit_f1', 'Прогнать', v.st.shoo, 3, 'shoo'], ['ui_water', 'Полить', v.st.water, 3, 'water'], ['ui_fert', 'Удобрить', v.st.fert, 3, 'fert'], ['pet_sit_f1', 'Покормить', v.st.pet, 1, 'pet']];
+        e.visit.replaceChildren(...rows.map(([pic, name, left, all, act]) => h('button', { class: 'deed' + (left ? '' : ' done'), type: 'button', disabled: !left, onclick: () => this.app.play.deed(act) }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, `${all - left} / ${all}`)))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
         e.guest.replaceChildren(h('div', { class: 'heart' }, icon(this.art, 'ui_heart', 40), h('b', {}, v.level)), h('div', {}, h('small', {}, 'Ты в гостях:'), h('b', {}, v.name), host && h('small', { class: 'state ' + host.state }, { here: 'сейчас на ферме', away: 'ненадолго отходит', off: 'сейчас не в игре', out: 'сейчас в гостях' }[host.state])));
       }
     }
@@ -353,13 +403,17 @@ export class Ui implements Face {
     e.net.hidden = st !== 'offline'; if (st === 'offline') this.put(e.net, 'Нет связи с сервером. Играть можно, сохраню, как появится.');
     if (!(this.greeted === 'конец')) this.tutorial();
     // Иван стоит без дела
-    if (s.helper.on && !sim.chore && sim.resting > 0 && this.t - this.stuckAt > 75) {
-      const why = helperStuck(g);
-      if (why) { this.stuckAt = this.t; this.toast(why === 'money' ? `Оставляю тебе ${num(s.helper.keep)} монет, поэтому пока не сажаю` : 'Не знаю, что сажать. Выбери в моих настройках', false, 'ivan_face_think'); }
-    }
+    if (woe && this.t - this.stuckAt > 75) { this.stuckAt = this.t; this.moan(woe); }
   }
+  /** Иван говорит, почему остановился: облачком над собой, а если игрок в гостях, то сообщением. */
+  private moan(text: string) {
+    if (this.g.visit) this.toast('Иван остановился. ' + text, false, 'ivan_face_think');
+    else this.chat.say('#ivan', text, () => this.g.visit ? undefined : this.app.sim.ivan, 104);
+  }
+  /** Ивана погладили. Если он стоит без дела, заодно напомнит почему. */
+  petted() { const woe = this.ivanWoe; if (woe) this.moan(woe); }
   tick(dt: number) {
-    this.t += dt; this.mimic();
+    this.t += dt; this.mimic(); this.chat.tick();
     const s = this.g.s, d = s.gold - this.gold;
     if (d) { this.gold = Math.abs(d) < 1 ? s.gold : this.gold + d * Math.min(1, dt * 9); this.put(this.e.gold, num(Math.round(this.gold))); } else if (!this.e.gold.textContent) this.put(this.e.gold, num(this.gold));
     if ((this.slow -= dt) < 0) {

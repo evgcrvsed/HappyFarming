@@ -15,7 +15,7 @@ export class Year {
   pos = 6; mode = 'summer';
   /** Время года сейчас меняется на глазах: шаги покрупнее, чтобы успевать. */
   rush = false;
-  private t = Math.random() * LAP;
+  private t = 0;
   private first = true;
   private goal(hours: number, now: Date): number {
     const s = STAY[this.mode];
@@ -24,8 +24,11 @@ export class Year {
     const m = now.getMonth(), days = new Date(now.getFullYear(), m + 1, 0).getDate();
     return wrap(((m + 10) % 12 + (now.getDate() - 1) / days) / 12 * 16);          // 1 марта это начало весны
   }
-  update(dt: number, hours: number) {
-    this.t += dt;
+  /** Пришли на другую ферму: там своё время года, и оно наступает сразу. */
+  jump() { this.first = true; }
+  /** now - общие часы: у всех на ферме деревья одинаково зелёные. */
+  update(dt: number, now: number, hours: number) {
+    this.t = now % LAP;
     const g = this.goal(hours, new Date()), d = wrap(g - this.pos);
     if (this.first) { this.first = false; this.pos = g; return; }
     this.rush = d > .3 && d < 15.7;
