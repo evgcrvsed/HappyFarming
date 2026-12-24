@@ -1,0 +1,863 @@
+# Вещи, причёски и лица. Одна строка: имя | название | что рисовать | краска | цена
+# Краска: = своя, * перекрашивает игрок (рисуется светло-серым, дальше цвет по умолчанию), s под цвет кожи, h под цвет волос, i зелёная радужка под цвет глаз.
+# Цена: 0 бесплатно, 1..5 чем больше, тем дороже. Порядок строк менять нельзя: по нему ChatGPT рисует листы.
+
+[skin] Кожа
+plain|Обычная|plain smooth skin, small fingers and toes, soft knees and elbows|s|0
+tan|С загаром|smooth skin with soft lighter tan lines of a T-shirt and shorts|s|0
+fur|Пушистая|short soft animal fur all over, a lighter fluffy belly, small paw pads|s|0
+plush|Плюшевая|a plush toy body with stitched seams and one button on the belly|s|0
+wood|Деревянная|a wooden doll body with fine wood grain and round joints|s|0
+stone|Каменная|smooth pebble stone with a few small cracks|s|0
+robot|Железная|a riveted metal robot body with round joints|s|0
+scale|Чешуйчатая|small soft dragon scales, a smooth lighter belly|s|0
+
+[eyes] Глаза
+round|Круглые|big round friendly eyes with one white highlight|i|0
+almond|Миндалевидные|calm almond-shaped eyes|i|0
+big|Огромные|very big shiny eyes with two highlights|i|0
+kind|Добрые|warm smiling eyes, the lower lids are raised a little|i|0
+sleepy|Сонные|sleepy eyes, the upper lids are half closed|i|0
+sly|Хитрые|narrowed sly eyes|i|0
+lash|С ресницами|big eyes with long curled lashes|i|0
+anime|Блестящие|tall glossy eyes with many small highlights|i|0
+wow|Удивлённые|wide open surprised eyes with small irises|i|0
+stern|Строгие|stern eyes, the upper lids slant towards the nose|i|0
+cat|Кошачьи|cat eyes with narrow vertical pupils|i|0
+wing|Со стрелками|eyes with neat dark winged eyeliner|i|0
+bead|Бусинки|two small shiny round black bead eyes|=|0
+happy|Счастливые|happily closed eyes, two dark arcs curved upwards|=|0
+tired|Уставшие|tired eyes with soft small bags under them|i|0
+puppy|Щенячьи|big puppy eyes looking up|i|0
+calm|Закрытые|calmly closed eyes, two dark arcs curved downwards with lashes|=|0
+wink|Подмигивает|one eye is open, the other one is closed in a wink|i|0
+star|Звёздочки|eyes with a yellow star instead of the pupil|i|0
+heart|Сердечки|two glossy red hearts instead of eyes|=|0
+button|Пуговицы|two big brown buttons sewn on with thread|=|0
+goat|Козьи|goat eyes with horizontal pupils|i|0
+snake|Змеиные|snake eyes with thin slit pupils and scaly lids|i|0
+shade|С тенями|eyes with soft lilac eye shadow|i|0
+doll|Кукольные|doll eyes with thick lashes above and below|i|0
+side|Косой взгляд|eyes looking to the side|i|0
+frog|Лягушачьи|bulging frog eyes with thick olive lids|i|0
+robo|Экранчики|two square yellow robot screens with rounded corners|=|0
+spiral|Спиральки|white round eyes with black spirals|=|0
+cross|Крестики|two short black crosses instead of eyes|=|0
+tear|Плакса|teary eyes with one big white shiny drop|i|0
+odd|Разные|one very big eye and one small eye|i|0
+
+[brow] Брови
+arc|Дугой|thin neat arched eyebrows|h|0
+straight|Прямые|straight eyebrows of medium thickness|h|0
+thick|Густые|thick soft eyebrows|h|0
+house|Домиком|worried eyebrows, the inner ends are raised|h|0
+angry|Сердитые|angry eyebrows, the inner ends are lowered|h|0
+one|Одна выше|one eyebrow is raised high, the other one is straight|h|0
+high|Поднятые|short surprised eyebrows high on the forehead|h|0
+bushy|Кустистые|big bushy eyebrows with loose hairs|h|0
+mono|Монобровь|one long joined eyebrow|h|0
+dots|Точки|two small round dots instead of eyebrows|h|0
+cut|С полоской|thick eyebrows with a small shaved gap|h|0
+long|Длинные|long elegant eyebrows reaching the temples|h|0
+wave|Волной|wavy eyebrows|h|0
+comma|Запятые|comma-shaped eyebrows, thick inside and thin outside|h|0
+sharp|Острые|sharp angular eyebrows|h|0
+grand|Дедушкины|long shaggy grandfather eyebrows hanging over the eyes|h|0
+curl|С завитком|eyebrows with a curl at the outer end|h|0
+brush|Мазком|eyebrows like one thick brush stroke|h|0
+messy|Растрёпанные|messy eyebrows with hairs in all directions|h|0
+tri|Треугольники|triangular eyebrows|h|0
+dash|Пунктир|eyebrows of three short dashes each|h|0
+braid|Косички|eyebrows braided into tiny plaits|h|0
+zig|Зигзаг|zigzag eyebrows like small lightning bolts|h|0
+tuft|Кисточки|short eyebrows with a tuft at the outer end like a lynx|h|0
+cloud|Облачка|eyebrows shaped like two small fluffy clouds|h|0
+heart|Сердечки|two small hearts instead of eyebrows|h|0
+star|Звёзды|two small stars instead of eyebrows|h|0
+feather|Перья|eyebrows of two small feathers|h|0
+leaf|Листики|two small green leaves instead of eyebrows|=|0
+worm|Гусеницы|two funny fluffy green caterpillars instead of eyebrows|=|0
+fire|Огоньки|two small orange flames instead of eyebrows|=|0
+flower|Ромашки|a row of tiny daisies instead of each eyebrow|=|0
+
+[nose] Нос
+button|Кнопка|a small round button nose|s|0
+up|Курносый|a small upturned nose|s|0
+potato|Картошкой|a big round potato nose|s|0
+line|Прямой|a neat straight nose|s|0
+long|Длинный|a long thin nose|s|0
+hook|С горбинкой|an aquiline nose with a bump|s|0
+wide|Широкий|a wide soft nose|s|0
+dot|Точка|a tiny barely visible dot nose|s|0
+sharp|Острый|a small pointed nose|s|0
+drop|Капелька|a drop-shaped nose, wide at the bottom|s|0
+flat|Плоский|a flat short nose with two small nostrils|s|0
+duck|Уточкой|a nose with a wide raised tip|s|0
+ball|Шариком|a large round ball nose|s|0
+crook|Крючком|a funny hooked nose bending down|s|0
+frost|Замёрзший|a small round nose, red from frost|=|0
+cat|Кошачий|a small pink cat nose|=|0
+dog|Собачий|a shiny black dog nose|=|0
+pig|Пятачок|a round pink pig snout|=|0
+bunny|Заячий|a tiny pink rabbit nose|=|0
+bear|Медвежий|a wide brown bear nose on a cream muzzle|=|0
+mouse|Мышиный|a pointed grey-pink mouse nose|=|0
+clown|Клоунский|a big shiny red clown ball nose|=|0
+carrot|Морковка|a long orange carrot like the nose of a snowman|=|0
+beak|Клюв|a small yellow bird beak|=|0
+wood|Буратино|a long thin wooden stick nose|=|0
+berry|Клубничка|a small red strawberry nose|=|0
+heart|Сердечко|a small red heart nose|=|0
+star|Звёздочка|a small golden star nose|=|0
+patch|С пластырем|a small nose with a beige sticking plaster across it|=|0
+ring|С колечком|a small golden nose ring|=|0
+cow|Коровий|a wide pink cow muzzle with two nostrils|=|0
+flower|Цветочек|a small white daisy instead of the nose|=|0
+
+[mouth] Рот
+smile|Улыбка|a gentle closed smile|=|0
+open|Радостный|a happy open smile with a red tongue|=|0
+teeth|Во все зубы|a wide smile with white teeth|=|0
+smirk|Ухмылка|a one-sided smirk|=|0
+shy|Скромный|a tiny shy smile|=|0
+flat|Серьёзный|a short straight calm mouth|=|0
+laugh|Смеётся|a big laughing open mouth|=|0
+o|Удивлённый|a small round surprised open mouth|=|0
+tongue|Дразнится|a smile with the tongue sticking out|=|0
+cat|Кошачий|a cat mouth shaped like a small letter w|=|0
+gap|Без зубика|an open smile with one missing front tooth|=|0
+red|Красная помада|a smile with soft red lips|=|0
+pink|Розовая помада|small full pink lips|=|0
+kiss|Поцелуй|puckered lips blowing a kiss|=|0
+sad|Грустный|a small sad mouth curved down|=|0
+grass|С травинкой|a smirk with a long green grass stalk in the teeth|=|0
+fang|С клычком|a smile with one small fang|=|0
+vamp|Клыки|an open smile with two vampire fangs|=|0
+brace|Брекеты|a smile with metal braces|=|0
+gold|Золотой зуб|an open smile with one golden tooth|=|0
+beaver|Бобёр|two big front teeth like a beaver|=|0
+whistle|Свистит|a small round whistling mouth|=|0
+candy|С леденцом|a smile with a round red lollipop on a white stick|=|0
+gum|Со жвачкой|a pink bubble gum bubble in front of the mouth|=|0
+rose|С розой|a smile holding a red rose by its stem|=|0
+carrot|С морковкой|a mouth chewing an orange carrot|=|0
+bread|С бубликом|a mouth holding a round golden bagel|=|0
+baby|С соской|a yellow baby pacifier|=|0
+wave|Растерянный|a wavy confused mouth|=|0
+yawn|Зевает|a big yawning mouth|=|0
+sew|Зашитый|a stitched doll mouth, a line with short cross stitches|=|0
+plum|Сливовая помада|elegant dark plum lips|=|0
+
+[ears] Уши
+human|Обычные|normal human ears at the sides of the head|s|0
+small|Маленькие|very small neat human ears|s|0
+big|Лопоухие|big protruding human ears|s|0
+elf|Эльфийские|elf ears with a short pointed tip|s|0
+cat|Кошачьи|cat ears on top of the head with cream insides|h|1
+fox|Лисьи|big orange fox ears on top of the head with white insides and dark tips|=|1
+bunny|Заячьи|long rabbit ears on top of the head, one is bent, pink insides|h|1
+bear|Медвежьи|small round bear ears on top of the head|h|1
+long|Длинные эльфийские|very long elf ears pointing sideways|s|0
+goblin|Гоблинские|wide ragged goblin ears|s|1
+wolf|Волчьи|fluffy wolf ears on top of the head|h|1
+dog|Собачьи|floppy dog ears hanging at the sides of the head|h|1
+mouse|Мышиные|big round grey mouse ears with pink insides|=|1
+cow|Коровьи|brown and white cow ears at the sides and two small horns|=|2
+pig|Поросячьи|pink pig ears with bent tips|=|1
+sheep|Овечьи|white curly wool on the top and small drooping sheep ears|=|2
+panda|Панда|round black panda ears on top of the head|=|1
+koala|Коала|very fluffy round grey koala ears at the sides|=|1
+goat|Козлик|small goat ears and short curved horns|=|2
+deer|Олень|deer ears and brown branching antlers|=|3
+ram|Баран|big curled ram horns at the sides|=|3
+lynx|Рысь|lynx ears with long black tufts|=|2
+donkey|Ослик|very long grey donkey ears|=|1
+unicorn|Единорог|white horse ears and a golden twisted horn on the forehead|=|4
+dragon|Дракончик|green dragon ear fins and two small cream horns|=|4
+imp|Чертёнок|two small red horns on the forehead|=|2
+fish|Плавники|fish fins instead of ears|*orange|2
+owl|Сова|brown owl feather tufts on top of the head|=|2
+bug|Усики|two thin insect feelers with round tips on top of the head|*mustard|1
+leaf|Листики|two big green leaves growing instead of ears|=|1
+robot|Робот|round metal robot ears with a small red lamp and an antenna|=|3
+wing|Крылышки|two small white feather wings instead of ears|=|3
+
+[mus] Усы
+classic|Классические|a neat medium moustache|h|0
+thin|Тонкие|a thin line moustache|h|0
+curl|Завитые|an elegant moustache with curled up ends|h|0
+walrus|Моржовые|a big thick moustache covering the mouth|h|0
+kozak|Казацкие|a very long moustache hanging below the chin|h|0
+brush|Щёткой|a short thick brush moustache|h|0
+light|Пушок|a light youthful fluff above the lip|h|0
+handle|Подковой|a horseshoe moustache going down to the chin|h|0
+grand|Дедушкины|a fluffy grandfather moustache|h|0
+two|Две полоски|two separate narrow stripes|h|0
+cat|Кошачьи|three thin whiskers on each cheek|h|0
+sharp|Острые|a moustache with long straight sharp ends|h|0
+wave|Волной|a wavy moustache|h|0
+spiral|Спиральные|a moustache with ends rolled into big spirals|h|0
+messy|Растрёпанные|a messy moustache|h|0
+drop|Капельки|two small drop-shaped tufts under the nose|h|0
+braid|Косички|a long moustache braided into two plaits|h|0
+bow|С бантиками|a moustache with small red bows on the ends|h|0
+bead|С бусинами|a long moustache with golden beads on the ends|h|0
+milk|Молочные|a white milk moustache|=|0
+choco|Шоколадные|a chocolate moustache after cocoa|=|0
+jam|В варенье|a red jam smear around the lips|=|0
+corn|Кукурузные|a yellow moustache of corn silk|=|0
+grass|Травяные|a moustache of green grass blades|=|0
+catfish|Сомовьи|two long thin catfish barbels|h|0
+wing|Крылышки|a moustache shaped like two spread wings|h|0
+zig|Зигзаг|a zigzag moustache|h|0
+fire|Огненные|a moustache of orange flames|=|0
+snow|Заснеженные|a moustache covered with white frost|=|0
+paper|Бумажные|a funny black paper moustache on a stick|=|0
+half|Половинка|a moustache only on one side|h|0
+gold|Золотые|a shiny golden moustache with curled ends|=|0
+
+[beard] Борода
+stubble|Щетина|a light stubble on the chin and cheeks, painted as many tiny hairs|h|0
+goatee|Козлиная|a small pointed goatee|h|0
+short|Короткая|a short neat full beard|h|0
+full|Окладистая|a big thick full beard|h|0
+long|Длинная|a long straight beard down to the chest|h|0
+round|Круглая|a round fluffy beard|h|0
+side|Бакенбарды|big sideburns on the cheeks, no beard on the chin|h|0
+chin|Шкиперская|a beard only along the jaw line, without a moustache|h|0
+fork|Раздвоенная|a beard divided into two points|h|0
+curly|Кудрявая|a curly full beard|h|0
+braid|Косичка|a beard braided into one thick plait|h|0
+two|Две косички|a beard braided into two plaits with rings|h|0
+tuft|Кисточка|a tiny tuft under the lower lip|h|0
+wizard|Волшебника|a very long wavy wizard beard|h|0
+wedge|Клинышком|a neat wedge-shaped beard|h|0
+messy|Лохматая|a wild messy beard|h|0
+bow|С бантом|a full beard tied with a red bow|h|0
+flower|С цветами|a full beard with small daisies in it|h|0
+bird|С гнездом|a big beard with a tiny bird nest and an egg|h|0
+crumb|В крошках|a short beard with bread crumbs|h|0
+santa|Дед Мороз|a big snow-white curly beard|=|0
+wool|Овечья|a beard of white sheep wool|=|0
+moss|Из мха|a beard of green moss with a tiny mushroom|=|0
+leaf|Осенняя|a beard of yellow and red autumn leaves|=|0
+wheat|Из колосьев|a beard of golden wheat ears|=|0
+corn|Из кукурузы|a yellow corn silk beard|=|0
+carrot|Из ботвы|a beard of green carrot tops|=|0
+bee|Пчелиная|a funny beard made of many small bees|=|0
+foam|Из пены|a beard of white soap foam|=|0
+lion|Львиная|a golden lion mane around the face|=|0
+stripe|Полосатая|a full beard with two white stripes like a badger|=|0
+gold|Золотая|a shiny golden beard in neat curls|=|0
+
+[paint] Щёки и грим
+freckle|Веснушки|a few light brown freckles on the nose and cheeks|=|0
+many|Много веснушек|many brown freckles all over the cheeks and nose|=|0
+blush|Румянец|two round soft pink cheeks|=|0
+stripe|Румянец полосками|three short pink dashes on each cheek|=|0
+mole|Родинка|one small brown mole near the mouth|=|0
+plaster|Пластырь|a beige sticking plaster on one cheek|=|0
+scar|Шрам|a thin light scar across one eyebrow and cheek|=|0
+dirt|Чумазый|small smudges of brown earth on the cheeks|=|0
+heart|Сердечко|one small red heart on the cheek|=|0
+star|Звёздочки|small yellow stars under the eyes|=|0
+whisk|Котик|painted cat whiskers and a black nose tip|=|0
+tiger|Тигр|orange and black painted tiger stripes on the cheeks and forehead|=|0
+butter|Бабочка|a painted orange butterfly around the eyes|=|0
+flower|Цветы|small painted daisies on the cheeks|=|0
+glitter|Блёстки|golden glitter dots on the cheekbones|=|0
+flour|В муке|white flour smudges on the cheeks and nose|=|0
+kiss|След помады|a red lipstick kiss mark on the cheek|=|0
+rainbow|Радуга|a small painted rainbow on the cheek without blue colours|=|0
+leaf|Листик|a green painted leaf on the cheek|=|0
+snow|Снежинки|white painted snowflakes on the cheeks|=|0
+war|Полоски краски|two thick stripes of dark paint under the eyes|=|0
+panda|Панда|big black painted panda circles around the eyes|=|0
+clown|Клоун|white clown makeup with red cheek circles|=|0
+spider|Паутинка|a thin black painted spider web in the corner of the forehead|=|0
+bee|Пчёлка|a tiny painted bee with a dotted trail on the cheek|=|0
+berry|Клубнички|two small painted strawberries on the cheeks|=|0
+crumb|Крошки|cookie crumbs around the mouth|=|0
+jam|Варенье|red jam smears around the mouth and on the cheek|=|0
+moon|Луна|a golden crescent moon on the forehead|=|0
+line|Морщинки|kind laugh lines near the eyes and mouth, thin soft brown strokes|=|0
+sun|Солнышко|a small painted sun on the cheek|=|0
+fox|Лисёнок|orange fox face paint with white cheeks|=|0
+
+[hair] Причёска
+crop|Короткая с чёлкой|short soft tousled hair with a side fringe|h|0
+braids|Две косички|a fringe and two short braids on the shoulders|h|0
+curls|Кудри|short fluffy curls|h|0
+long|Длинные прямые|long straight hair below the shoulders with a parting|h|0
+bob|Каре|a chin-length bob with a straight fringe|h|0
+pony|Хвост|a high ponytail and a loose fringe|h|0
+buns|Два пучка|two round buns on top of the head and a fringe|h|0
+hedge|Ёжик|very short spiky hedgehog hair|h|0
+wave|Волны|long soft wavy hair over the shoulders|h|0
+braid|Коса|one long thick braid falling forward over one shoulder|h|0
+afro|Афро|a big round afro|h|0
+tails|Два хвостика|two high fluffy pigtails|h|0
+bun|Пучок|a messy bun on top of the head with loose strands|h|0
+side|На пробор|short neat hair with a side parting|h|0
+mess|Только проснулся|very messy hair sticking out in all directions|h|0
+quiff|Кок|a tall rock-and-roll quiff with short sides|h|0
+pixie|Пикси|a very short pixie cut with a long side fringe|h|0
+bowl|Горшок|a smooth bowl cut|h|0
+mohawk|Ирокез|a tall mohawk with shaved sides|h|0
+dread|Дреды|shoulder-length dreadlocks|h|0
+slick|Зализанные|hair slicked back|h|0
+emo|Чёлка на глаз|straight hair with a long fringe covering one eye|h|0
+ringlet|Локоны|long spiral ringlets|h|0
+crown|Корона из косы|a braid laid around the head like a crown|h|0
+waist|До пояса|very long loose hair down to the waist|h|0
+puff|Одуванчик|a huge airy ball of fluffy hair like a dandelion|h|0
+prince|Принц|medium-length wavy hair swept back to the neck|h|0
+samurai|Самурай|a small topknot, the hair is pulled up tight|h|0
+palm|Пальма|short hair with one funny sprout tied on top|h|0
+mullet|Маллет|short at the front and long at the back|h|0
+half|Наполовину собраны|long hair, the upper half is tied at the back of the head|h|0
+comb|Зачёс на лысину|a bald head with a few long hairs combed over the top|h|0
+
+[hat] Головной убор
+straw|Соломенная шляпа|a wide straw farmer hat with a brown ribbon|*straw|0
+cap|Кепка|a baseball cap|*red|1
+panama|Панамка|a soft bucket hat|*sage|1
+kerchief|Косынка|a headscarf tied under the chin|*coral|1
+pom|С помпоном|a knitted hat with a big pompom|*mustard|1
+daisy|Венок из ромашек|a wreath of white daisies and green leaves|=|1
+cowboy|Ковбойская|a brown leather cowboy hat|=|2
+bow|Бант|one big ribbon bow on top of the head|*rose|1
+bandana|Бандана|a bandana tied at the back of the head|*brick|1
+beret|Берет|a soft beret worn to the side|*plum|2
+ushanka|Ушанка|a brown fur hat with ear flaps|=|2
+chef|Колпак повара|a tall puffy warm white chef hat|=|2
+band|Повязка|a wide headband across the forehead|*forest|1
+phones|Наушники|big headphones over the head|*orange|2
+top|Цилиндр|a black top hat with a red ribbon|=|3
+crown|Корона|a golden crown with red stones|=|5
+shroom|Мухомор|a hat shaped like a red fly agaric cap with white dots|=|3
+pumpkin|Тыква|a hat made of half an orange pumpkin with a stem and a leaf|=|3
+melon|Арбуз|a hat made of half a striped watermelon rind|=|2
+frog|Лягушонок|a knitted green frog hat with two big eyes on top|=|3
+chick|Цыплёнок|a knitted yellow chick hat with a small beak|=|3
+berry|Клубника|a knitted strawberry hat with green leaves on top|=|3
+bee|Пчёлка|a striped yellow and black bee hat with feelers|=|3
+party|Праздничный колпак|a cone party hat with dots and a pompom|=|2
+santa|Дед Мороз|a red winter hat with white fur trim|=|3
+wizard|Волшебник|a tall pointed dark blue wizard hat with golden stars|=|4
+pirate|Треуголка|a black pirate tricorn hat with a golden edge|=|3
+viking|Шлем викинга|a metal viking helmet with two horns|=|4
+helmet|Каска|a hard safety helmet|*yellow|2
+pot|Кастрюля|a metal cooking pot worn upside down as a helmet|=|2
+poppy|Венок с маками|a wreath of red poppies, cornflowers and wheat ears|=|2
+flower|Цветок в волосах|one big red hibiscus flower at the side of the head|=|1
+
+[glasses] Очки и маски
+round|Круглые|round thin-framed glasses|*brown|1
+square|Прямоугольные|rectangular thick-framed glasses|*dark|1
+sun|Солнечные|classic black sunglasses with dark lenses|=|1
+heart|Сердечки|red heart-shaped sunglasses|=|2
+star|Звёзды|yellow star-shaped sunglasses|=|2
+cat|Кошачий глаз|cat-eye glasses with pointed corners|*rose|1
+aviator|Авиаторы|aviator sunglasses with golden frames and brown lenses|=|2
+mono|Монокль|a golden monocle on a chain on one eye|=|3
+goggle|Гогглы|old brass inventor goggles over the eyes|=|3
+patch|Повязка пирата|a black pirate eye patch|=|2
+hero|Маска героя|a superhero eye mask|*red|2
+funny|Нос и усы|joke glasses with a big nose and a black moustache|=|2
+half|Половинки|small half-moon reading glasses low on the nose|*mustard|1
+swim|Для плавания|swimming goggles with orange lenses|=|1
+ski|Лыжная маска|a big ski mask with an orange mirrored lens|=|2
+flower|Ромашки|round glasses with frames shaped like daisies|=|2
+thick|Учёный|thick round glasses with big magnifying lenses|=|1
+pixel|Пиксельные|black pixel-art sunglasses made of squares|=|3
+stereo|Для кино|paper cinema glasses with one red and one green lens|=|1
+pince|Пенсне|small pince-nez glasses on the nose|=|2
+med|Повязка от пыли|a cloth face mask over the nose and mouth|*sage|1
+fox|Маска лисы|an orange and white fox half mask|=|3
+kitty|Маска кошки|a white cat half mask with red lines|=|3
+carnival|Карнавальная|a golden carnival eye mask with feathers|=|4
+sleep|Маска для сна|a sleeping mask pushed up onto the forehead|*lilac|1
+bandit|Платок на лице|a red bandana covering the nose and mouth|=|1
+wrench|Сварщик|a dark welding mask raised on the forehead|=|2
+owl|Маска совы|a brown owl half mask with round eye holes|=|3
+fire|Огненные|sunglasses with frames shaped like orange flames|=|3
+stripe|Жалюзи|yellow party shutter glasses with horizontal slats|=|2
+mirror|Диско|round sunglasses with rainbow mirrored lenses without blue|=|3
+bee|Пчелиные глаза|big round golden insect eyes glasses|=|3
+
+[earring] Серьги
+ring|Кольцо|a golden hoop earring|=|1
+pearl|Жемчужина|a white pearl drop|=|1
+cherry|Вишенки|a pair of red cherries with a leaf|=|1
+star|Звёздочка|a golden star|=|1
+moon|Полумесяц|a golden crescent moon|=|1
+heart|Сердечко|a red heart|=|1
+drop|Капля|a drop-shaped red gemstone in gold|=|2
+feather|Перо|a brown feather with beads|=|1
+daisy|Ромашка|a white daisy|=|1
+carrot|Морковка|a small orange carrot with a green top|=|1
+berry|Клубничка|a red strawberry|=|1
+sunflower|Подсолнух|a yellow sunflower|=|1
+lemon|Лимон|a slice of lemon|=|1
+fish|Рыбка|a small golden fish|=|2
+shroom|Грибок|a red mushroom with white dots|=|1
+donut|Пончик|a donut with pink glaze|=|2
+bell|Колокольчик|a small golden bell|=|1
+butter|Бабочка|an orange butterfly|=|2
+bee|Пчёлка|a small bee|=|2
+leaf|Листик|a green leaf|=|1
+gem|Кристалл|a violet crystal|=|3
+snow|Снежинка|a white snowflake|=|2
+key|Ключик|a small old golden key|=|2
+shoe|Подкова|a small horseshoe|=|2
+button|Пуговица|a big red button on a thread|=|1
+tassel|Кисточка|a long silk tassel|*coral|1
+dice|Кубик|a white dice with black dots|=|2
+coin|Монетка|a golden coin|=|2
+acorn|Жёлудь|a brown acorn|=|1
+shell|Ракушка|a cream sea shell|=|2
+egg|Яичница|a fried egg|=|2
+chick|Цыплёнок|a tiny yellow chick|=|3
+
+[under] Домашнее
+tank|Майка и шорты|a plain sleeveless undershirt and plain loose shorts|*cream|0
+hearts|В сердечко|a white undershirt and loose white shorts with red hearts|=|1
+sailor|Тельняшка|a sleeveless undershirt with dark blue stripes and dark blue shorts|=|1
+pj|Пижама|a two-piece pajama with long sleeves, long trousers and buttons|*sky|1
+long|Тёплое|warm long-sleeved underwear with long johns|*gray|1
+polka|В горошек|a yellow undershirt and yellow shorts with white polka dots|=|1
+check|Фланелевая пижама|a red and cream checkered flannel pajama|=|2
+sport|Спортивное|a sports tank top and knee-length cycling shorts|*denim|1
+duck|С уточками|a cream undershirt and shorts with small yellow ducks|=|1
+star|Звёздная пижама|a dark blue pajama with golden stars|=|2
+night|Ночная рубашка|a long loose nightgown down to the ankles|*lilac|1
+union|С пуговицами|a one-piece union suit with long sleeves and a row of buttons|*red|2
+swim|Полосатый купальник|an old-fashioned red and white striped bathing suit with sleeves and knee-length legs|=|2
+berry|Клубничная пижама|a cream pajama with red strawberries|=|2
+patch|В заплатках|a worn grey undershirt and shorts with colourful patches|=|1
+sack|Мешок картошки|a burlap potato sack with holes for the head and arms, down to the knees|=|2
+bear|Мишка|a fluffy brown bear pajama without a hood, a cream belly|=|3
+cow|Коровка|a white pajama with black cow spots|=|3
+bunny|Зайка|a fluffy light pink rabbit pajama with a cream belly|=|3
+dino|Динозаврик|a green dinosaur pajama with soft orange spikes along the back|=|3
+bee|Пчёлка|a yellow and black striped bee pajama|=|3
+rainbow|Радуга|a pajama with wide soft stripes of red, orange, yellow, green and violet|=|3
+lace|С кружевом|a cotton blouse and knee-length bloomers with lace trim|*white|2
+knit|Бабушкино|a thick knitted homewear set, a sweater and shorts|*sage|2
+egg|С яичницей|a grey undershirt and shorts with fried eggs|=|2
+cactus|С кактусами|a cream undershirt and shorts with green cacti|=|1
+moon|Сонная луна|a lilac pajama with cream moons and clouds|=|2
+robe|Халат|a soft terry bathrobe with a belt|*cream|2
+gym|Гимнастическое|a gymnast suit with long sleeves and shorts|*plum|2
+new|Новогоднее|a red pajama with white fluffy trim and snowflakes|=|3
+frog|Лягушонок|a light green frog pajama with a cream belly|=|3
+gold|Золотое|a shiny golden pajama|=|4
+
+[socks] Носки
+short|Короткие|plain short socks|*white|1
+knee|Гольфы|plain knee-high socks|*cream|1
+stripe|Полосатые|knee-high socks with red and white stripes|=|1
+wool|Шерстяные|thick ribbed wool socks|*gray|1
+polka|В горошек|short yellow socks with white dots|=|1
+argyle|Ромбики|knee-high socks with a brown and green diamond pattern|=|1
+tights|Колготки|plain tights covering the legs and hips|*dark|1
+leg|Гетры|thick knitted leg warmers from the knees to the ankles, bare feet|*plum|1
+berry|Клубнички|white socks with red strawberries|=|1
+heart|Сердечки|cream socks with red hearts|=|1
+bee|Пчёлки|yellow and black striped socks|=|1
+pair|Разные|two different socks, a red dotted one and a green striped one|=|1
+hole|Дырявые|old grey socks with holes, the toes are visible|=|1
+bow|С бантиками|white knee-high socks with small red bows|=|2
+frill|С рюшами|short white socks with a lace frill|=|1
+rainbow|Радуга|knee-high socks with stripes of red, orange, yellow, green and violet|=|2
+cat|Котики|cream socks with black cat faces at the top|=|2
+frog|Лягушата|green socks with frog eyes at the top|=|2
+bunny|Зайчики|white fluffy socks with rabbit ears at the top|=|2
+snow|Снежинки|dark blue knitted socks with white snowflakes|=|2
+leaf|Осенние|brown socks with orange autumn leaves|=|1
+melon|Арбузные|green and red watermelon socks with black seeds|=|1
+flame|Огонь|black socks with orange flames|=|2
+star|Звёзды|dark blue socks with golden stars|=|1
+ball|Футбольные|high football socks with two white stripes|*red|1
+candy|Карамельные|tights with diagonal red and white stripes|=|2
+check|В клетку|red and green tartan knee-high socks|=|1
+pom|С помпонами|warm house socks with pompoms|*coral|2
+toe|С пальчиками|colourful socks with separate toes|=|2
+egg|Яичница|grey socks with fried eggs|=|1
+chick|Куриные лапки|funny socks that look like yellow chicken legs|=|3
+gold|Золотые|shiny golden knee-high socks|=|3
+
+[top] Верх
+shirt|Рубашка|a buttoned shirt with a collar and rolled up short sleeves|*green|0
+tee|Футболка|a plain short-sleeved T-shirt with a round neck|*cream|1
+plaid|Клетчатая рубашка|a red and black plaid lumberjack shirt with long sleeves|=|1
+sweater|Свитер|a chunky knitted sweater|*mustard|1
+hoodie|Худи|a hoodie with a front pocket, the hood lies on the back|*denim|2
+puff|Блузка с рукавами|a blouse with puffed short sleeves and a small collar|*white|1
+sailor|Тельняшка|a long-sleeved white shirt with dark blue stripes|=|1
+tank|Майка|a plain sleeveless top|*coral|1
+polo|Поло|a polo shirt with a collar and two buttons|*sky|1
+turtle|Водолазка|a tight ribbed turtleneck|*plum|1
+folk|Вышиванка|a white linen shirt with red and black embroidery on the chest and sleeves|=|3
+deer|Свитер с оленями|a red knitted sweater with white deer and snowflakes|=|3
+hawaii|Гавайская рубашка|a short-sleeved orange shirt with big white flowers and green leaves|=|2
+berry|С клубникой|a white T-shirt with one big strawberry on the chest|=|2
+number|Спортивная с номером|a sports jersey with a white number 7|*red|2
+denim|Джинсовая рубашка|a blue denim shirt with pockets|=|2
+bee|Пчелиный свитер|a fluffy yellow and black striped sweater|=|3
+cat|С котиком|a cream T-shirt with a big cat face|=|2
+carrot|С морковкой|a light green T-shirt with an orange carrot|=|2
+vest|Вязаный жилет|a knitted brown argyle vest over a white shirt|=|2
+frill|С оборками|a blouse with long sleeves and frills on the chest|*lilac|2
+kosovo|Косоворотка|a loose folk shirt with a side collar and a rope belt|*brick|2
+patch|Лоскутный свитер|a patchwork sweater of colourful knitted squares|=|3
+raglan|Реглан|a white T-shirt with coloured three-quarter sleeves|*orange|1
+melon|Арбузная|a T-shirt that looks like a slice of watermelon|=|2
+sun|С солнышком|a sky-coloured pale blue T-shirt with a smiling yellow sun|=|2
+chick|С курочкой|a brown knitted sweater with a white hen on the chest|=|3
+space|Космос|a dark violet T-shirt with planets and stars|=|2
+wrap|С запахом|a kimono-style wrap top with wide sleeves|*rose|2
+mail|Кольчуга|a knight chainmail shirt with short sleeves|=|4
+rainbow|Радуга|a knitted sweater with stripes of red, orange, yellow, green and violet|=|3
+gold|Блестящий топ|a short-sleeved top of golden sequins|=|4
+
+[bottom] Низ
+jeans|Джинсы|blue jeans with light rolled up cuffs|=|1
+pants|Штаны|plain straight trousers|*brown|1
+shorts|Шорты|plain knee-length shorts|*sand|1
+skirt|Юбка в складку|a short pleated skirt above the knees|*denim|1
+maxi|Длинная юбка|a long flowing skirt down to the ankles|*sage|1
+cargo|Карго|cargo trousers with big side pockets|*olive|2
+dshort|Джинсовые шорты|short denim shorts with frayed edges, mid-thigh long|=|1
+plaid|Клетчатая юбка|a red tartan skirt above the knees|=|2
+legging|Леггинсы|tight plain leggings|*dark|1
+sweat|Спортивные|sports trousers with two white side stripes|*indigo|1
+flare|Клёш|bell-bottom trousers, very wide at the feet|*brick|2
+patch|В заплатках|old brown trousers with colourful patches on the knees|=|1
+tutu|Пачка|a fluffy ballet tutu skirt|*pink|2
+harem|Шаровары|very wide loose trousers gathered at the ankles|*red|2
+frill|С оборками|a knee-length skirt with three rows of frills|*lilac|2
+flower|Цветочная юбка|a cream knee-length skirt with small red and yellow flowers|=|2
+kilt|Килт|a green tartan kilt with a leather pouch|=|3
+cord|Вельветовые|ribbed corduroy trousers|*mustard|1
+breech|Бриджи|knee-length breeches with buttons at the knee|*cocoa|2
+sunf|Подсолнух|a skirt made of big yellow sunflower petals|=|3
+berry|Клубничная юбка|a red skirt with white seeds and a green leafy waistband|=|3
+wader|Рыбацкие|dark green rubber fishing waders up to the waist|=|2
+ski|Тёплые|puffy quilted winter trousers|*forest|2
+bloom|С цветами|jeans with embroidered flowers on the legs|=|2
+stripe|Полосатые|trousers with vertical black and white stripes|=|2
+camo|Камуфляж|green and brown camouflage trousers|=|2
+bermuda|Пляжные|orange beach shorts with white flowers|=|1
+leaf|Из листьев|a skirt made of big green leaves|=|3
+petal|Лепестки|a skirt made of soft pink flower petals|=|3
+patchs|Лоскутная юбка|a long patchwork skirt of colourful squares|=|3
+melon|Арбузные шорты|shorts that look like a watermelon slice|=|2
+gold|Золотые|shiny golden trousers|=|4
+
+[full] Комбинезоны, платья, костюмы
+overall|Комбинезон|farmer dungarees with a bib, straps, two brass buttons and rolled up cuffs|*denim|0
+dress|Сарафан|a simple sundress with wide straps and a skirt to the knees|*rose|0
+shorta|Комбинезон с шортами|short dungarees with a bib and straps above the knees|*mustard|1
+button|Платье с воротничком|a knee-length dress with short sleeves, a white collar and buttons|*sage|1
+polka|Платье в горошек|a red dress with white polka dots and a full skirt|=|2
+work|Рабочий комбинезон|a mechanic coverall with long sleeves, a zip and pockets|*orange|2
+folk|Народный сарафан|a long red folk sarafan with golden ribbons over a white shirt|=|3
+suit|Костюм|a neat two-piece suit with a white shirt|*dark|3
+ball|Бальное платье|a lush ball gown with a very wide long skirt|*lilac|4
+bee|Пчеловод|a cream beekeeper suit with elastic cuffs and a zip|=|3
+chef|Повар|a white double-breasted chef jacket and checkered trousers|=|3
+kimono|Кимоно|a long kimono with wide sleeves and a contrasting wide belt|*brick|3
+track|Спортивный костюм|a track suit with white stripes on the sleeves and legs|*forest|2
+sunf|Платье-подсолнух|a yellow dress with a skirt of sunflower petals and a brown top|=|3
+berry|Платье-клубника|a red strawberry dress with white seeds and a green leafy collar|=|3
+tux|Смокинг|a black tuxedo with a bow tie and a white shirt|=|4
+cow|Коровка|a cow costume, white with black spots and a pink belly|=|3
+chick|Курочка|a white hen costume with feather sleeves|=|3
+carrot|Морковка|a carrot costume, orange, with the green leaves around the neck|=|3
+pumpkin|Тыква|a round orange pumpkin costume with green sleeves|=|3
+lady|Божья коровка|a ladybug costume with a round red spotted back and black sleeves|=|3
+dino|Динозавр|a green dinosaur costume with orange spikes along the back|=|4
+bunny|Зайчик|a white rabbit costume with a pink belly|=|3
+space|Космонавт|a white astronaut suit with orange stripes and a chest panel, no helmet|=|5
+knight|Рыцарь|shiny knight armour with a red chest cloth|=|5
+box|Коробочный робот|a robot costume made of cardboard boxes with painted buttons|=|3
+pirate|Пират|a pirate outfit, a white shirt, a red vest, striped trousers|=|4
+wizard|Волшебник|a long dark blue wizard robe with golden stars and wide sleeves|=|4
+scare|Пугало|a scarecrow outfit, a patched shirt and trousers with straw sticking out|=|3
+fire|Пожарный|a brown firefighter suit with yellow reflective stripes|=|4
+white|Белое платье|an elegant long white dress with lace sleeves|=|4
+royal|Королевский наряд|a red and gold royal outfit with puffed sleeves|=|5
+
+[outer] Верхняя одежда
+denim|Джинсовка|an open blue denim jacket|=|2
+vest|Жилет|an open sleeveless vest with pockets|*brown|1
+rain|Дождевик|a shiny buttoned raincoat to the knees|*yellow|2
+puffer|Пуховик|a short puffy quilted jacket|*red|2
+cardi|Кардиган|a long open knitted cardigan|*sage|2
+leather|Кожаная куртка|an open black leather jacket with zips|=|3
+coat|Пальто|a buttoned wool coat to the knees|*sand|2
+sheep|Дублёнка|a brown sheepskin coat with a cream fur collar and cuffs|=|3
+parka|Парка|a long parka with a fur-trimmed hood on the back|*olive|3
+quilt|Телогрейка|a grey quilted padded work jacket|=|2
+poncho|Пончо|a woven poncho with orange, brown and cream stripes|=|2
+blazer|Пиджак|an open neat blazer|*dark|2
+bomber|Бомбер|a zipped bomber jacket with ribbed cuffs|*forest|2
+zip|Толстовка на молнии|an open zip hoodie, the hood lies on the back|*gray|2
+fringe|С бахромой|a brown suede cowboy vest with fringe|=|3
+cape|Накидка|a short cape with a clasp covering the shoulders|*brick|2
+trench|Плащ|a long belted trench coat|*sand|3
+fur|Шуба|a big fluffy fur coat|*cocoa|4
+lab|Белый халат|a long white lab coat with a pen in the pocket|=|2
+safe|Сигнальный жилет|a yellow safety vest with white reflective stripes|=|1
+patch|Лоскутный жилет|a patchwork vest of colourful squares|=|3
+varsity|Клубная куртка|a jacket with a red body, cream sleeves and a letter on the chest|=|3
+frog|Дождевик-лягушка|a green raincoat with a frog-face hood lying on the back|=|3
+lady|Дождевик-божья коровка|a red raincoat with black dots|=|3
+tail|Фрак|a black tailcoat with long tails|=|4
+shawl|Платок на плечах|a big shawl with fringe over the shoulders|*plum|2
+santa|Дед Мороз|a long red winter coat with white fur trim and a belt|=|4
+leaf|Лиственный плащ|a cloak made of green leaves with an acorn clasp|=|4
+hunt|Лесника|a green forester jacket with leather elbow patches|=|3
+hussar|Гусар|a red hussar jacket with golden cords|=|5
+wool|Овечка|a fluffy white curly sheep wool jacket|=|3
+royal|Мантия|a long red royal mantle with white spotted fur|=|5
+
+[shoes] Обувь
+boots|Ботинки|sturdy brown leather work boots|=|0
+wellies|Резиновые сапоги|tall rubber boots|*green|1
+sneak|Кеды|low canvas sneakers with white toes|*red|1
+sandal|Сандалии|brown leather sandals|=|1
+flip|Шлёпанцы|simple flip-flops|*orange|1
+high|Высокие кеды|high-top sneakers with white laces|*denim|1
+mary|Туфельки|shoes with a strap and a round toe|*dark|1
+valenki|Валенки|warm grey felt boots|*gray|2
+cowboy|Казаки|brown cowboy boots with stitching|=|2
+run|Кроссовки|sporty running shoes with a thick white sole|*sky|2
+slip|Тапочки|soft house slippers|*plum|1
+bast|Лапти|woven bast shoes with foot wraps and laces around the shins|=|2
+ugg|Угги|fluffy warm suede boots|*sand|2
+ballet|Балетки|ballet flats with ribbons around the ankles|*pink|2
+lace|На шнуровке|knee-high lace-up boots|*cocoa|2
+clog|Сабо|yellow wooden clogs|=|2
+bunny|Тапки-зайчики|fluffy white rabbit slippers with ears|=|3
+frog|Сапоги-лягушки|green rubber boots with frog eyes|=|3
+duck|Утиные лапы|orange duck feet shoes|=|3
+heel|На каблучке|elegant shoes with a small heel|*red|2
+hike|Походные|hiking boots with red laces and thick soles|=|2
+moc|Мокасины|brown suede moccasins with beads|=|2
+roller|Ролики|white roller skates with orange wheels|=|4
+skate|Коньки|white ice skates with metal blades|=|4
+flower|Сапоги с ромашками|yellow rubber boots with white daisies|=|2
+clown|Клоунские|very long red clown shoes|=|3
+bear|Медвежьи лапы|fluffy brown bear paw slippers with claws|=|3
+flipper|Ласты|diving flippers|*orange|2
+wing|Крылатые сандалии|golden sandals with small white wings|=|5
+dino|Лапы динозавра|green dinosaur feet slippers with cream claws|=|3
+space|Космические|big white astronaut boots with orange straps|=|4
+gold|Золотые туфли|shiny golden shoes|=|4
+
+[gloves] Перчатки
+work|Рабочие|light cotton work gloves with orange palms|=|1
+mitten|Варежки|warm knitted mittens|*red|1
+knit|Вязаные перчатки|knitted gloves with fingers|*gray|1
+finger|Митенки|fingerless gloves|*dark|1
+rubber|Резиновые|long rubber household gloves|*yellow|1
+leather|Кожаные|brown leather gloves|=|2
+garden|Садовые|cream garden gloves with small flowers|=|1
+paw|Лапки|soft cat paw gloves with pink pads|*cocoa|3
+snow|Со снежинками|dark blue mittens with white snowflakes|=|2
+long|Вечерние|long elegant gloves above the elbows|*white|3
+box|Боксёрские|big round boxing gloves|*red|3
+oven|Прихватки|thick checkered oven mitts|=|2
+stripe|Полосатые|striped yellow and black gloves|=|2
+berry|Клубнички|red mittens with white seeds and green cuffs|=|2
+fur|Меховые|fluffy fur mittens|*sand|2
+wrap|Бинты|cream cloth hand wraps around the hands and wrists|=|1
+bear|Медвежьи лапы|big brown bear paws with claws|=|3
+frog|Лягушачьи|green frog hands with round fingertips|=|3
+iron|Латные|shiny knight gauntlets|=|4
+weld|Краги|long thick orange welding gauntlets|=|2
+lace|Кружевные|short white lace gloves|=|2
+polka|В горошек|red gloves with white dots|=|1
+bone|Скелет|black gloves with white hand bones|=|3
+crab|Клешни|big red crab claws|=|4
+dino|Динозавр|green dinosaur hands with cream claws|=|3
+string|На верёвочке|orange mittens tied together by a string behind the neck|=|2
+catch|Ловушка|a big brown baseball glove on one hand|=|2
+ring|Кольца|a few golden rings with coloured stones on the fingers|=|3
+wing|Крылышки|white feather wings on the arms from the shoulders to the hands|=|4
+rainbow|Радуга|striped mittens in red, orange, yellow, green and violet|=|2
+star|Звёздные|dark violet gloves with golden stars|=|2
+gold|Золотые|shiny golden gloves|=|4
+
+[neck] На шею
+scarf|Шарф|a warm knitted scarf wrapped around the neck with one hanging end|*red|1
+bandana|Платок|a bandana tied around the neck|*brick|1
+bow|Бабочка|a bow tie|*dark|1
+tie|Галстук|a long neck tie|*denim|1
+bead|Бусы|a string of big red beads|=|1
+stripe|Полосатый шарф|a long striped yellow and red scarf|=|2
+ribbon|Ленточка|a ribbon tied in a big soft bow|*rose|1
+bagel|Баранки|a string of small golden bagels like a necklace|=|2
+snood|Снуд|a thick knitted tube scarf|*mustard|1
+pearl|Жемчуг|a white pearl necklace|=|2
+flower|Гирлянда цветов|a garland of orange and white flowers around the neck|=|2
+bell|Колокольчик|a red collar with a golden bell|=|1
+medal|Медаль|a gold medal on a red ribbon|=|3
+polka|Косынка в горошек|a red neckerchief with white dots|=|1
+wood|Деревянные бусы|a necklace of wooden beads|=|1
+camera|Фотоаппарат|a small camera on a strap on the chest|=|3
+fur|Меховой воротник|a fluffy fur collar|*cocoa|2
+sailor|Матросский воротник|a dark blue sailor collar with white stripes and a red bow|=|2
+acorn|Жёлуди|a necklace of acorns and autumn leaves|=|2
+garlic|Чеснок|a string of garlic bulbs|=|2
+jabot|Жабо|a white lace jabot with a brooch|=|2
+key|Ключ|an old golden key on a string|=|2
+heart|Медальон|a golden heart locket|=|3
+phones|Наушники|headphones hanging around the neck|*orange|2
+towel|Полотенце|a towel hanging around the neck|*white|1
+chain|Цепь|a thick golden chain|=|4
+binoc|Бинокль|black binoculars on a strap|=|3
+boa|Боа|a long fluffy feather boa|*pink|3
+steth|Фонендоскоп|a doctor stethoscope around the neck|=|2
+lamp|Гирлянда огоньков|a string of small warm yellow light bulbs|=|3
+ruff|Гофрированный воротник|a big round white pleated ruff|=|3
+gem|Амулет|a big violet gemstone amulet in gold|=|5
+
+[belt] Пояс и фартук
+belt|Ремень|a brown leather belt with a metal buckle|=|1
+apron|Фартук|a plain apron with a bib, tied at the back|*cream|1
+tool|С инструментами|a leather tool belt with a small trowel, pliers and gloves|=|2
+pouch|Поясная сумка|a small belt bag at the front|*orange|1
+carrot|Фартук с карманом|a green garden apron with a big pocket full of carrots|=|2
+sash|Кушак|a wide fabric sash tied at the side|*red|1
+berry|Клубничный фартук|a white apron with red strawberries and a frill|=|2
+tied|Кофта на поясе|a sweater tied around the waist by its sleeves|*mustard|1
+denim|Джинсовый фартук|a denim apron with leather straps|=|2
+rope|Верёвка|a simple rope belt with a knot|=|1
+buckle|Большая пряжка|a black belt with a huge golden buckle|=|2
+floral|Цветочный фартук|a cream waist apron with small flowers|=|1
+seed|Семена на поясе|a belt with small cloth seed pouches|=|2
+leather|Кузнеца|a heavy brown leather blacksmith apron|=|2
+folk|Тканый пояс|a woven folk belt with a red pattern and long tassels|=|2
+bow|Бант сзади|a wide ribbon belt with a very big bow at the back|*rose|2
+ring|Надувной круг|an inflatable yellow duck swimming ring around the waist|=|3
+donut|Круг-пончик|an inflatable pink-glazed donut swimming ring around the waist|=|3
+apple|Полный фартук яблок|a gathered cream apron full of red apples|=|3
+patch|Лоскутный фартук|a patchwork apron of colourful squares|=|2
+champ|Чемпион|a huge golden champion belt|=|4
+corset|Корсетный пояс|a wide laced corset belt|*cocoa|2
+egg|С яйцами|a belt with a small basket of white eggs|=|2
+bell|С бубенцами|a red belt with small golden bells|=|2
+flower|Гирлянда|a belt woven of daisies and green stems|=|2
+grass|Травяная юбка|a straw hula skirt around the waist|=|2
+chef|Поварской|a long white waist apron with a towel|=|1
+chain|Цепочка|a thin golden chain belt with coins|=|3
+potion|Со склянками|a leather belt with small corked bottles of red and yellow potions|=|3
+hero|Супергерой|a bright yellow superhero belt with a star|=|3
+fish|С рыбками|a belt with three fish hanging on hooks|=|3
+gold|Золотой пояс|an ornate golden royal belt|=|5
+
+[wrist] Браслеты и часы
+watch|Часы|a wrist watch with a leather strap and a round white dial|=|1
+digital|Электронные часы|a digital wrist watch|*dark|1
+band|Напульсник|a fluffy sports wristband|*red|1
+bead|Бусинки|a bracelet of colourful round beads|=|1
+gold|Золотой|a thick golden bracelet|=|3
+thread|Фенечка|a woven friendship bracelet with a zigzag pattern|=|1
+leather|Кожаный|a wide brown leather cuff with laces|=|1
+ribbon|Ленточка|a ribbon tied in a small bow|*rose|1
+daisy|Ромашки|a bracelet of white daisies|=|1
+pearl|Жемчуг|a pearl bracelet|=|2
+rope|Морской узел|a rope bracelet with a knot|=|1
+bell|Бубенцы|a red bracelet with small golden bells|=|2
+shell|Ракушки|a bracelet of small sea shells|=|2
+wood|Деревянный|a bracelet of wooden beads|=|1
+patch|Повязка|a white bandage with a small red cross|=|1
+spike|С шипами|a black leather bracelet with metal spikes|=|2
+berry|Ягодный|a bracelet of red berries and leaves|=|1
+star|Звёздочки|a thin golden bracelet with star charms|=|2
+clover|Клевер|a silver bracelet with a four-leaf clover charm|=|2
+scrunch|Резинка|a fluffy fabric scrunchie|*lilac|1
+pin|Игольница|a small red pincushion with pins on a strap|=|1
+compass|Компас|a compass on a leather strap|=|2
+candy|Конфетный|a bracelet of pastel round candies|=|1
+fur|Меховая манжета|a fluffy fur cuff|*cocoa|2
+knit|Вязаная манжета|a knitted cuff|*mustard|1
+cuff|Манжеты|a white shirt cuff with a golden cufflink|=|2
+coin|Монетки|a bracelet with many small golden coins|=|2
+bee|Пчёлка|a golden bracelet with a small bee|=|3
+gem|С камнями|a golden bracelet with red and violet gems|=|4
+vine|Лоза|a green vine with small leaves wrapped around|=|1
+magic|Наруч|a silver bracer with a red stone|=|4
+rainbow|Радуга|a rubber loop bracelet in red, orange, yellow, green and violet|=|1
+
+[back] На спину
+pack|Рюкзак|a school backpack|*red|1
+basket|Корзина|a big wicker basket with bread and greens on the back|=|2
+wing|Крылья ангела|big white feather wings|=|4
+cape|Плащ героя|a long hero cape|*brick|2
+butter|Крылья бабочки|big orange butterfly wings with black edges|=|4
+guitar|Гитара|an acoustic guitar on a strap|=|3
+shell|Панцирь|a big green turtle shell|=|3
+bee|Крылья пчёлки|two pairs of round cream-coloured bee wings|=|3
+sleep|Походный|a big hiking backpack with a rolled sleeping bag|*olive|2
+bag|Портфель|a brown leather school satchel|=|2
+bunny|Рюкзак-зайка|a fluffy white rabbit backpack with long ears|=|3
+frog|Рюкзак-лягушка|a round green frog backpack|=|3
+tools|Грабли и вилы|a rake and a pitchfork tied crosswise on the back|=|2
+bow|Лук и стрелы|a brown leather quiver with arrows and a wooden bow|=|3
+dragon|Крылья дракона|big green dragon wings with orange webs|=|5
+carrot|Огромная морковь|a giant orange carrot carried on the back by ropes|=|3
+hen|Курочка в корзине|a wicker basket with a white hen looking out|=|4
+shroom|Рюкзак-мухомор|a backpack shaped like a red mushroom with white dots|=|3
+hive|Рюкзак-улей|a backpack shaped like a golden straw beehive|=|3
+snail|Раковина улитки|a big brown spiral snail shell|=|3
+leaf|Крылья из листьев|wings made of green leaves|=|4
+bear|Мишка|a brown teddy bear hugging from behind as a backpack|=|3
+rod|Удочка|a fishing rod and a small net|=|2
+jet|Ракетный ранец|a red jetpack with two tanks|=|5
+key|Заводной ключ|a big golden wind-up toy key in the back|=|3
+kite|Воздушный змей|a red and yellow diamond-shaped kite on the back|=|2
+gift|Подарок|a big red gift box with a golden ribbon|=|3
+sunf|Подсолнух|a giant sunflower behind the back|=|3
+bat|Крылья летучей мыши|dark violet bat wings|=|4
+tank|Опрыскиватель|a yellow garden sprayer tank with a hose|=|2
+balloon|Шарики|a bunch of red, yellow and orange balloons tied to the back|=|3
+phoenix|Крылья жар-птицы|fiery red and golden feather wings|=|5
+
+[tail] Хвост
+cat|Кошачий|a long smooth cat tail curved up|*cocoa|1
+fox|Лисий|a big fluffy orange fox tail with a white tip|=|2
+bunny|Заячий|a small round fluffy rabbit tail|*white|1
+wolf|Волчий|a thick bushy wolf tail|*gray|2
+cow|Коровий|a thin cow tail with a dark tuft|=|1
+pig|Поросячий|a small curly pink pig tail|=|1
+squirrel|Беличий|a huge fluffy red squirrel tail curled up|=|2
+horse|Лошадиный|a long flowing horse tail|*brown|2
+mouse|Мышиный|a long thin pink mouse tail|=|1
+dog|Собачий|a fluffy curled dog tail|*straw|1
+raccoon|Енот|a bushy grey tail with dark rings|=|2
+lion|Львиный|a golden lion tail with a brown tuft|=|2
+tiger|Тигриный|an orange tail with black stripes|=|2
+dragon|Дракон|a thick green dragon tail with orange spikes|=|4
+rooster|Петушиный|a colourful rooster tail of red, green and golden feathers|=|3
+peacock|Павлиний|a big fan of green and golden peacock feathers|=|5
+sheep|Овечий|a small white curly sheep tail|=|1
+beaver|Бобровый|a flat brown beaver tail|=|2
+skunk|Скунс|a bushy black tail with a white stripe|=|2
+lemur|Лемур|a very long black and white ringed tail|=|3
+panda|Красная панда|a thick red-brown tail with cream rings|=|3
+dino|Динозавр|a thick green dinosaur tail with a cream belly|=|3
+fish|Рыбий|a golden fish tail|=|3
+duck|Утиный|a short white duck tail|=|1
+unicorn|Единорог|a wavy tail in pastel pink, yellow and lilac|=|4
+imp|Чертёнок|a thin red tail with an arrow tip|=|2
+leaf|Листик|a big green leaf on a stem as a tail|=|1
+croc|Крокодил|a long green crocodile tail|=|3
+bee|Пчелиный|a striped yellow and black bee abdomen with a small sting|=|2
+bow|Бант|a big satin bow with two long ribbons at the back|*rose|1
+fire|Огненный|a tail of orange and yellow flames|=|4
+star|Комета|a golden star with a long sparkling golden trail|=|5

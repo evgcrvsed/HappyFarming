@@ -13,7 +13,8 @@ import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
 
-from atlas import CODE, Book, blocks, look
+import flock
+from atlas import CODE, blocks, look
 from pictures import SHEETS
 from slicer import process, restore, store, tone_ref
 
@@ -25,6 +26,8 @@ CORES = max(1, min(6, (os.cpu_count() or 2) - 1))
 
 def slice_one(job):
     """Режет один лист и сохраняет результат. Работает в отдельном процессе."""
+    if job[0] in flock.BY:                                     # птицы
+        return flock.cut(job)
     n, src, dst, ref, sig, out, marks = job
     s = SHEETS[n - 1]
     try:
@@ -57,11 +60,11 @@ def bake(dst, only=()):
 def shelf(folder):
     """Нарезанное раньше: {номер листа: результат}."""
     got = {}
-    for s in SHEETS:
-        p = os.path.join(folder, f"{s['n']:03d}")
+    for n in (*range(1, len(SHEETS) + 1), *flock.BY):
+        p = os.path.join(folder, f"{n:03d}")
         if os.path.exists(p + ".json") and os.path.exists(p + ".npz"):
             try:
-                got[s["n"]] = restore(p)
+                got[n] = restore(p)
             except (OSError, ValueError, KeyError):
                 pass
     return got
@@ -80,7 +83,7 @@ def scan(folder):
             continue
         m = NAME.fullmatch(stem.strip())
         n = int(m.group(1)) if m else 0
-        if not 1 <= n <= len(SHEETS):
+        if not (1 <= n <= len(SHEETS) or n in flock.BY and n not in flock.FACES):
             odd.append(fn)
             continue
         p = os.path.join(folder, fn)
@@ -102,22 +105,22 @@ def run(baked, src, out, once=False):
             shutil.copy2(os.path.join(made, fn), os.path.join(out, fn))
     cells = os.path.join(out, "cells")
     os.makedirs(cells, exist_ok=True)
-    book = Book(out)
+    book = flock.Book(out)
     book.temp, book.user = shelf(baked), shelf(cells)
-    refs = {tone_ref(s) for s in SHEETS} - {0}
-    stamp = lambda n, f, like: [CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
+    refs = {tone_ref(s) for s in SHEETS} - {0} | {*flock.REF.values()}
+    stamp = lambda n, f, like: [flock.mark(n) if n in flock.BY else CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
     waiting, last, first = {}, None, True
     locked = {}                                                # занятые другой программой: {номер: (файл, сколько раз пробовали, когда снова)}
 
     def report(odd):
         book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
-                                              for s in SHEETS for u in [book.user.get(s["n"])]], odd=odd, blocks=blocks(), total=len(SHEETS), at=int(time.time())))
+                                              for s in SHEETS + flock.SHEETS for u in [book.user.get(s["n"])]], odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in flock.BLOCKS], total=len(SHEETS) + len(flock.SHEETS), at=int(time.time())))
 
     def want(found):
         """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""
         todo = []
         for n, f in found.items():
-            r, u = tone_ref(SHEETS[n - 1]), book.user.get(n)
+            r, u = tone_ref(SHEETS[n - 1]) if n <= len(SHEETS) else flock.REF.get(n, 0), book.user.get(n)
             if u and u.get("src") == stamp(n, f, like(r, found)):
                 continue
             if n in locked and locked[n][0] == f and time.monotonic() < locked[n][2]:
@@ -154,6 +157,7 @@ def run(baked, src, out, once=False):
 
     while True:
         found, odd = scan(src)
+        found |= flock.faces(found)
         gone = [n for n in book.user if n not in found]
         for n in gone:
             book.user.pop(n)

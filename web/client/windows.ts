@@ -239,7 +239,7 @@ export class Windows {
   }
   private feathered(k: string) {
     const b = BIRDS[k], n = this.g.s.birds[k];
-    return h('button', { class: 'item' + (n ? '' : ' shy'), type: 'button', disabled: !n, onclick: () => this.open('bird', k) }, icon(this.art, k + '_sit_f1', 74, 68), h('b', {}, n ? b.name : 'Кто это?'), h('small', {}, n ? `Встреч: ${n}` : cap(whenSeen(b))));
+    return h('button', { class: 'item' + (n ? '' : ' shy'), type: 'button', disabled: !n, onclick: () => this.open('bird', k) }, icon(this.art, this.art.has('album_' + k) ? 'album_' + k : k + '_sit_f1', 74, 68), h('b', {}, n ? b.name : 'Кто это?'), h('small', {}, n ? `Встреч: ${n}` : cap(whenSeen(b))));
   }
   private bird(k: string): [Kid, Kid?, Kid?] {
     const b = BIRDS[k], all = this.flock, got = all.filter(q => this.g.s.birds[q]).length, big = this.art.has('album_' + k), pic = big ? icon(this.art, 'album_' + k, 230, 150) : icon(this.art, k + '_sit_f1', 150, 96), t0 = performance.now(), blink = !big && this.art.count(k + '_sit_f') > 3;

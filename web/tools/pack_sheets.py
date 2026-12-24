@@ -12,6 +12,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
+import flock                                                   # noqa: E402
 from pictures import SHEETS                                    # noqa: E402
 from service import scan                                       # noqa: E402
 from slicer import load, matte, own_purple, rinse              # noqa: E402
@@ -22,7 +23,7 @@ def pack(job):
     if n < 3:
         Image.open(src).convert("RGB").save(dst, "PNG", optimize=True)      # точка в точку, но без служебных пометок внутри файла
         return n, os.path.getsize(dst)
-    s, px = SHEETS[n - 1], load(src)
+    s, px = flock.BY.get(n) or SHEETS[n - 1], load(src)
     if s["mode"] == "whole":
         Image.fromarray((px[..., :3] * 255).round().astype(np.uint8)).save(dst, "WEBP", quality=92, method=6, use_sharp_yuv=True)
         return n, os.path.getsize(dst)
