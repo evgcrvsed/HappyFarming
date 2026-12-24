@@ -1,0 +1,14 @@
+# В сборку идёт только то, что названо здесь: ни личные файлы, ни листы картинок в неё не попадут
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!client
+!server
+!shared
+!sounds
+!tools/build.ts
+!art/ready
+sounds/src
+**/__pycache__
+**/*.pyc

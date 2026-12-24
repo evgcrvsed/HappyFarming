@@ -1,8 +1,13 @@
 # личное
-save.json
 .env
+save.json
+docs/private/
+
+# прежняя игра на pygame и её картинки: лежат только на компьютере хозяина
+legacy/
 
 # копии базы, которые делает ferma.sh
+backups/
 копии/
 
 # собирается само
@@ -10,7 +15,3 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
-cache/
-
-# архив первых листов
-старые картинки/
