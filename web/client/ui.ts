@@ -10,7 +10,7 @@ import { TOOLS, type Face, type Tool } from './play.ts';
 import { thingPic } from './views.ts';
 import { Windows } from './windows.ts';
 
-const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Стилист', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award']];
+const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Стилист', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1']];
 const TOOL_PIC: Partial<Record<Tool, string>> = { hand: 'ui_hand', shovel: 'ui_shovel', water: 'ui_water', sow: 'item_basket', fert: 'ui_fert', cut: 'ui_sickle', move: 'ui_move', remove: 'ui_remove' };
 /** Подписи инструментов на телефоне. */
 const VERBS: Partial<Record<Tool, string>> = { hand: 'Рука', shovel: 'Копать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', cut: 'Срезать', move: 'Двигать', remove: 'Убрать' };
@@ -126,7 +126,7 @@ export class Ui implements Face {
     e.sprout = h('div', { class: 'sprout', hidden: true, 'aria-hidden': true });
     e.sprout.innerHTML = '<svg viewBox="0 0 40 40"><path class="soil" d="M6 34q14-7 28 0z"/><path class="stem" d="M20 33V14"/><path class="l1" d="M20 22q-11 0-12-9 11-1 12 9z"/><path class="l2" d="M20 17q1-10 12-10 0 10-12 10z"/></svg>';
     e.net = h('div', { class: 'net panel', hidden: true });
-    this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
+    this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
       .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
     e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP); e.top = h('div', { class: 'top' }, e.card);
     this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'up')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
@@ -171,7 +171,7 @@ export class Ui implements Face {
   busy() { return this.win.isOpen; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
-    if (name === 'store' && this.advice === 'sell') this.heeded();
+    if (name === 'store' && this.advice === 'sell' || name === 'bird' && this.advice === 'bird') this.heeded();
     this.win.open(name, arg);
   }
   toolChanged() {
@@ -315,14 +315,18 @@ export class Ui implements Face {
   }
   private levelT = 0;
   /** Случилось впервые: Иван один раз объясняет, что с этим делать. Пока он говорит, обучение ждёт. */
-  private advise(id: 'pest' | 'sell') {
+  private advise(id: 'pest' | 'sell' | 'bird') {
     const { helper } = this.g.s;
     if (id === 'pest' && helper.on && helper.shoo) { this.toast('Прилетела ворона! Не волнуйся, я её прогоню', false, 'ivan_face_happy'); return; }
-    const pest = id === 'pest', text = pest ? 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.' : 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.';
+    if (id === 'bird' && (this.advice || this.win.isOpen)) return;
+    const { text, yes, go, no } = {
+      pest: { text: 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.', yes: 'Позвать Ивана', go: () => this.toggleIvan(true), no: 'Прогоню сам' },
+      sell: { text: 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.', yes: 'Открыть склад', go: () => this.open('store'), no: 'Понятно' },
+      bird: { text: 'Смотри, птичка прилетела! Нажми на неё, и она появится в альбоме. В каждое время года птицы разные, а редкие прилетают совсем нечасто.', yes: 'Открыть альбом', go: () => this.open('birds'), no: 'Понятно' },
+    }[id];
     const btn = (t: string, cls: string, fn: () => void) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.heeded(); fn(); } }, t);
     this.advice = id;
-    this.e.tut.replaceChildren(h('div', { class: 'who' }, this.speak(icon(this.art, 'ivan_face_smile', 92, 104), 'point', text)), h('div', { class: 'say panel' }, h('p', {}, text),
-      h('div', { class: 'btns' }, pest ? btn('Позвать Ивана', '', () => this.toggleIvan(true)) : btn('Открыть склад', '', () => this.open('store')), btn(pest ? 'Прогоню сам' : 'Понятно', 'gray', () => {}))));
+    this.e.tut.replaceChildren(h('div', { class: 'who' }, this.speak(icon(this.art, 'ivan_face_smile', 92, 104), 'point', text)), h('div', { class: 'say panel' }, h('p', {}, text), h('div', { class: 'btns' }, btn(yes, '', go), btn(no, 'gray', () => {}))));
     this.e.tut.hidden = false; this.e.tut.classList.remove('short');
     this.e.tut.animate([{ transform: 'translateX(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'ease-out' });
   }

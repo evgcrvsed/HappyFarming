@@ -66,6 +66,18 @@ export class Art {
     const [x, y, w, h] = r.p, i = Math.max(0, Math.min(w - 1, Math.floor(u / r.s[0] * w))), j = Math.max(0, Math.min(h - 1, Math.floor(v / r.s[1] * h)));
     return this.mask.data[((y + j) * this.mask.width + x + i) * 4 + 3] > 80;
   }
+  /** Высота картинки над опорой в столбце dx: сюда садятся птицы. Превью крошечное, поэтому край ищем между его точками. */
+  crest(p: { rec?: Rec; dir: number; kx: number; ky: number }, dx = 0): number {
+    const r = p.rec, m = this.mask;
+    if (!r || !m) return 0;
+    const [x, y, w, h] = r.p, u = Math.max(0, Math.min(w - 1.001, (dx * p.dir / p.kx + r.o[0]) / r.s[0] * w - .5)), i = Math.floor(u), f = u - i;
+    for (let j = 0, was = 0; j < h; j++) {
+      const q = ((y + j) * m.width + x + i) * 4 + 3, a = m.data[q] * (1 - f) + (w > 1 ? m.data[q + 4] : 0) * f;
+      if (a > 120) return (r.o[1] - (j - .5 + (120 - was) / (a - was)) / h * r.s[1]) * p.ky;
+      was = a;
+    }
+    return 0;
+  }
   private async fetchMan(v: string): Promise<Manifest> {
     const r = await fetch(`/art/manifest-${v}.json`);
     if (!r.ok) throw new Error('нет описания картинок');

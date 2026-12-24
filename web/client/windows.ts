@@ -1,16 +1,17 @@
 // Окна: магазин, склад, банк, стилист, заказы, подарки, награды, соседи, здания, Иван, настройки.
+import { BIRDS, FLOCKS, RARE, whenSeen } from '../shared/birds.ts';
 import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Thing } from '../shared/data.ts';
 import { neighbourLevel, type Obj } from '../shared/farm.ts';
 import { PEST_LEVEL, REAL_LEVEL, type Look } from '../shared/game.ts';
 import { cleanNick, NICK } from '../shared/nick.ts';
 import type { App } from './app.ts';
-import { icon, portrait } from './assets.ts';
+import { icon, portrait, setIcon } from './assets.ts';
 import { css, h, nickField, type Kid } from './dom.ts';
 import { get, post, type ApiError } from './net.ts';
 import { thingPic } from './views.ts';
 import type { Quality } from './world.ts';
 
-const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Стилист', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', people: 'Соседи и друзья', settings: 'Настройки', account: 'Имя и пароль', help: 'Как играть', level: 'Новый уровень!', real: 'Обучение закончено!', helper: 'Иван помогает' };
+const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Стилист', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', birds: 'Альбом птиц', people: 'Соседи и друзья', settings: 'Настройки', account: 'Имя и пароль', help: 'Как играть', level: 'Новый уровень!', real: 'Обучение закончено!', helper: 'Иван помогает' };
 const PALETTE: Record<'hair' | 'shirt' | 'pants', [string, number[][]]> = {
   hair: ['Волосы', [[240, 200, 80], [120, 70, 36], [44, 36, 40], [206, 90, 40], [220, 220, 226]]],
   shirt: ['Рубашка', [[60, 150, 160], [206, 60, 60], [240, 190, 60], [130, 90, 190], [90, 170, 60], [240, 240, 240]]],
@@ -48,7 +49,7 @@ export class Windows {
     this.draw();
   }
   /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. */
-  private state() { if (this.name === 'account') return this.name; const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
+  private state() { if (this.name === 'account') return this.name; const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
   tick() {
     if (!this.isOpen) return;
     for (const f of this.timers) f();
@@ -62,7 +63,7 @@ export class Windows {
     const body = this.el.querySelector('.body'), top = fresh ? 0 : body?.scrollTop ?? 0, side = this.el.querySelector('.tabs')?.scrollLeft ?? 0;
     this.timers = []; this.sig = this.state();
     const [kids, head, foot, cls] = this.content();
-    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : TITLES[this.name];
+    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : TITLES[this.name];
     const win = h('section', { class: `win ${this.name} ${cls ?? ''}`, tabindex: -1, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.close() })), head, h('div', { class: 'body' }, kids), foot && h('footer', {}, foot));
     this.el.replaceChildren(win);
     win.querySelector('.body')!.scrollTop = top;
@@ -80,6 +81,8 @@ export class Windows {
       case 'quests': return [this.g.s.orders.map((_, n) => this.order(n))];
       case 'gift': return this.gift();
       case 'awards': return [h('div', { class: 'grid wide' }, Object.keys(D.AWARDS).map(id => this.award(id)))];
+      case 'birds': return this.birds();
+      case 'bird': return this.bird(this.arg as string);
       case 'people': return this.people();
       case 'build': return this.build(this.arg as Obj);
       case 'settings': return this.settings();
@@ -224,6 +227,25 @@ export class Windows {
       const left = g.nbDone(name), here = !g.visit?.real && g.visit?.name === name;
       return h('article', { class: 'item side' + (left ? ' done' : '') }, icon(this.art, 'face_' + i, 64), h('div', {}, h('h3', {}, name), h('div', { class: 'lines' }, `уровень ${neighbourLevel(name, g.s.level)}`), here ? h('div', { class: 'own' }, 'Ты здесь') : left ? h('div', { class: 'own' }, 'Спасибо! Через ', this.timer(() => this.time(g.nbDone(name)))) : this.btn('В гости', () => { this.close(); this.app.visit(name); }, 'small')));
     }))], tabs];
+  }
+
+  // ------------------------------------------------------------ птицы
+  /** Каких птиц уже нарисовали: остальные прилетят, когда появятся их картинки. */
+  private get flock() { return FLOCKS.filter(k => this.art.has(k + '_sit_f1')); }
+  private birds(): [Kid] {
+    const { birds } = this.g.s, all = this.flock, got = all.filter(k => birds[k]).length;
+    return [[h('p', { class: 'note' }, h('b', {}, `Записано ${got} из ${all.length}. `), got < all.length ? 'Увидишь птицу на ферме или в гостях, нажми на неё. В каждое время года прилетают разные.' : 'Ты знаешь их всех!'),
+      RARE.map((name, n) => { const list = all.filter(k => BIRDS[k].rare === n); return list.length ? [h('h3', { class: 'rank r' + n }, cap(['обычные', 'нечастые', 'редкие', 'очень редкие'][n]), h('small', {}, `${list.filter(k => birds[k]).length} из ${list.length}`)), h('div', { class: 'grid small flock' }, list.map(k => this.feathered(k)))] : null; })]];
+  }
+  private feathered(k: string) {
+    const b = BIRDS[k], n = this.g.s.birds[k];
+    return h('button', { class: 'item' + (n ? '' : ' shy'), type: 'button', disabled: !n, onclick: () => this.open('bird', k) }, icon(this.art, k + '_sit_f1', 74, 68), h('b', {}, n ? b.name : 'Кто это?'), h('small', {}, n ? `Встреч: ${n}` : cap(whenSeen(b))));
+  }
+  private bird(k: string): [Kid, Kid?, Kid?] {
+    const b = BIRDS[k], all = this.flock, got = all.filter(q => this.g.s.birds[q]).length, big = this.art.has('album_' + k), pic = big ? icon(this.art, 'album_' + k, 230, 150) : icon(this.art, k + '_sit_f1', 150, 96), t0 = performance.now(), blink = !big && this.art.count(k + '_sit_f') > 3;
+    if (blink) this.timers.push(() => { const t = (performance.now() - t0) / 1000 % 4.3; setIcon(this.art, pic, `${k}_sit_f${t > 2 && t < 2.2 ? 2 : 1}`); });
+    return [[h('div', { class: 'portrait' }, pic), h('div', { class: 'tags' }, h('span', { class: 'tag r' + b.rare }, cap(RARE[b.rare])), h('span', { class: 'tag' }, cap(whenSeen(b))), h('span', { class: 'tag' }, `Встреч: ${this.g.s.birds[k] || 0}`)), h('ul', { class: 'facts' }, b.facts.map(f => h('li', {}, f)))], null,
+      [h('span', { class: 'grow' }, `В альбоме ${got} из ${all.length}`), h('button', { class: 'btn gray', type: 'button', onclick: () => this.open('birds') }, 'Альбом'), h('button', { class: 'btn', type: 'button', onclick: () => this.close() }, 'Хорошо')]];
   }
 
   // ------------------------------------------------------------ здание

@@ -141,6 +141,7 @@ export class Leaves extends Mesh {
     }
     uv.update();
   }
+  get worn() { return !!this.look; }
   /** Куда ветер сдвигает точку (x, y) этой кроны. */
   drift(wind: Wind, wx: number, wy: number, x: number, y: number, phase: number, amp: number, out: Float32Array, gust?: number) {
     const l = this.look!, up = Math.max(0, -y - this.low), tall = Math.max(1, -l.y - this.low), k = Math.min(1, up / tall), side = Math.min(1, Math.abs(x) / (l.w * .5));

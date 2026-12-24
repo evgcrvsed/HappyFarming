@@ -1,8 +1,10 @@
 // Управление: что в руках, тапы, протяжка, рамка, масштаб, клавиши. Соединяет правила, движение и картинку.
+import { BIRDS, RARE } from '../shared/birds.ts';
 import { D, info, num, plural, realTime, type Thing } from '../shared/data.ts';
 import { turned, type Obj } from '../shared/farm.ts';
 import { scares, type Act, type Game } from '../shared/game.ts';
 import { cost } from '../shared/path.ts';
+import type { Birdie } from './birds.ts';
 import type { Guests } from './guests.ts';
 import type { Rig, Sim } from './sim.ts';
 import { cropPic, iso, thingPic } from './views.ts';
@@ -167,6 +169,8 @@ export class Play {
     if (this.tool === 'place' || this.moving) return this.tapGhost(px, py);
     if (this.tool === 'area') { const o = g.home.at(c.x, c.y); if (o && o.kind !== 'decor') this.toggleArea(o); return; }
     if (this.tool === 'tractor') return this.runTractor(c.x, c.y, true);
+    const bird = this.tool !== 'move' && this.tool !== 'remove' && w.birdAt(px, py);
+    if (bird) return this.meet(bird, px, py);
     const hit = this.tool === 'hand' || this.tool === 'move' || this.tool === 'remove' ? w.pick(px, py) : { o: g.farm.at(c.x, c.y) }, o = hit.o;
     if (this.tool === 'move') { if (o) this.lift(o, c); return; }
     if (this.tool === 'remove') { if (o) { sim.drop(o.x, o.y); g.removeObj(o); } return; }
@@ -180,7 +184,11 @@ export class Play {
     const x = o ? o.x : Math.floor(c.x / 2) * 2, y = o ? o.y : Math.floor(c.y / 2) * 2;
     if (!o && this.tool === 'shovel' && sim.drop(x, y)) return this.sound('cancel');
     const j = this.job(c.x, c.y, o);
-    if (j) { this.queue(j); return; }
+    if (j) {
+      this.queue(j);
+      if (j[0] === 'shoo' && o?.pest === 'crow' && !g.s.birds.crow) { g.meet('crow'); g.toast('Ворона записана в альбом птиц'); }
+      return;
+    }
     if (this.tool === 'cut' && this.only && o?.kind === 'plot' && o.state === 'crop') { g.toast(`Сейчас срезаем только один вид: ${D.CROPS[this.only].name}`, true); return this.sound('error'); }
     const other = this.instead(o);
     if (other === 'seeds') return this.ui.seeds({ x: o!.x, y: o!.y });
@@ -190,7 +198,15 @@ export class Play {
       if (this.tool === 'hand' && o.kind === 'plot' && o.state === 'dug') return this.ui.seeds({ x: o.x, y: o.y });
     }
     if (o && !(o.kind === 'decor' && o.id === 'path')) { if (this.touchy || this.tool !== 'hand') { this.ui.tip(this.describe(o), px, py, true); this.peek(o, 2800); } return; }
+    const near = w.birdAt(px, py, this.touchy ? 17 : 7);
+    if (near) return this.meet(near, px, py);
     this.walk(px, py);
+  }
+  /** Нажали на птицу. Первая встреча открывает её страницу в альбоме. */
+  private meet(q: Birdie, px: number, py: number) {
+    const { g, w } = this, first = w.birds.greet(q) && g.meet(q.id);
+    if (first) { this.sound('gift'); this.ui.open('bird', q.id); return; }
+    this.sound('click'); this.ui.tip([BIRDS[q.id].name, `Встреч: ${g.s.birds[q.id]}`], px, py, true);
   }
   private walk(px: number, py: number) {
     const p = this.w.toWorld(px, py), x = p.x / 48 + p.y / 24, y = p.y / 24 - p.x / 48;
@@ -328,7 +344,12 @@ export class Play {
 
   /** Что сказать об Иване, когда на него навели. */
   private ivan(): string[] { const { on, love } = this.g.s.helper; return ['Иван', `Любовь ${Math.round(love * 100)}%`, ...(on ? [`Работает на ${Math.round(this.g.ivanPace * 100)}% скорости`] : []), 'Нажми, чтобы погладить']; }
-  private about(px: number, py: number): string[] | null { const q = this.w.pick(px, py); return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : null; }
+  private about(px: number, py: number): string[] | null {
+    const f = this.tool === 'move' || this.tool === 'remove' ? null : this.w.birdAt(px, py), n = f ? this.g.s.birds[f.id] : 0;
+    if (f) return n ? [BIRDS[f.id].name, `Встреч: ${n}`] : ['Новая птица!', RARE[BIRDS[f.id].rare], 'Нажми, и она появится в альбоме'];
+    const q = this.w.pick(px, py);
+    return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : null;
+  }
 
   // ------------------------------------------------------------ круг пугала
   private eye: Obj | null = null; private eyeT = 0;

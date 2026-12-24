@@ -21,6 +21,8 @@ export interface Save {
   inbox: [string, string][]; wish: string; next_gift: number; nb: Record<string, NbState>; pet_fed: number; tut: number; tut_base: number; bonus_day: string; look: Look; opts: Opts;
   stats: Record<string, number>; items: Record<string, number>; things: Record<string, number>; recipes: string[]; tractors: string[]; time: number; farm: FarmDump;
   helper: Helper; seed: string; seen: string[];
+  /** Альбом птиц: сколько раз игрок с кем встречался. */
+  birds: Record<string, number>;
 }
 export const SCHEMA = 2;
 
@@ -34,7 +36,7 @@ export type Ev =
   | { t: 'obj'; o: Obj; how: 'add' | 'change' | 'remove' }
   | { t: 'level'; level: number }
   | { t: 'tut'; done: number }
-  | { t: 'advice'; id: 'pest' | 'sell' }                      // случилось впервые: Иван подскажет, что делать
+  | { t: 'advice'; id: 'pest' | 'sell' | 'bird' }                      // случилось впервые: Иван подскажет, что делать
   | { t: 'award'; id: string; tier: number }
   | { t: 'size' }
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
@@ -72,7 +74,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {},
   };
 }
 
@@ -85,6 +87,7 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   out.look = { ...n.look, ...d.look };
   out.helper = { ...n.helper, ...d.helper }; delete (out.helper as { sell?: boolean }).sell;
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
+  if (!out.birds || typeof out.birds !== 'object' || Array.isArray(out.birds)) out.birds = {};
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
@@ -195,6 +198,18 @@ export class Game {
     const s = this.s;
     if (s.seen.includes('sell') || !Object.values(s.items).some(n => n > 0)) return;
     s.seen.push('sell'); this.touch(); this.emit({ t: 'advice', id: 'sell' });
+  }
+  /** Нажали на птицу. true - такой в альбоме ещё не было. */
+  meet(id: string): boolean {
+    const { birds } = this.s, first = !birds[id];
+    birds[id] = (birds[id] || 0) + 1; this.touch();
+    return first;
+  }
+  /** Рядом села птица, а альбом пуст: Иван один раз расскажет, что её можно записать. */
+  bird() {
+    const s = this.s;
+    if (this.visit || s.tut < D.TUTORIAL.length || s.seen.includes('bird') || Object.keys(s.birds).length) return;
+    s.seen.push('bird'); this.touch(); this.emit({ t: 'advice', id: 'bird' });
   }
   earn(n: number) { this.s.gold += n; this.count('earned', n); this.emit({ t: 'money' }); }
   pay(cost: number, gems = false): boolean {

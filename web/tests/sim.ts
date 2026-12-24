@@ -1,7 +1,8 @@
 // Проверка очереди, ходьбы, Помощника и трактора без графики:  node tests/sim.ts
 import { Far, moveOf, Sim } from '../client/sim.ts';
+import { BIRDS, FLOCKS, inSeason, whenSeen, whoComes } from '../shared/birds.ts';
 import { D, realTime, xpNeed } from '../shared/data.ts';
-import { Farm } from '../shared/farm.ts';
+import { Farm, seeded } from '../shared/farm.ts';
 import { catchUp, Game, helperStuck, helpSaved, newSave, nextChore, upgrade } from '../shared/game.ts';
 import { cleanWord, type Move } from '../shared/live.ts';
 import { cost } from '../shared/path.ts';
@@ -315,6 +316,22 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   const bed = g.home.objs.find(o => o.kind === 'decor' && o.id === 'flowers')!, was = [bed.x, bed.y]; const said: unknown[] = []; g.echo = e => said.push(e.t === 'gone' ? [e.x, e.y] : e.t); g.move(bed, 14, 14, 0); ok('перестановка: гости узнают и старое место', JSON.stringify(said.slice(0, 2)) === JSON.stringify([was, 'obj']), said);
   const s = g.dump(); s.farm = Farm.load(s.farm).dump(); const f0 = Farm.load(s.farm), dry = f0.at(other.x, other.y); ok('помощь в сохранении', !!dry && helpSaved(s, 'water', dry.x, dry.y) && Farm.load(s.farm).at(dry.x, dry.y)!.wet > 0 && !helpSaved(s, 'water', dry.x, dry.y));
   const w = cleanWord({ m: { x: NaN, y: 1, path: [], v: 1, dur: 1 }, rows: [['plot', '__proto__', 0, 0, 2, 2], ['animal', 'hen', 1, 1, 1, 1, 5, '<img>', 0, 0, 'дракон'], 'мусор'], gone: [[1, 2], [99, 1], 'x'], fx: [{ t: 'float', x: 1, y: 1 }], hi: 7 }); ok('мусор из сети отбрасывается', !w.m && w.rows?.length === 1 && w.rows[0][7] === '' && w.rows[0][10] === '' && w.gone?.length === 1 && !w.fx && w.hi === undefined, w);
+}
+{ // птицы: кто, когда и как часто прилетает, и альбом
+  const all = () => true, tell = (season: string, night: boolean, has: (k: string) => boolean = all, n = 60000) => { const r = seeded(season + night), m: Record<string, number> = {}; for (let i = 0; i < n; i++) { const k = whoComes(r, season, night, has); m[k] = (m[k] || 0) + 1; } return m; };
+  const by = Object.fromEntries((['spring', 'summer', 'autumn', 'winter'] as const).flatMap(q => [[q, tell(q, false)], [q + '!', tell(q, true)]])), part = (m: Record<string, number>, rare: number) => Object.entries(m).reduce((a, [k, v]) => a + (BIRDS[k].rare === rare ? v : 0), 0) / 60000;
+  ok('прилетают только в своё время года', Object.entries(by).every(([q, m]) => Object.keys(m).every(k => inSeason(BIRDS[k], q.replace('!', '')) > 0)));
+  ok('совы и жар-птица прилетают только ночью', Object.entries(by).every(([q, m]) => q.endsWith('!') || !Object.keys(m).some(k => BIRDS[k].night)) && by['summer!'].owl > 0 && by['summer!'].firebird > 0);
+  ok('ночью редкие гости это ночные птицы', Object.keys(by['summer!']).filter(k => BIRDS[k].rare > 1).sort().join() === 'firebird,owl', Object.keys(by['summer!']));
+  ok('каждую птицу можно встретить', FLOCKS.every(k => Object.values(by).some(m => m[k] > 0)), FLOCKS.filter(k => !Object.values(by).some(m => m[k] > 0)));
+  ok('редкие прилетают редко, очень редкие ещё реже', Object.values(by).every(m => part(m, 1) > .06 && part(m, 1) < .09 && part(m, 2) > .005 && part(m, 2) < .012 && part(m, 3) > .0006 && part(m, 3) < .0025), Object.values(by).map(m => [1, 2, 3].map(q => part(m, q))));
+  const few = ['sparrow', 'crow', 'bullfinch'], now = tell('winter', false, k => few.includes(k)); ok('пока нарисованы три, прилетают только они', Object.keys(now).sort().join() === 'bullfinch,crow,sparrow', now);
+  ok('хозяин и гость видят одно и то же', (() => { const a = seeded('птицы|7|5'), b = seeded('птицы|7|5'); return Array.from({ length: 50 }, () => whoComes(a, 'autumn', false, all) === whoComes(b, 'autumn', false, all)).every(Boolean); })());
+  ok('о каждой есть что прочитать', FLOCKS.every(k => { const b = BIRDS[k]; return b.name && b.facts.length >= 2 && b.facts.every(f => f.length > 20 && f.length < 125 && /[.»]$/.test(f)) && whenSeen(b).length > 4 && b.flock[0] <= b.flock[1] && b.pace > 0 && b.busy > 0; }));
+  const { g } = make(), heard: string[] = []; g.on = e => { if (e.t === 'advice') heard.push(e.id); };
+  g.s.tut = 2; g.bird(); ok('новичка птицами не отвлекаем', !heard.length); g.s.tut = 8; g.bird(); g.bird(); ok('Иван подскажет про птиц один раз', heard.join() === 'bird', heard);
+  ok('первая встреча и вторая', g.meet('pigeon') && !g.meet('pigeon') && g.s.birds.pigeon === 2); ok('альбом сохраняется', upgrade(JSON.parse(JSON.stringify(g.dump())), 0).birds.pigeon === 2);
+  const old = JSON.parse(JSON.stringify(newSave(0))); delete old.birds; ok('в старой ферме альбом пуст', JSON.stringify(upgrade(old, 0).birds) === '{}'); old.birds = [1]; ok('испорченный альбом не мешает войти', JSON.stringify(upgrade(old, 0).birds) === '{}');
 }
 { // большая ферма: думать надо быстро
   const { g, sim } = make(1e7, 40, 18);

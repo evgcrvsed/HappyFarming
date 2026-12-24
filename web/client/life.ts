@@ -1,14 +1,14 @@
-// Живность, которая ни на что не влияет: бабочки, стрекозы, птицы, облака. И распорядок домашних зверей.
+// Живность, которая ни на что не влияет: бабочки, стрекозы, облака. И распорядок домашних зверей. Птицы живут в birds.ts.
 // Всё, что они делают, зависит только от места и общих часов, поэтому хозяин и гости видят одно и то же.
 import { seeded } from '../shared/farm.ts';
 import type { Obj } from '../shared/farm.ts';
-import { cost } from '../shared/path.ts';
 import { Pic } from './assets.ts';
 import { TOP } from './shaders.ts';
-import { hash, iso, rnd, type Shade } from './views.ts';
+import { hash, iso, rnd } from './views.ts';
 import type { World } from './world.ts';
 
-const mod = (a: number, b: number) => ((a % b) + b) % b, ease = (u: number) => u * u * (3 - 2 * u), num = (word: string) => Math.floor(seeded(word)() * 1e6);
+const mod = (a: number, b: number) => ((a % b) + b) % b;
+export const ease = (u: number) => u * u * (3 - 2 * u), num = (word: string) => Math.floor(seeded(word)() * 1e6);
 /** Выбор, который не зависит от порядка в списке: добавилась грядка - остальные бабочки своих планов не меняют. */
 export function choose<T>(list: T[], score: (q: T) => number): T | null { let best: T | null = null, top = -Infinity; for (const q of list) { const v = score(q); if (v > top) { top = v; best = q; } } return best; }
 
@@ -56,12 +56,9 @@ type Kind = 'butterfly' | 'bee' | 'dragonfly';
 const LEG: Record<Kind, number> = { butterfly: 10, bee: 8, dragonfly: 5 };
 interface Stop { x: number; y: number; sit: number }
 interface Bug { kind: Kind; n: number; p: Pic; k: number; a: Stop; b: Stop }
-interface Bird { p: Pic; s: Shade; kind: string; seed: number; at: number; x: number; y: number; z0: number; dir: number; hop: number; gone: number; vx: number; vy: number; down: boolean; till: number }
-/** Раз в столько секунд может прилететь стайка. */
-const FLOCK = 17;
 
 export class Wild {
-  private w: World; private key: number; private bugs: Bug[] = []; private birds: Bird[] = []; private flock = NaN; private clouds: { p: Pic; v: number; y: number; x0: number }[] = []; private leaf = 2; private motes = 0; private fire = 0;
+  private w: World; private key: number; private bugs: Bug[] = []; private clouds: { p: Pic; v: number; y: number; x0: number }[] = []; private leaf = 2; private motes = 0; private fire = 0;
   constructor(w: World, few: boolean) {
     this.w = w; this.key = num(w.place());
     const kinds: Kind[] = ['butterfly', 'butterfly', 'butterfly', 'butterfly', 'butterfly', 'butterfly', 'butterfly', 'bee', 'bee', 'dragonfly', 'bee'];
@@ -77,7 +74,7 @@ export class Wild {
     return { x: x + (o ? h(4) * 52 - 26 : 0), y: y + (o ? h(5) * 28 - 14 : 0), sit };
   }
   tick(dt: number, t: number, now: number) {
-    const { w } = this, { me } = w.sim;
+    const { w } = this;
     const cold = w.year.season() === 'winter', wet = w.weather.now === 'rain';
     for (const b of this.bugs) {
       const leg = LEG[b.kind], at = now / leg + b.n * .37, k = Math.floor(at);
@@ -92,30 +89,6 @@ export class Wild {
       b.p.position.set(x, y - (12 + (high - 12) * up) + Math.sin(now * 6 + b.n) * 2);
       if (b.kind === 'bee' && Math.random() < dt * .03) w.noise('bee', x, y, .35);
     }
-    this.flocks(now, cold);
-    const people = [me, w.sim.pet, ...(w.g.visit ? [] : [w.sim.ivan]), ...[...w.folk.values()].filter(q => q.k.seen).map(q => q.k)];
-    this.birds = this.birds.filter(b => {
-      const { p, s } = b, age = now - b.at;
-      p.visible = s.visible = age >= 0;
-      if (age < 0) return true;
-      const z = b.gone ? -b.vy * (now - b.gone) : Math.max(0, (b.z0 + 40) * Math.exp(-1.5 * age) - 40), j = b.seed % 97 / 97;
-      if (!b.gone && z > 0) p.show(w.art.frame(b.kind + '_fly_f', now * 4.5 + j));
-      else if (!b.gone) {                                       // клюёт, прыгает и поглядывает по сторонам
-        const land = Math.log((b.z0 + 40) / 40) / 1.5, on = age - land, k = Math.floor(on * 1.1 + j * 9) % 3, c = { x: b.x / 48 + b.y / 24, y: b.y / 24 - b.x / 48 };
-        if (!b.down) { b.down = true; if (on < 1 && j < .6) w.noise('sparrow', b.x, b.y, .4); }
-        while (b.hop < Math.floor(on)) if (hash(b.seed, ++b.hop) < .4) { b.dir *= -1; b.x += b.dir * -4; }
-        p.show(w.art.frame(b.kind + (k ? '_peck_f' : '_sit_f'), on * (k ? 2.1 : .6) + j));
-        const scared = people.some(q => Math.hypot(q.x - c.x, q.y - c.y) < 2.3);
-        if (scared || now > b.till) { b.gone = now; if (scared) w.noise('sparrow', b.x, b.y, .6); }
-      } else {
-        if (now - b.gone > 3) { p.destroy(); s.destroy(); return false; }
-        p.show(w.art.frame(b.kind + (w.art.count(b.kind + '_fly_b') ? '_fly_b' : '_fly_f'), now * 5 + j));
-      }
-      const x = b.gone ? b.x + b.vx * (now - b.gone) : b.x + z * b.dir * .9, sit = !b.gone && !z;
-      p.dir = b.gone ? b.vx > 0 ? -1 : 1 : b.dir; p.fit(); p.position.set(x, b.y - z); p.zIndex = sit ? b.y / 12 : 8e3;
-      s.position.set(x, b.y); s.alpha = .3 * Math.max(0, 1 - z / 80);
-      return true;
-    });
     for (const c of this.clouds) { c.p.x = mod(c.x0 + 1700 + c.v * now, 3400) - 1700; const n = c.p.id.split('!')[0], r = wet && w.art.has(n + '!rain') ? n + '!rain' : n; if (r !== c.p.id) { w.ghostOf(c.p, 3); c.p.show(r); } c.p.tint = w.cloudTint; }
     // листья и лепестки, которые несёт ветер
     if ((this.leaf -= dt) < 0 && !cold) {
@@ -129,25 +102,5 @@ export class Wild {
     if (w.rich && (this.motes -= dt) < 0) { this.motes = .22; w.sparks.fly('fx_spark', { x: rnd(v.x0, v.x1), y: rnd(Math.max(-300, v.y0), v.y1), vx: rnd(4, 14), vy: rnd(-9, -2), life: rnd(2.5, 4.5), size: rnd(2.5, 4.5), add: true, alpha: .4, pulse: true }); }
     if (eve > .4 && !cold && !wet && w.year.gold < .5 && (this.fire -= dt) < 0) { this.fire = .3; w.sparks.fly('fx_spark', { x: rnd(v.x0, v.x1), y: rnd(Math.max(-200, v.y0), v.y1), vx: rnd(-12, 12), vy: rnd(-12, 4), life: rnd(3, 6), size: rnd(6, 9), add: true, tint: 0xffe27a, alpha: .95, pulse: true }); }
   }
-  /** Воробьи прилетают на свободную траву, клюют и улетают, если подойти. Когда, куда и сколько их, решает расписание. */
-  private flocks(now: number, cold: boolean) {
-    const { w, key } = this, f = w.g.farm, k = Math.floor(now / FLOCK);
-    if (k <= this.flock && k > this.flock - 3) return;         // часы чуть подвинулись назад: эта стайка уже была
-    for (let n = Math.max(k - 1, this.flock + 1 || 0); n <= k; n++) {
-      const r = seeded(`птицы|${key}|${n}`), at = n * FLOCK + r() * 8, stay = 8 + r() * 8;
-      if (r() < .12 || now > at + stay) continue;
-      for (let i = 0; i < 20; i++) {
-        const cx = Math.floor(-4 + r() * (f.n + 9)), cy = Math.floor(-4 + r() * (f.n + 9));
-        if (cost(f, cx, cy) !== 1) continue;
-        const flock = 1 + Math.floor(r() * 2.6), side = r() < .5 ? 1 : -1, kind = cold && w.art.has('bullfinch_sit_f1') && r() < .75 ? 'bullfinch' : 'sparrow', flee = r() < .5 ? 1 : -1;
-        for (let j = 0; j < flock; j++) {
-          const [x, y] = iso(cx + .1 + r() * .8, cy + .1 + r() * .8), p = new Pic(w.art); w.things.addChild(p); p.visible = false;
-          this.birds.push({ p, kind, s: w.shadow(15, 6, .3), seed: Math.floor(r() * 1e6), at: at + j * .2, x: x + j * 13, y, z0: 260 + j * 30, dir: side, hop: 0, gone: 0, vx: (70 + r() * 80) * flee, vy: -190 + r() * 60, down: false, till: at + stay + r() * .5 });
-        }
-        break;
-      }
-    }
-    this.flock = k;
-  }
-  destroy() { for (const b of this.bugs) b.p.destroy(); for (const b of this.birds) { b.p.destroy(); b.s.destroy(); } for (const c of this.clouds) c.p.destroy(); }
+  destroy() { for (const b of this.bugs) b.p.destroy(); for (const c of this.clouds) c.p.destroy(); }
 }

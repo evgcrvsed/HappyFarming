@@ -92,6 +92,8 @@ export abstract class View {
   /** Верх картинки: над ним висят пузыри и полоски. */
   top() { return 60; }
   hit(_x: number, _y: number) { return false; }
+  /** Высота над опорой, на которой может сидеть птица. 0 - негде. */
+  crest() { return 0; }
   destroy() { for (const m of this.made) m.destroy(); this.made = []; }
 }
 
@@ -318,6 +320,7 @@ export class ThingView extends View {
     else if (this.hum < 0) { this.hum = rnd(1.2, 3.4); w.sparks.fly(Math.random() < .5 ? 'fx_ripple1' : 'fx_ripple2', { x: this.bx + rnd(-16, 16), y: this.by - r.s[1] * .45 + rnd(-5, 5), life: 1.5, size: 8, grow: 1.9, alpha: .55 }); }
   }
   override top() { return this.main.rec ? this.main.rec.o[1] : 60; }
+  override crest() { return this.w.art.crest(this.main); }
   override hit(x: number, y: number) { return this.w.art.solid(this.main, x - this.bx, y - this.by); }
 }
 
@@ -486,5 +489,7 @@ export class House {
     this.halo.alpha = on * .34;
   }
   hit(x: number, y: number) { return this.w.art.solid(this.p, x, y + 26); }
+  /** Высота крыши над этим местом. */
+  crest(x: number) { return this.w.art.crest(this.p, x); }
   destroy() { this.p.destroy(); this.lit.destroy(); this.ember.destroy(); this.halo.destroy(); this.shade.destroy(); }
 }

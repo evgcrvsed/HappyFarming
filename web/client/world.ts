@@ -13,6 +13,7 @@ import { FAR_W, HORIZON, Lawn, Light, Sky, TOP, Water, Wind, sunlight } from './
 import type { Sim } from './sim.ts';
 import { Sparks } from './sparks.ts';
 import { Tree, TreeView } from './trees.ts';
+import { Flocks, type Birdie } from './birds.ts';
 import { Wild } from './life.ts';
 import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
 import { skyAt, Weather } from './weather.ts';
@@ -63,7 +64,7 @@ export class World {
   dome = new Sky(); far = new Container(); sky = new Container(); soil = new Container(); soilTop = new Container(); flat = new Container(); things = new Container(); air = new Container(); glows = new Container(); signs = new Container(); floats = new Container();
   private line = new Graphics(); private marks = new Graphics(); private areaMarks = new Graphics(); private frameG = new Graphics(); private ring = new Graphics();
   views = new Map<number, View>();
-  me!: Person; ivan!: Person; pet!: PetView; private rig!: RigView; private house!: House; private wild!: Wild; private bees!: Bees;
+  me!: Person; ivan!: Person; pet!: PetView; private rig!: RigView; house!: House; birds!: Flocks; private wild!: Wild; private bees!: Bees;
   /** Другие игроки на этой ферме. После смены фермы их заново расставляет crew. */
   folk = new Map<string, Folk>(); crew: () => void = () => {};
   private meadow: Pic[] = []; private grove: Tree[] = [];
@@ -142,7 +143,7 @@ export class World {
     this.views.clear(); this.spots.clear();
     for (const s of this.signs.children.slice()) s.destroy({ children: true });
     this.bubbles.clear(); this.badges = [];
-    this.me?.destroy(); this.ivan?.destroy(); this.pet?.destroy(); this.rig?.destroy(); this.house?.destroy(); this.wild?.destroy(); this.bees?.destroy();
+    this.me?.destroy(); this.ivan?.destroy(); this.pet?.destroy(); this.rig?.destroy(); this.house?.destroy(); this.wild?.destroy(); this.birds?.destroy(); this.bees?.destroy();
     for (const q of this.folk.values()) q.destroy();
     this.folk.clear(); this.sparks.clear();
     const f = this.g.farm, home = !this.g.visit;
@@ -156,7 +157,7 @@ export class World {
     this.ivan = new Person(this, this.sim.ivan, 'ivan', null); this.ivan.show(home);
     this.pet = new PetView(this, this.sim);
     this.rig = new RigView(this);
-    this.wild = new Wild(this, weak); this.bees = new Bees(this, weak);
+    this.wild = new Wild(this, weak); this.birds = new Flocks(this); this.bees = new Bees(this, weak);
     this.crew();
   }
   private apiary: ThingView[] = [];
@@ -422,6 +423,9 @@ export class World {
     return this.house.hit(x, y) ? { house: true } : {};
   }
 
+  /** Птица под пальцем. miss - на сколько точек экрана можно промахнуться. */
+  birdAt(px: number, py: number, miss = 2): Birdie | null { const { x, y } = this.toWorld(px, py); return this.birds.at(x, y, miss / this.cam.z); }
+
   // ------------------------------------------------------------ камера
   toWorld(px: number, py: number) { const c = this.cam; return { x: (px - this.W / 2) / c.z + c.x, y: (py - this.H / 2) / c.z + c.y }; }
   toScreen(wx: number, wy: number) { const c = this.cam; return { x: (wx - c.x) * c.z + this.W / 2, y: (wy - c.y) * c.z + this.H / 2 }; }
@@ -593,7 +597,7 @@ export class World {
     for (const z of this.zones) { z.box.alpha += (z.want - z.box.alpha) * Math.min(1, dt * 11); z.box.visible = z.box.alpha > .01; z.pic.rotation += dt * .09; }
     for (const v of this.views.values()) { v.cull(!this.seen(v.bx, v.by - 50, 170)); v.tick(dt, t); }
     for (const q of this.folk.values()) q.tick(dt);
-    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.wild.tick(dt, t, this.now); this.bees.tick(dt, this.now);
+    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.wild.tick(dt, t, this.now); this.birds.tick(dt, this.now); this.bees.tick(dt, this.now);
     if (!(this.beat % 40)) this.bloom();
     for (const q of this.grove) { q.hide(!this.seen(q.box.x, q.box.y - 50, 170)); q.tick(dt, t, 0, false); }
     if ((this.sweep -= dt) < 0) { this.sweep = 9; const live = new Set<Texture>(); for (const q of this.trees) { live.add(q.texture); if (q.past) live.add(q.past); } this.seasons.gc(live); }

@@ -48,6 +48,13 @@ export class Tree {
   get texture() { return this.leaves.texture; }
   get past() { return this.old?.texture; }
 
+  /** Высота кроны правее ствола на dx, какой она нарисована сейчас: сюда садятся птицы. */
+  crest(dx: number): number {
+    const { w: { art, year }, name, kx, ky, dir } = this, n = `${name}_y${Math.floor(year.at(this.shift)) + 1}`, rec = art.has(n) ? art.rec(n) : this.rec;
+    return art.crest({ rec, dir, kx, ky }, dx);
+  }
+  /** Куда ветер сейчас сдвинул точку кроны. */
+  sway(x: number, y: number, out: Float32Array) { if (this.leaves.worn) this.leaves.drift(this.w.wind, this.x, this.y, x, y, this.phase, this.amp, out); else out.fill(0); }
   /** За краем экрана дерево не рисуется. */
   hide(off: boolean) { this.box.culled = this.shade.culled = off; }
   /** Меняет рисунок, когда год ушёл вперёд. Новый проступает сквозь старый. */
