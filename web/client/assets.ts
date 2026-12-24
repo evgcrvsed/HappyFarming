@@ -1,5 +1,6 @@
 // Картинки: атласы грузятся по группам и по необходимости, до этого видны крошечные превью.
 import { Assets, Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
+import { Closet } from './closet.ts';
 import { h, wait } from './dom.ts';
 
 type Rect = [number, number, number, number];
@@ -22,6 +23,8 @@ export class Art {
   readonly own: 'hi' | 'lo' = devicePixelRatio >= 1.75 && !weak ? 'hi' : 'lo';
   /** Какие нужны сейчас: вблизи крупные и на обычном экране. */
   q = this.own;
+  /** Одежда, причёски и лица: у них своё описание и свои файлы. */
+  readonly closet = new Closet();
   private pages = new Map<string, Page>();        // по имени файла
   private line: Page[] = [];
   private running = 0;
@@ -109,6 +112,10 @@ export class Art {
   }
   /** Та же картинка другого размера, если она уже загружена: лучше, чем размытое превью. */
   spare(r: Rec): Page | undefined { const p = this.pages.get(this.file(r, this.q === 'hi' ? 'lo' : 'hi')); return p?.state === 'ready' ? p : undefined; }
+  /** Есть ли картинка в памяти, хотя бы другого размера. */
+  near(r: Rec) { return this.page(r).state === 'ready' || !!this.spare(r); }
+  /** Эти картинки могут понадобиться в любой миг: грузим их заранее и не выгружаем. */
+  hold(names: string[]) { for (const n of names) if (this.has(n)) { const p = this.page(this.rec(n)!); p.used = performance.now(); if (p.state === 'wait') this.ask(p, false); } }
   /** Настоящая картинка, если её атлас уже загружен; иначе ставит атлас в очередь. */
   real(name: string, r: Rec, urgent = true, p = this.page(r)): Texture | null {
     p.used = performance.now();
@@ -187,13 +194,15 @@ export class Pic extends Sprite {
   kx = 1; ky = 1;     // добавочный масштаб: пружинка, дыхание
   fade = 1;           // проявление после загрузки
   base = 1;           // своя прозрачность
+  steady = false;     // герой: пока новое движение грузится, держит прежний кадр и не мерцает
   private page: Page | null = null;          // откуда картинка
   private due: Page | null = null;           // откуда придёт она же в нужном размере
   constructor(art: Art, id = '') { super(Texture.EMPTY); this.art = art; if (id) this.show(id); }
 
   show(id: string) {
     if (id === this.id) return;
-    const { art } = this;
+    const { art } = this, next = this.steady && this.isReal && this.id && id ? art.rec(id) : undefined;
+    if (next && !art.near(next)) { art.real(id, next); return; }
     this.free();
     this.id = id;
     const r = this.rec = id ? art.rec(id) : undefined;
@@ -226,7 +235,7 @@ export class Pic extends Sprite {
     this.put(this.art.real(this.id, this.rec, true, p)!);
     if (was) return;                                         // та же картинка, только другого размера: подменяем незаметно
     this.alpha = this.base;
-    this.art.onFade(this, old);
+    if (!this.steady) this.art.onFade(this, old);
   }
   /** Просит ту же картинку в нужном сейчас размере. Прежняя видна, пока новая не загрузится. */
   resize() {

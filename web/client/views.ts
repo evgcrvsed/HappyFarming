@@ -371,15 +371,17 @@ export class BeastView extends View {
 }
 
 // ------------------------------------------------------------ люди
+const MOVES = ['stand', 'walk', 'dig', 'water', 'sow', 'pick', 'reach', 'pet'];
 export class Person {
   box = new Container();
-  private shade: Shade; private body: Pic; private wear: Pic[] = []; private w: World; k: Walker; private t = 0; private spray = 0;
+  private shade: Shade; private body: Pic; private wear: Pic[] = []; private w: World; k: Walker; private t = 0; private spray = 0; private held = 3;
   look: Look | null; who: string;
   constructor(w: World, k: Walker, who: string, look: Look | null) {
     this.w = w; this.k = k; this.who = who; this.look = look;
     this.shade = w.shadow(32, 14, .36);
     this.body = new Pic(w.art); this.box.addChild(this.body);
     if (look) for (let i = 0; i < 3; i++) { const p = new Pic(w.art); this.wear.push(p); this.box.addChild(p); }
+    for (const p of [this.body, ...this.wear]) p.steady = true;
     w.things.addChild(this.box);
   }
   /** Кадр движения. Зимой берём тёплую одежду, если она нарисована. */
@@ -387,17 +389,23 @@ export class Person {
     const { k, w } = this, move = `${this.look ? this.look.girl ? 'girl' : 'farmer' : this.who}_${k.pose}_${k.back ? 'b' : 'f'}`, warm = w.year.season() === 'winter' && w.art.count(move, '!winter') ? '!winter' : '';
     return w.art.frame(move, k.phase, warm);
   }
+  /** Все движения этого человека: держим их в памяти, чтобы новое дело начиналось сразу. */
+  private keep() {
+    const { w } = this, who = this.look ? this.look.girl ? 'girl' : 'farmer' : this.who, cold = w.year.season() === 'winter';
+    w.art.hold(MOVES.flatMap(p => ['f', 'b'].map(v => `${who}_${p}_${v}`)).map(n => n + 1 + (cold && w.art.count(n, '!winter') ? '!winter' : '')));
+  }
   show(on: boolean) { this.box.visible = this.shade.visible = on; }
   tick(dt: number) {
     const { k, w, body, look } = this, name = this.name, [x, y] = iso(k.x, k.y);
     this.t += dt;
     if (!this.box.visible) return;
+    if ((this.held -= dt) < 0) { this.held = 10; this.keep(); }
     const walk = k.pose === 'walk', bob = walk ? Math.abs(Math.sin(k.gait * 6.283)) * .4 : 0;
     this.box.position.set(x, y + 4 - bob); this.box.zIndex = k.x + k.y + .3;
     this.shade.position.set(x + 2, y + 3);
     const breath = walk ? 0 : Math.sin(this.t * 2.3) * .006, all = [body, ...this.wear];
     body.show(name);
-    if (look) (['pants', 'shirt', 'hair'] as const).forEach((q, i) => { const p = this.wear[i], n = `${name}~${q}`, on = w.art.has(n) && body.isReal; p.visible = on; if (on) { p.show(n); p.tint = rgb(look[q]); p.alpha = p.isReal ? 1 : 0; } });
+    if (look) (['pants', 'shirt', 'hair'] as const).forEach((q, i) => { const p = this.wear[i], n = `${body.id}~${q}`, on = w.art.has(n) && body.isReal; p.visible = on; if (on) { p.show(n); p.tint = rgb(look[q]); p.alpha = p.isReal ? 1 : 0; } });
     for (const p of all) { p.dir = k.dir; p.ky = 1 + breath; p.fit(); }
     // струя из лейки
     if (k.pose === 'water' && k.t / k.dur > .28 && k.t / k.dur < .95 && (this.spray -= dt) < 0) {
@@ -412,13 +420,14 @@ export class Person {
 }
 
 export class PetView {
-  p: Pic; private shade: Shade; private w: World; private sim: Sim; private t = 0;
-  constructor(w: World, sim: Sim) { this.w = w; this.sim = sim; this.p = new Pic(w.art); w.things.addChild(this.p); this.shade = w.shadow(30, 13, .34); }
+  p: Pic; private shade: Shade; private w: World; private sim: Sim; private t = 0; private held = 3;
+  constructor(w: World, sim: Sim) { this.w = w; this.sim = sim; this.p = new Pic(w.art); this.p.steady = true; w.things.addChild(this.p); this.shade = w.shadow(30, 13, .34); }
   get pos() { return iso(this.sim.pet.x, this.sim.pet.y); }
   tick(dt: number) {
     const { sim, p, w } = this, k = sim.pet, [x, y] = this.pos, m = sim.mood, s = k.back ? 'b' : 'f';
     this.t += dt;
     p.show(m === 'walk' ? w.art.frame(`pet_walk_${s}`, k.gait) : w.art.frame(`pet_${m}_${m === 'sit' ? s : 'f'}`, this.t * ({ sit: .42, eat: 1.4, happy: 2.2, sleep: .3, wash: 1, stretch: .5, play: 1.6 }[m] ?? .5)));
+    if ((this.held -= dt) < 0) { this.held = 10; w.art.hold(['walk_f1', 'walk_b1', 'sit_f1', 'sit_b1', 'eat_f1', 'happy_f1', 'sleep_f1', 'wash_f1', 'stretch_f1', 'play_f1'].map(n => 'pet_' + n)); }
     const hop = m === 'happy' ? Math.abs(Math.sin(this.t * 8)) * 9 : 0;
     p.dir = k.dir; p.ky = 1 + Math.sin(this.t * (m === 'sleep' ? 1.6 : 2.6)) * .009; p.fit();
     p.position.set(x, y + 4 - hop); p.zIndex = k.x + k.y + .2;

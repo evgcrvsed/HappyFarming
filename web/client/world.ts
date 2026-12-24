@@ -608,7 +608,7 @@ export class World {
     for (const p of this.meadow) if (!(p.culled = !this.seen(p.x, p.y, 90)) && p.id && p.visible && !/pebbles|rock|stump|sign|mushroom/.test(p.id)) p.skew.x = -this.wind.lean(p.x, p.y, hash(p.x | 0, p.y | 0)) * .1;
     this.waves.forEach(v => v.flow(t, undefined, this.frost, this.gilt, this.late)); this.far.x = c.x * .1;
     const glint = .74 + .2 * Math.sin(t * 5);
-    for (const p of this.art.pending) p.alpha = p.base * glint;
+    for (const p of this.art.pending) p.alpha = p.steady ? p.base : p.base * glint;
     for (const f of this.fades) { f.t += dt * 3.2; if (f.t >= 1 || f.p.destroyed) { f.g.destroy(); f.t = 2; } else { f.g.alpha = 1 - f.t; f.g.skew.copyFrom(f.p.skew); f.g.position.copyFrom(f.p.position); if (f.p.alpha < f.p.base) f.p.alpha = f.p.base; } }
     if (this.fades.length) this.fades = this.fades.filter(f => f.t < 1);
     this.signals(); this.numbers();

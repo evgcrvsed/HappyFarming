@@ -28,6 +28,8 @@ export class Chat {
   private app: App;
   private list: Say[] = [];
   private seen = -1;                                           // последнее прочитанное, -1 - на этом устройстве чат ещё не открывали
+  private from = 0;                                            // сообщения до этого номера остались на прошлой ферме
+  private place = ''; private t0 = performance.now();
   private mine: Mine[] = [];                                   // мои слова, которые ещё не дошли до сервера
   private clouds = new Map<string, Cloud>();
   private log = h('div', { class: 'log', role: 'log', 'aria-label': 'Сообщения' });
@@ -39,7 +41,7 @@ export class Chat {
 
   constructor(app: App) {
     this.app = app;
-    try { this.seen = Number(localStorage.getItem('chat') ?? -1); } catch { /* приватный режим */ }
+    try { this.seen = Number(localStorage.getItem('chat') ?? -1); this.from = Number(localStorage.getItem('chat-from')) || 0; } catch { /* приватный режим */ }
     this.log.append(this.lines, this.tail);
     this.el = h('section', { class: 'chat panel', 'aria-label': 'Чат', hidden: true },
       h('header', {}, h('b', {}, 'Чат'), this.hush, h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть чат', onclick: () => this.close() })), this.quiet, this.log,
@@ -107,6 +109,7 @@ export class Chat {
 
   // ------------------------------------------------------------ что пришло
   private add(m: Say): boolean {
+    if (m?.id <= this.from) return false;
     if (!Number.isInteger(m?.id) || typeof m.who !== 'string' || typeof m.text !== 'string' || this.list.some(q => q.id === m.id)) return false;
     const last = this.list.at(-1);
     this.list.push(m);
@@ -117,6 +120,7 @@ export class Chat {
   }
   /** Связь установлена: приходит то, чего здесь ещё не было. */
   hello(list: Say[]) {
+    if (list.length && list.at(-1)!.id < this.from) this.from = 0;                                  // на сервере другая переписка: номера начались заново
     const had = this.list.length, fresh = list.filter(m => this.add(m)), last = this.list.at(-1)?.id ?? 0;
     if (!had && (this.seen < 0 || this.seen > last)) { this.seen = last; this.store(); }                // на новом устройстве старая переписка непрочитанной не считается
     if (fresh.length && this.isOpen) { this.draw(); if (this.low) this.down(); }
@@ -136,7 +140,15 @@ export class Chat {
     if (!me) { if (!this.isOpen && !near) this.peek(m); app.snd.play('notify', this.isOpen ? .35 : .6); }
     this.mark();
   }
-  private store() { try { localStorage.setItem('chat', String(this.seen)); } catch { /* приватный режим */ } }
+  private store() { try { localStorage.setItem('chat', String(this.seen)); localStorage.setItem('chat-from', String(this.from)); } catch { /* приватный режим */ } }
+  /** Перешли на другую ферму: разговор там начинается с чистого листа. */
+  private clear() {
+    this.from = Math.max(this.from, this.list.at(-1)?.id ?? 0); this.seen = Math.max(this.seen, this.from); this.store();
+    this.list = []; this.heard.replaceChildren();
+    for (const c of this.clouds.values()) c.el.remove();
+    this.clouds.clear(); this.mark();
+    if (this.isOpen) this.draw();
+  }
   /** Пересчитывает непрочитанное. Пока игра свёрнута, число видно и на вкладке браузера. */
   mark() {
     const last = this.list.at(-1)?.id ?? 0;
@@ -190,6 +202,8 @@ export class Chat {
     this.clouds.set(id, { el, k, up, till: performance.now() + Math.min(11000, 3500 + text.length * 70), w: el.offsetWidth, h: el.offsetHeight });
   }
   tick() {
+    const v = this.app.g.visit, here = v ? `${v.real ? '@' : ''}${v.name}` : '';
+    if (here !== this.place) { this.place = here; if (performance.now() - this.t0 > 6000) this.clear(); }                // сразу после загрузки страница сама возвращается туда, где игрок был
     if (!this.clouds.size) return;
     const { w } = this.app, t = performance.now(), z = w.cam.z, put: { x: number; y: number; w: number; h: number }[] = [], all: [Cloud, number, number, number][] = [];
     const phone = document.body.classList.contains('phone'), roof = phone ? this.app.g.visit ? 136 : 80 : 90;      // выше стоят карточка и кнопки
