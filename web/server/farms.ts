@@ -55,6 +55,7 @@ export async function open(who: Who, lease?: string): Promise<Opened> {
     if (!f) { await db.createFarm(user, newSave(now())); f = await db.farm(user); }
     if (lease && f.lease !== lease) return { taken: true as const };
     const t = now(), state = upgrade(f.state, t), away = Math.max(catchUp(state, t), t - f.saved_at.getTime() / 1000, t - (live.get(user)?.grew ?? t));      // гость мог дорастить ферму минуту назад, а хозяина не было давно
+    state.opts.speed = 1;                                                         // раньше время можно было ускорить: прошлое дорастили по-старому, дальше у всех 1 час = 1 час
     let news: { guest: string; helped: number }[] = [];
     if (!lease) {
       lease = randomBytes(12).toString('base64url');

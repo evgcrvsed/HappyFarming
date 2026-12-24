@@ -1,6 +1,6 @@
 // Вход и запуск. Этот файл маленький: экран входа живой сразу, а игра докачивается рядом.
 import { boot } from './boot-data.ts';
-import { $, h, wait } from './dom.ts';
+import { $, h, wait, nickField } from './dom.ts';
 import { ApiError, Keeper, post, type Opened } from './net.ts';
 
 const root = document.documentElement, eve = root.classList.contains('eve'), game = () => import('./app.ts');
@@ -42,13 +42,13 @@ async function farm(first: Promise<Opened>, keeper: Keeper) {
 function guest() {
   root.classList.add('guest'); root.classList.remove('known');
   cover();
-  const form = $<HTMLFormElement>('#login form'), err = $('#login .err'), go = $<HTMLButtonElement>('#login .go'), pass = $<HTMLInputElement>('#pass'), login = $<HTMLInputElement>('#name');
+  const form = $<HTMLFormElement>('#login form'), err = $('#login .err'), go = $<HTMLButtonElement>('#login .go'), pass = $<HTMLInputElement>('#pass'), login = nickField($<HTMLInputElement>('#name'));
   let isNew = false;
   const mode = (n: boolean) => {
     isNew = n; err.textContent = '';
     go.textContent = n ? 'Начать игру' : 'Войти'; pass.autocomplete = n ? 'new-password' : 'current-password';
     for (const b of document.querySelectorAll<HTMLElement>('#login [role=tab]')) b.setAttribute('aria-selected', String((b.dataset.new === '1') === n));
-    $('#login .hint').textContent = n ? 'Придумай логин и пароль. По ним ферма откроется на любом устройстве. Логин увидят другие игроки.' : 'С возвращением! Ферма ждёт.';
+    $('#login .hint').textContent = n ? 'Придумай имя и пароль. По ним ферма откроется на любом устройстве. Имя увидят другие игроки.' : 'С возвращением! Ферма ждёт.';
   };
   document.querySelectorAll<HTMLElement>('#login [role=tab]').forEach(b => { b.onclick = () => mode(b.dataset.new === '1'); });
   $('#login .eye').onclick = () => { pass.type = pass.type === 'password' ? 'text' : 'password'; $('#login .eye').setAttribute('aria-pressed', String(pass.type === 'text')); };
@@ -56,7 +56,7 @@ function guest() {
     e.preventDefault();
     if (go.disabled) return;
     const name = login.value.trim();
-    if (!name || !pass.value) { err.textContent = 'Впиши логин и пароль'; (name ? pass : login).focus(); return; }
+    if (!name || !pass.value) { err.textContent = 'Впиши имя и пароль'; (name ? pass : login).focus(); return; }
     go.disabled = true; err.textContent = '';
     try {
       await post(isNew ? 'register' : 'login', { login: name, password: pass.value });

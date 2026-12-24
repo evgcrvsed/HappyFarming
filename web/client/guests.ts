@@ -1,8 +1,9 @@
 // Другие игроки на одной ферме со мной: показывает, где они и что делают, и рассказывает им о моих делах.
-import { BitmapText, Container, Graphics } from 'pixi.js';
+import { BitmapText, Container, Graphics, Text } from 'pixi.js';
 import { Farm, Obj, type FarmDump, type Row } from '../shared/farm.ts';
 import { isAid, type Ev, type Player } from '../shared/game.ts';
 import { cleanRow, cleanWord, type Fx, type Move, type Soul, type Word } from '../shared/live.ts';
+import { AWAY, IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { clamp } from './dom.ts';
 import { post } from './net.ts';
@@ -11,7 +12,6 @@ import { Person, iso } from './views.ts';
 import type { World } from './world.ts';
 
 /** Иван хозяина: ключ, которого не может быть у игрока. */
-const IVAN = '#ivan';
 /** Хозяина нет или игра у него свёрнута: созревшее ждёт и не сохнет. */
 const resting = (s: Soul) => s.host && (s.state === 'off' || s.state === 'away');
 interface People { room: string; list: Soul[]; home: number }
@@ -29,8 +29,9 @@ export class Folk {
   /** Пишет имя на табличке. */
   call(name: string) {
     this.name = name; for (const c of this.tag.removeChildren()) c.destroy();
-    const tx = new BitmapText({ text: name, style: { fontFamily: 'Nunito Variable', fontSize: 28, fontWeight: '800', fill: 0x6b4522 } }), g = new Graphics();
-    tx.anchor.set(.5); tx.scale.set(.5);
+    const style = { fontFamily: 'Nunito Variable', fontSize: 28, fontWeight: '800' as const, fill: 0x6b4522 }, plain = /^[\p{Script=Latin}\p{Script=Cyrillic}\d .,!?()_-]*$/u.test(name), g = new Graphics();
+    const tx = plain ? new BitmapText({ text: name, style }) : new Text({ text: name, style, resolution: 2 });          // смайлики и чужое письмо рисует браузер
+    tx.anchor.set(.5); tx.scale.set(.5); tx.scale.set(.5 * Math.min(1, 190 / tx.width));
     const wide = tx.width / 2 + 9;
     g.roundRect(-wide, -11, wide * 2, 22, 11).fill({ color: 0xfffaf0, alpha: .94 }).stroke({ width: 1.6, color: 0xb98a58 });
     this.tag.addChild(g, tx);
@@ -113,7 +114,7 @@ export class Guests {
   private async again() {
     const v = this.app.g.visit;
     if (this.entering || this.asking) return;
-    if (!v?.real) { if (v || this.last?.room !== this.room) this.ask(v ? '*' : '').catch(() => {}); return; }
+    if (!v?.real) { if (v || this.last?.room !== this.room) this.ask(v ? AWAY : '').catch(() => {}); return; }
     const r = await this.ask(v.name).catch(() => null);
     if (r?.farm && this.app.g.visit === v) {
       this.fresh.clear(); this.full({ ...r, who: r.login }); this.told = [-1, -1];

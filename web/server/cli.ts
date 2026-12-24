@@ -9,16 +9,16 @@ import { check, now } from './farms.ts';
 
 const HELP = `Команды:
   users                              список игроков
-  import-save <логин> <файл>         положить ферму из save.json в аккаунт
-  reset-password <логин>             новый случайный пароль (все входы этого игрока закроются)
-  backups <логин>                    прошлые снимки фермы
-  restore <логин> <номер снимка>     вернуть ферму из снимка`;
+  import-save <имя> <файл>           положить ферму из save.json в аккаунт
+  reset-password <имя>               новый случайный пароль (все входы этого игрока закроются)
+  backups <имя>                      прошлые снимки фермы
+  restore <имя> <номер снимка>       вернуть ферму из снимка`;
 
 const [cmd, login, arg] = process.argv.slice(2);
 const when = (d: Date | null) => d ? d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'ещё не играл';
 async function user() {
   const u = login && await db.userByLogin(login);
-  if (!u) throw new Error(login ? `Игрока ${login} нет. Сначала он должен зарегистрироваться в игре.` : 'Не указан логин.');
+  if (!u) throw new Error(login ? `Игрока ${login} нет. Сначала он должен зарегистрироваться в игре.` : 'Не указано имя игрока. Если в нём есть пробелы или значки, возьми его в кавычки.');
   return u;
 }
 try {

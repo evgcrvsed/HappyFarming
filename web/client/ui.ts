@@ -1,6 +1,7 @@
 // Панели поверх фермы: карточка игрока, меню, инструменты, очередь, подсказки и Иван с обучением.
 import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
 import { helperStuck, type Ev } from '../shared/game.ts';
+import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { icon, portrait, setIcon } from './assets.ts';
 import { Chat, CHAT } from './chat.ts';
@@ -408,7 +409,7 @@ export class Ui implements Face {
   /** Иван говорит, почему остановился: облачком над собой, а если игрок в гостях, то сообщением. */
   private moan(text: string) {
     if (this.g.visit) this.toast('Иван остановился. ' + text, false, 'ivan_face_think');
-    else this.chat.say('#ivan', text, () => this.g.visit ? undefined : this.app.sim.ivan, 104);
+    else this.chat.say(IVAN, text, () => this.g.visit ? undefined : this.app.sim.ivan, 104);
   }
   /** Ивана погладили. Если он стоит без дела, заодно напомнит почему. */
   petted() { const woe = this.ivanWoe; if (woe) this.moan(woe); }

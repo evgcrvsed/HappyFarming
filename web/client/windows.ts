@@ -2,9 +2,10 @@
 import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Thing } from '../shared/data.ts';
 import { neighbourLevel, type Obj } from '../shared/farm.ts';
 import { PEST_LEVEL, type Look } from '../shared/game.ts';
+import { cleanNick } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { icon, portrait } from './assets.ts';
-import { css, h, type Kid } from './dom.ts';
+import { css, h, nickField, type Kid } from './dom.ts';
 import { get, post, type ApiError } from './net.ts';
 import { thingPic } from './views.ts';
 import type { Quality } from './world.ts';
@@ -259,26 +260,25 @@ export class Windows {
     const { g, app } = this, o = g.s.opts, local = app.local;
     const chips = <T,>(list: [T, string][], now: T, set: (v: T) => void) => h('div', { class: 'pick' }, list.map(([v, t]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v === now), onclick: () => { set(v); g.dirty++; app.snd.play('click'); this.draw(); } }, t)));
     const onoff = (k: 'sound' | 'music' | 'nature', text: string, pic: string) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(o[k]), onclick: () => { o[k] = !o[k]; app.snd.opts = o; g.dirty++; app.snd.play('click'); this.draw(); } }, icon(this.art, pic, 22), text);
-    return [[h('h3', {}, 'Скорость времени'), chips(D.SPEEDS.map(([n, t]) => [n, t] as [number, string]), o.speed, v => { o.speed = v; }), h('p', { class: 'note left' }, 'В режиме «как в оригинале» урожай сохнет и без тебя. На быстрых созревшее ждёт, пока игра закрыта.'),
-      h('h3', {}, 'Звук'), h('div', { class: 'pick' }, onoff('sound', 'Звуки', 'ui_sound'), onoff('music', 'Музыка', 'ui_music'), onoff('nature', 'Природа', 'ui_sound')),
+    return [[h('h3', {}, 'Звук'), h('div', { class: 'pick' }, onoff('sound', 'Звуки', 'ui_sound'), onoff('music', 'Музыка', 'ui_music'), onoff('nature', 'Природа', 'ui_sound')),
       h('h3', {}, 'Время суток'), chips([[true, 'По моим часам'], [false, 'Всегда день']], o.evening, v => { o.evening = v; app.scene(); }),
       h('h3', {}, 'Время года'), chips([['summer', 'Лето'], ['autumn', 'Осень'], ['winter', 'Зима'], ['spring', 'Весна'], ['calendar', 'По календарю'], ['game', 'Сменяется в игре']], o.season, v => { o.season = v; app.scene(); }),
-      h('h3', {}, 'Гости'), chips([[true, 'Пускать'], [false, 'Не пускать']], o.guests, v => { o.guests = v; }), h('p', { class: 'note left' }, 'Другие игроки видят твой логин и уровень и могут прийти посмотреть ферму, полить грядки и помахать тебе. Взять или сломать ничего не могут.'),
+      h('h3', {}, 'Гости'), chips([[true, 'Пускать'], [false, 'Не пускать']], o.guests, v => { o.guests = v; }), h('p', { class: 'note left' }, 'Другие игроки видят твоё имя и уровень и могут прийти посмотреть ферму, полить грядки и помахать тебе. Взять или сломать ничего не могут.'),
       h('h3', {}, 'Графика на этом устройстве'), chips<Quality>([['auto', 'Сама решит'], ['high', 'Красивее'], ['low', 'Быстрее']], local.quality, v => { local.quality = v; app.store(); app.w.setQuality(v); }),
       h('p', { class: 'links' }, h('a', { href: '/art', target: '_blank' }, 'Какие картинки приняты'), h('a', { href: '/sounds', target: '_blank' }, 'Послушать звуки'))], null,
       [h('span', { class: 'grow' }, 'Ты вошёл как ', h('b', {}, app.login)), this.btn('Имя и пароль', () => app.ui.open('account'), 'small'), this.btn('Выйти', () => { this.leave(); }, 'gray small')]];
   }
-  /** Имя это и логин для входа, и табличка над головой, и название фермы для гостей. */
+  /** С именем входят в игру, оно же табличка над головой и название фермы для гостей. */
   private account(): [Kid, Kid?, Kid?] {
-    const { app } = this, field = (type: string, label: string, auto: string, value = '') => h('input', { type, value, 'aria-label': label, placeholder: label, autocomplete: auto, maxlength: type === 'text' ? 20 : 200, autocapitalize: 'none', spellcheck: 'false' });
+    const { app } = this, field = (type: string, label: string, auto: string, value = '') => h('input', { type, value, 'aria-label': label, placeholder: label, autocomplete: auto, maxlength: 200, autocapitalize: 'none', spellcheck: 'false' });
     const form = (kids: Kid, text: string, send: () => Promise<void>) => {
       const err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn', type: 'submit' }, text);
       return h('form', { class: 'change', onsubmit: (e: Event) => { e.preventDefault(); err.textContent = ''; go.disabled = true; send().catch(x => { err.textContent = (x as Error).message; app.snd.play('error'); }).finally(() => { go.disabled = false; }); } }, kids, err, go);
     };
-    const name = field('text', 'Новое имя', 'username', app.login), old = field('password', 'Нынешний пароль', 'current-password'), next = field('password', 'Новый пароль', 'new-password'), both = [old, next];
+    const name = nickField(field('text', 'Новое имя', 'username', app.login)), old = field('password', 'Нынешний пароль', 'current-password'), next = field('password', 'Новый пароль', 'new-password'), both = [old, next];
     const show = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', onclick: () => { const on = old.type === 'password'; for (const f of both) f.type = on ? 'text' : 'password'; show.setAttribute('aria-pressed', String(on)); } }, 'Показать пароли');
-    return [[h('h3', {}, 'Имя'), h('p', { class: 'note left' }, 'Его видят другие игроки, и с ним ты входишь в игру. Ферма, монеты и друзья останутся.'),
-      form(name, 'Сменить имя', async () => { const to = name.value.trim(); if (to === app.login) throw new Error('Это имя у тебя уже есть'); const r = await post('rename', { login: to }); await app.rename(r.login); }),
+    return [[h('h3', {}, 'Имя'), h('p', { class: 'note left' }, 'До 20 любых символов. Имя видят другие игроки, и с ним ты входишь в игру. Ферма, монеты и друзья останутся.'),
+      form(name, 'Сменить имя', async () => { const to = cleanNick(name.value); if (to === app.login) throw new Error('Это имя у тебя уже есть'); const r = await post('rename', { login: to }); await app.rename(r.login); }),
       h('h3', {}, 'Пароль'), h('p', { class: 'note left' }, 'На других устройствах после этого нужно будет войти заново.'),
       form([...both, show], 'Сменить пароль', async () => { await post('password', { old: old.value, password: next.value }); this.close(); app.ui.toast('Пароль изменён'); })], null, null];
   }
@@ -294,7 +294,7 @@ export class Windows {
   private help(): [Kid, Kid?, Kid?] {
     const touch = matchMedia('(pointer: coarse)').matches, tips: [string, string][] = [
       ['ui_hand', 'Нажми на грядку, дерево или зверя: фермер подойдёт и сделает, что нужно. Нажимай подряд, дела встанут в очередь.'], ['ui_cancel', 'Нажми на дело с номером ещё раз, и фермер его пропустит.'], ['ui_frame', 'Рамкой можно обвести сразу много грядок. Лопатой, лейкой и семенами можно просто провести по ним.'],
-      ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_water', `Политое растёт быстрее. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
+      ['ui_calendar', 'Время идёт как на настоящих часах, даже когда игра закрыта: редис растёт 4 часа, тыква сутки. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_water', `Политое растёт быстрее. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
       ['ui_move', touch ? 'Проведи пальцем по земле, чтобы двигать карту. Двумя пальцами меняется масштаб.' : 'Тяни землю мышкой, чтобы двигать карту. Колесо меняет масштаб, правая кнопка отменяет, R поворачивает предмет, цифры 1–7 выбирают инструмент.']];
     return [h('div', { class: 'tips' }, tips.map(([p, t]) => h('div', { class: 'row' }, icon(this.art, p, 40), h('p', {}, t)))), null, h('button', { class: 'btn', type: 'button', onclick: () => this.close() }, 'За работу!')];
   }

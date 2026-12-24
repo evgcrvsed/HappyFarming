@@ -1,5 +1,6 @@
 // Чат: общий на весь сервер и свой на каждой ферме. Переписка в окошке, новые слова рядом с кнопкой и облачка над теми, кто стоит рядом.
 import { cleanSay, SAY, type Say } from '../shared/live.ts';
+import { AWAY } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { clamp, h, svg } from './dom.ts';
 import { post } from './net.ts';
@@ -246,7 +247,7 @@ export class Chat {
     this.clouds.set(id, { el, k, up, till: performance.now() + Math.min(11000, 3500 + text.length * 70), w: el.offsetWidth, h: el.offsetHeight });
   }
   tick() {
-    const v = this.app.g.visit, tag = !v ? this.app.login : v.real ? v.name : '*', here = v && !v.real ? '*' + v.name : tag;
+    const v = this.app.g.visit, tag = !v ? this.app.login : v.real ? v.name : AWAY, here = v && !v.real ? AWAY + v.name : tag;
     if (here !== this.place) this.move(here, tag);
     if (!this.clouds.size) return;
     const { w } = this.app, t = performance.now(), z = w.cam.z, put: { x: number; y: number; w: number; h: number }[] = [], all: [Cloud, number, number, number][] = [];

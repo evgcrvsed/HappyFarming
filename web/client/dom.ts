@@ -1,4 +1,6 @@
 // Маленький помощник для разметки: h('div', { class: 'x' }, 'текст', другой элемент)
+import { letters, NICK } from '../shared/nick.ts';
+
 export type Kid = Node | string | number | null | undefined | false | Kid[];
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Kid[]): HTMLElementTagNameMap[K] {
@@ -22,6 +24,12 @@ export function add(el: Element, kids: Kid[]) {
 }
 /** Значок, нарисованный прямо здесь: inner - фигуры, box - сторона холста, на котором они нарисованы. */
 export function svg(inner: string, size: number, box: number): HTMLElement { const el = h('span', { class: 'svg', 'aria-hidden': 'true' }); el.innerHTML = `<svg viewBox="0 0 ${box} ${box}" width="${size}" height="${size}">${inner}</svg>`; return el; }
+/** Поле для имени не принимает лишнего: считаем символы, а не их части, иначе смайлик занял бы несколько мест. */
+export function nickField(el: HTMLInputElement) {
+  const trim = () => { const l = letters(el.value); if (l.length > NICK) el.value = l.slice(0, NICK).join(''); };
+  el.addEventListener('input', e => { if (!(e as InputEvent).isComposing) trim(); }); el.addEventListener('compositionend', trim);
+  return el;
+}
 export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

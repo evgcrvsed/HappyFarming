@@ -22,10 +22,6 @@ export async function checkPassword(pass: string, stored: string): Promise<boole
   return timingSafeEqual(await derive(pass, Buffer.from(salt, 'base64'), +ln, +r, +p), want);
 }
 
-export function badLogin(l: unknown): string {
-  if (typeof l !== 'string' || !/^[\p{L}\p{N}_.-]{3,20}$/u.test(l.trim().normalize('NFC'))) return 'Логин: от 3 до 20 букв и цифр, без пробелов';
-  return '';
-}
 export function badPassword(p: unknown): string {
   if (typeof p !== 'string' || p.length < 4) return 'Пароль: не короче 4 символов';
   return p.length > 200 ? 'Пароль слишком длинный' : '';
@@ -33,7 +29,7 @@ export function badPassword(p: unknown): string {
 
 // ------------------------------------------------------------ защита от перебора
 const tries = new Map<string, { n: number; until: number; last: number }>();
-/** Сколько секунд ещё ждать перед новой попыткой. Все игроки могут быть видны с одного адреса, поэтому считаем в основном по логину. */
+/** Сколько секунд ещё ждать перед новой попыткой. Все игроки могут быть видны с одного адреса, поэтому считаем в основном по имени. */
 export function mustWait(...keys: string[]): number {
   const now = Date.now();
   return Math.max(0, ...keys.map(k => Math.ceil(((tries.get(k)?.until || 0) - now) / 1000)));

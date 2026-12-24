@@ -1,5 +1,6 @@
 // База: таблицы, пользователи, сессии, фермы и их прошлые снимки.
 import pg from 'pg';
+import { cleanNick } from '../shared/nick.ts';
 import type { Save } from '../shared/game.ts';
 import type { Say } from '../shared/live.ts';
 
@@ -44,10 +45,10 @@ const q = async <T extends pg.QueryResultRow>(sql: string, args: unknown[] = [])
 
 /** fresh - игрок появился только что. */
 export interface User { id: number; login: string; pass_hash: string; fresh?: boolean }
-export const loginKey = (l: string) => l.trim().normalize('NFC').toLowerCase();
+export const loginKey = (l: string) => cleanNick(l).toLowerCase();
 export const userByLogin = async (l: string) => l.includes('\0') ? undefined : (await q<User>(`select id, login, pass_hash, created_at > now() - interval '10 minutes' as fresh from users where login_key = $1`, [loginKey(l)]))[0];
 export const addUser = async (l: string, hash: string) =>
-  (await q<User>('insert into users(login, login_key, pass_hash) values($1, $2, $3) on conflict do nothing returning id, login, pass_hash', [l.trim().normalize('NFC'), loginKey(l), hash]))[0];
+  (await q<User>('insert into users(login, login_key, pass_hash) values($1, $2, $3) on conflict do nothing returning id, login, pass_hash', [cleanNick(l), loginKey(l), hash]))[0];
 /** Новый пароль. Войти заново придётся везде, кроме сессии keep. */
 export const setPassword = async (id: number, hash: string, keep: Buffer | null = null) => { await q('update users set pass_hash = $2 where id = $1', [id, hash]); await q('delete from sessions where user_id = $1 and token_hash is distinct from $2', [id, keep]); };
 /** Новое имя. false - оно уже занято. Заглушённые и записки хозяевам хранятся по имени, поэтому переходят на новое. */

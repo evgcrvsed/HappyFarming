@@ -4,6 +4,7 @@ import { Farm } from '../shared/farm.ts';
 import { catchUp, helpSaved, isAid, upgrade, type Save } from '../shared/game.ts';
 import { cleanLook, cleanRow, cleanWord, type Presence, type Soul } from '../shared/live.ts';
 import type { Who } from './auth.ts';
+import { AWAY } from '../shared/nick.ts';
 import * as db from './db.ts';
 import { ask, inTurn, known, live, now, send, type Live } from './farms.ts';
 
@@ -30,7 +31,7 @@ function around(user: number, room: number): Soul[] {
 }
 const people = (user: number, l: Live) => ({ room: l.room === user ? l.card.login : hosts.get(l.room)?.login ?? '', list: around(user, l.room), home: inRoom(user).filter(([id]) => id !== user).length });
 /** Чья это ферма: по этому имени страница узнаёт, где сказаны слова. У соседей, которых придумала игра, каждый игрок один. */
-export const placeOf = (user: number, l: Live) => l.room === user ? l.card.login : l.room < 0 ? '*' : hosts.get(l.room)?.login ?? '';
+export const placeOf = (user: number, l: Live) => l.room === user ? l.card.login : l.room < 0 ? AWAY : hosts.get(l.room)?.login ?? '';
 /** Рассказать всем на ферме, кто на ней теперь есть. Хозяину говорим, даже если он сам в гостях. */
 export function crowd(room: number) {
   for (const [id, l] of live) if (l.res && (l.room === room || id === room)) send(l.res, 'people', people(id, l));
@@ -75,14 +76,14 @@ export async function players(user: number) {
 }
 
 /** Скорость времени на ферме. Самодельная вкладка могла прислать что угодно. */
-const pace = (s: Save) => D.SPEEDS.some(([v]) => v === s.opts?.speed) ? s.opts.speed : 60;
+const pace = (s: Save) => D.SPEEDS.some(([v]) => v === s.opts?.speed) ? s.opts.speed : 1;
 /** Прийти на ферму игрока to. Пустое имя - вернуться к себе, звёздочка - к соседу, которого придумала игра: там его никто не видит. */
 /** Время года на ферме: гости видят его таким же, как хозяин. */
 const sky = (s: Save) => ({ season: String(s.opts?.season ?? 'summer'), hours: Number(s.hours) || 0 });
 export async function visit(who: Who, b: { lease?: unknown; to?: unknown }) {
-  const l = await known(who, b.lease), to = typeof b.to === 'string' ? b.to.slice(0, 60) : '';
+  const l = await known(who, b.lease), to = typeof b.to === 'string' ? b.to.slice(0, 300) : '';
   if (!l) return { taken: true };
-  if (!to || to === '*') { go(who.id, l, to ? -who.id : who.id); return { home: !to }; }
+  if (!to || to === AWAY) { go(who.id, l, to ? -who.id : who.id); return { home: !to }; }
   if (!calm(l)) return { no: 'Слишком быстро. Подожди немного' };
   const host = await db.userByLogin(to), row = host && host.id !== who.id ? await db.farm(host.id) : undefined;
   if (!host || !row) return { no: 'Такой фермы больше нет' };

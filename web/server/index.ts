@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gunzip, gzip } from 'node:zlib';
+import { badNick, cleanNick } from '../shared/nick.ts';
 import * as auth from './auth.ts';
 import * as chat from './chat.ts';
 import * as db from './db.ts';
@@ -113,22 +114,22 @@ async function json(req: IncomingMessage, res: ServerResponse, data: unknown, co
 }
 const human = (s: number) => s >= 90 ? `${Math.ceil(s / 60)} мин` : `${s} с`;
 
-/** Все игроки за Docker видны с одного адреса, поэтому на адрес предел большой, а главный предел на логин. */
+/** Все игроки за Docker видны с одного адреса, поэтому на адрес предел большой, а главный предел на имя. */
 const MANY = 600;
 async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) {
-  const b = await body(req, 5000), login = typeof b.login === 'string' ? b.login : '', pass = b.password, key = (isNew ? 'r:' : 'l:') + db.loginKey(login), addr = 'a:' + req.socket.remoteAddress;
+  const b = await body(req, 5000), login = cleanNick(b.login), pass = b.password, key = (isNew ? 'r:' : 'l:') + db.loginKey(login), addr = 'a:' + req.socket.remoteAddress;
   const wait = auth.mustWait(key, addr);
   if (wait) throw new Refuse(429, `Слишком много попыток. Подожди ${human(wait)}`);
   let user: db.User | undefined;
   if (isNew) {
-    const bad = auth.badLogin(login) || auth.badPassword(pass);
+    const bad = badNick(login) || auth.badPassword(pass);
     if (bad) throw new Refuse(400, bad);
     user = await db.addUser(login, await auth.hashPassword(pass as string));
     if (user) console.log('новый игрок:', user.login);
     else {                                                            // логин завели только что, и пароль тот же: это он сам, просто первый ответ до него не дошёл
       auth.failed(key, 6); auth.failed(addr, MANY);
       user = await db.userByLogin(login);
-      if (!user?.fresh || !await auth.checkPassword(pass as string, user.pass_hash)) throw new Refuse(409, 'Такой логин уже занят');
+      if (!user?.fresh || !await auth.checkPassword(pass as string, user.pass_hash)) throw new Refuse(409, 'Такое имя уже занято');
       auth.succeeded(key); auth.succeeded(addr);
     }
   } else {
@@ -137,7 +138,7 @@ async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) 
     user = await db.userByLogin(login);
     // хеш считаем и для несуществующего логина, чтобы по времени ответа нельзя было узнать, есть ли он
     const ok = await auth.checkPassword(String(pass ?? '').slice(0, 200), user?.pass_hash || DUMMY);
-    if (!user || !ok) throw new Refuse(401, 'Неверный логин или пароль');
+    if (!user || !ok) throw new Refuse(401, 'Неверное имя или пароль');
     auth.succeeded(key); auth.succeeded(addr);
   }
   res.setHeader('Set-Cookie', auth.cookie(await auth.startSession(user.id), req.headers['x-forwarded-proto']));
@@ -146,8 +147,8 @@ async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) 
 let DUMMY = '';
 /** Новое имя, оно же логин. Ферма, монеты и переписка остаются, другие игроки сразу видят новое. */
 async function rename(who: auth.Who, b: { login?: unknown }) {
-  const login = typeof b.login === 'string' ? b.login.trim().normalize('NFC') : '', from = who.login, key = 'n:' + who.id, wait = auth.mustWait(key), bad = auth.badLogin(login);
-  if (bad) throw new Refuse(400, bad.replace('Логин', 'Имя'));
+  const login = cleanNick(b.login), from = who.login, key = 'n:' + who.id, wait = auth.mustWait(key), bad = badNick(login);
+  if (bad) throw new Refuse(400, bad);
   if (login === from) return { login };
   if (wait) throw new Refuse(429, `Имя только что менялось. Подожди ${human(wait)}`);
   if (!await db.rename(who.id, from, login)) throw new Refuse(409, 'Такое имя уже занято');
