@@ -1,6 +1,7 @@
 node_modules
 dist
-art
+art/*
+!art/ready
 tests
 .env
 **/__pycache__

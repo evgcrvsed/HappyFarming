@@ -1,6 +1,6 @@
 // Картинки: атласы грузятся по группам и по необходимости, до этого видны крошечные превью.
 import { Assets, Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
-import { h } from './dom.ts';
+import { h, wait } from './dom.ts';
 
 type Rect = [number, number, number, number];
 /** s - размер в игре, o - точка опоры от левого верхнего угла, f - место в атласе, p - место в превью; остальное есть не у всех. */
@@ -10,7 +10,7 @@ export interface Manifest {
   v: string; hi: number; pages: [hi: string, lo: string, w: number, h: number][]; sprites: Record<string, Raw>;
   preview: [string, number, number, Rect[]]; images: Record<string, [string, number, number]>; cover?: string; lawns: Record<string, string>; skies: Record<string, string[]>; lands: Record<string, string>;
 }
-interface Page { file: string; state: 'wait' | 'load' | 'ready'; src?: TextureSource; tex: Map<string, Texture>; live: Set<Pic>; used: number; px: number }
+interface Page { file: string; k: number; state: 'wait' | 'load' | 'ready'; src?: TextureSource; tex: Map<string, Texture>; live: Set<Pic>; used: number; px: number }
 
 const nav = navigator as Navigator & { deviceMemory?: number };
 /** Слабое ли устройство: меньше точек, частиц и мелочей. */
@@ -18,7 +18,10 @@ export const weak = (nav.deviceMemory || 8) < 4 || (nav.hardwareConcurrency || 8
 
 export class Art {
   man!: Manifest;
-  q: 'hi' | 'lo' = devicePixelRatio >= 1.75 && !weak ? 'hi' : 'lo';
+  /** Какие картинки просит само устройство: крупные или лёгкие. */
+  readonly own: 'hi' | 'lo' = devicePixelRatio >= 1.75 && !weak ? 'hi' : 'lo';
+  /** Какие нужны сейчас: вблизи крупные и на обычном экране. */
+  q = this.own;
   private pages = new Map<string, Page>();        // по имени файла
   private line: Page[] = [];
   private running = 0;
@@ -28,17 +31,21 @@ export class Art {
   onFade: (p: Pic, old: Texture) => void = () => {};
   needed = 0; done = 0;                           // для ростка-индикатора
   private missing = new Set<string>();
+  private turn = 0;
   private recs = new Map<string, Rec>();
   private counts = new Map<string, number>();
   /** Каких атласов сейчас точно не понадобится: не докачиваем их заранее. */
   skip: (file: string) => boolean = () => false;
 
+  /** Описание картинок и крошечные превью. Связь моргнула или картинки как раз пересобирают: пробуем ещё. */
   async start(v: string) {
-    this.man = await this.fetchMan(v);
-    const src = (await Assets.load<Texture>({ src: '/art/' + this.man.preview[0], data: { scaleMode: 'linear' } })).source;
-    this.pvSrc = src;
-    this.shape(src);
+    for (let n = 0; ; n++) try {
+      const man = await this.fetchMan(v), src = await this.small(man);
+      this.man = man; this.pvSrc = src; this.shape(src);
+      return;
+    } catch (e) { if (n >= 4) throw e; await wait(500 + n * 900); }
   }
+  private async small(man: Manifest) { return (await Assets.load<Texture>({ src: '/art/' + man.preview[0], data: { scaleMode: 'linear' } })).source; }
   private mask: ImageData | null = null;
   private shape(src: TextureSource) {
     const c = document.createElement('canvas');
@@ -64,7 +71,8 @@ export class Art {
   /** Служба нарезки собрала новые картинки: показываем их без перезагрузки страницы. */
   async reload(v: string) {
     if (!this.man || v === this.man.v) return false;
-    const man = await this.fetchMan(v), pv = (await Assets.load<Texture>({ src: '/art/' + man.preview[0], data: { scaleMode: 'linear' } })).source;
+    const turn = ++this.turn, man = await this.fetchMan(v), pv = await this.small(man);
+    if (turn !== this.turn || man.v === this.man.v) return false;            // пока грузилось, пришло ещё новее
     this.man = man; this.pvSrc = pv; this.pv.clear(); this.shape(pv); this.recs.clear(); this.counts.clear(); this.missing.clear();
     const all = [...this.pages.values()].flatMap(p => [...p.live]).concat([...this.pending]);
     for (const p of new Set(all)) p.renew();
@@ -91,31 +99,34 @@ export class Art {
   }
   /** Кадр движения по доле 0..1. Работает с любым числом кадров, поэтому старые и новые листы можно мешать. */
   frame(prefix: string, u: number, end = ''): string { const n = this.count(prefix, end) || 1; return prefix + (1 + Math.min(n - 1, Math.floor((u - Math.floor(u)) * n))) + end; }
-  file(r: Rec) { return this.man.pages[r.page][this.q === 'hi' ? 0 : 1]; }
-  /** Во сколько раз атлас меньше, чем записано в описании. */
-  private get half() { return this.q === 'hi' ? 1 : .5; }
-  private page(r: Rec): Page {
+  file(r: Rec, q = this.q) { return this.man.pages[r.page][q === 'hi' ? 0 : 1]; }
+  /** k - во сколько раз атлас меньше, чем записано в описании. */
+  page(r: Rec): Page {
     const file = this.file(r);
     let p = this.pages.get(file);
-    if (!p) { const [, , w, hh] = this.man.pages[r.page]; p = { file, state: 'wait', tex: new Map(), live: new Set(), used: 0, px: w * hh * this.half ** 2 }; this.pages.set(file, p); }
+    if (!p) { const [, , w, hh] = this.man.pages[r.page], k = this.q === 'hi' ? 1 : .5; p = { file, k, state: 'wait', tex: new Map(), live: new Set(), used: 0, px: w * hh * k * k }; this.pages.set(file, p); }
     return p;
   }
+  /** Та же картинка другого размера, если она уже загружена: лучше, чем размытое превью. */
+  spare(r: Rec): Page | undefined { const p = this.pages.get(this.file(r, this.q === 'hi' ? 'lo' : 'hi')); return p?.state === 'ready' ? p : undefined; }
   /** Настоящая картинка, если её атлас уже загружен; иначе ставит атлас в очередь. */
-  real(name: string, r: Rec, urgent = true): Texture | null {
-    const p = this.page(r);
+  real(name: string, r: Rec, urgent = true, p = this.page(r)): Texture | null {
     p.used = performance.now();
     if (p.state !== 'ready') { this.ask(p, urgent); return null; }
     let t = p.tex.get(name);
-    if (!t) { const f = r.f, k = this.half; t = new Texture({ source: p.src!, frame: new Rectangle(f[0] * k, f[1] * k, f[2] * k, f[3] * k) }); p.tex.set(name, t); }
+    if (!t) { const f = r.f, k = p.k; t = new Texture({ source: p.src!, frame: new Rectangle(f[0] * k, f[1] * k, f[2] * k, f[3] * k) }); p.tex.set(name, t); }
     return t;
+  }
+  /** Сменился нужный размер: меняем картинки, которые видны на экране. Остальные сменятся, когда покажутся. */
+  match(see: (p: Pic) => boolean) {
+    const k = this.q === 'hi' ? 1 : .5;
+    for (const p of [...this.pages.values()]) if (p.k !== k) for (const pic of [...p.live]) if (see(pic)) pic.resize();
   }
   preview(name: string, r: Rec): Texture {
     let t = this.pv.get(name);
     if (!t) { t = new Texture({ source: this.pvSrc!, frame: new Rectangle(r.p[0], r.p[1], r.p[2], r.p[3]) }); this.pv.set(name, t); }
     return t;
   }
-  bind(pic: Pic, r: Rec) { this.page(r).live.add(pic); }
-  unbind(pic: Pic, r: Rec, file: string) { this.pages.get(file)?.live.delete(pic); void r; }
 
   private ask(p: Page, urgent: boolean) {
     if (p.state === 'load') return;
@@ -157,7 +168,7 @@ export class Art {
   /** Докачивает остальное в кэш браузера, когда всё нужное уже на экране. */
   async prefetch() {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    for (const f of this.man.pages.map(p => p[this.q === 'hi' ? 0 : 1])) {
+    for (const f of this.man.pages.map(p => p[this.own === 'hi' ? 0 : 1])) {
       if (this.skip(f) || this.pages.get(f)?.state === 'ready') continue;
       while (this.running || document.hidden) await new Promise(r => setTimeout(r, 700));
       try { await (await fetch('/art/' + f, { priority: 'low' } as RequestInit)).arrayBuffer(); } catch { return; }
@@ -176,20 +187,24 @@ export class Pic extends Sprite {
   kx = 1; ky = 1;     // добавочный масштаб: пружинка, дыхание
   fade = 1;           // проявление после загрузки
   base = 1;           // своя прозрачность
-  private file = '';
+  private page: Page | null = null;          // откуда картинка
+  private due: Page | null = null;           // откуда придёт она же в нужном размере
   constructor(art: Art, id = '') { super(Texture.EMPTY); this.art = art; if (id) this.show(id); }
 
   show(id: string) {
     if (id === this.id) return;
-    if (this.rec) this.art.unbind(this, this.rec, this.file);
+    const { art } = this;
+    this.free();
     this.id = id;
-    this.rec = id ? this.art.rec(id) : undefined;
-    if (!this.rec) { this.texture = Texture.EMPTY; this.isReal = true; this.art.pending.delete(this); return; }
-    this.file = this.art.file(this.rec);
-    this.art.bind(this, this.rec);
-    const t = this.art.real(id, this.rec);
-    if (t) { this.isReal = true; this.art.pending.delete(this); this.put(t); } else { this.isReal = false; this.art.pending.add(this); this.put(this.art.preview(id, this.rec)); }
+    const r = this.rec = id ? art.rec(id) : undefined;
+    if (!r) { this.texture = Texture.EMPTY; this.isReal = true; art.pending.delete(this); return; }
+    const p = art.page(r), q = p.state === 'ready' ? p : art.spare(r) || p;
+    this.page = q; q.live.add(this);
+    if (q !== p) { this.due = p; p.live.add(this); art.real(id, r); }
+    const t = art.real(id, r, true, q);
+    if (t) { this.isReal = true; art.pending.delete(this); this.put(t); } else { this.isReal = false; art.pending.add(this); this.put(art.preview(id, r)); }
   }
+  private free() { this.page?.live.delete(this); this.due?.live.delete(this); this.page = this.due = null; }
   private put(t: Texture) {
     this.texture = t;
     const r = this.rec!;
@@ -202,20 +217,32 @@ export class Pic extends Sprite {
     if (r) this.scale.set(r.s[0] / this.texture.frame.width * this.kx * this.dir, r.s[1] / this.texture.frame.height * this.ky);
   }
   arrive() {
-    if (this.isReal || !this.rec || this.destroyed) return;
-    const t = this.art.real(this.id, this.rec);
-    if (!t) return;
-    const old = this.texture;
+    const p = this.due?.state === 'ready' ? this.due : this.page;
+    if (!p || p.state !== 'ready' || !this.rec || this.destroyed || this.isReal && p === this.page) return;
+    if (p === this.due) { this.page!.live.delete(this); this.page = p; this.due = null; }
+    const old = this.texture, was = this.isReal;
     this.isReal = true;
     this.art.pending.delete(this);
-    this.put(t);
+    this.put(this.art.real(this.id, this.rec, true, p)!);
+    if (was) return;                                         // та же картинка, только другого размера: подменяем незаметно
     this.alpha = this.base;
     this.art.onFade(this, old);
+  }
+  /** Просит ту же картинку в нужном сейчас размере. Прежняя видна, пока новая не загрузится. */
+  resize() {
+    if (!this.rec || !this.page || this.destroyed) return;
+    const p = this.art.page(this.rec);
+    if (p === this.due) return;
+    this.due?.live.delete(this);
+    this.due = p === this.page ? null : p;
+    if (!this.due) return;
+    p.live.add(this);
+    if (this.art.real(this.id, this.rec)) this.arrive();
   }
   renew() { const id = this.id; this.id = ''; this.show(id); }
   override destroy() {
     if (this.destroyed) return;
-    if (this.rec) this.art.unbind(this, this.rec, this.file);
+    this.free();
     this.art.pending.delete(this);
     super.destroy();
   }
@@ -242,7 +269,7 @@ function paint(art: Art, el: HTMLElement) {
   const s = Math.min(size / r.s[0], tall / r.s[1]), w = r.s[0] * s, hh = r.s[1] * s;
   inner.style.width = w + 'px'; inner.style.height = hh + 'px';
   if (el.dataset.tint) inner.style.setProperty('--tint', el.dataset.tint);
-  const [, , W, H] = art.man.pages[r.page], url = '/art/' + art.file(r), real = () => back(inner, url, W, H, r.f, w / r.f[2], done.has(url) ? 'real' : 'real new');
+  const [, , W, H] = art.man.pages[r.page], url = '/art/' + art.file(r, art.own), real = () => back(inner, url, W, H, r.f, w / r.f[2], done.has(url) ? 'real' : 'real new');
   if (done.has(url)) { real(); return; }
   back(inner, '/art/' + art.man.preview[0], art.man.preview[1], art.man.preview[2], r.p, w / r.p[2], 'pv');
   const id = el.dataset.ic;

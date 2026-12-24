@@ -1,10 +1,11 @@
 // Кто куда идёт и что делает: фермер с очередью дел, Иван, трактор и питомец. Без графики, поэтому проверяется отдельно (tests/sim.ts).
 import { D } from '../shared/data.ts';
 import type { Farm, Obj } from '../shared/farm.ts';
-import { nextChore, type Act, type Chore, type Game } from '../shared/game.ts';
+import { nextChore, withinLimit, type Act, type Chore, type Game } from '../shared/game.ts';
+import type { Move, Pose } from '../shared/live.ts';
 import { cost, findPath, standPoints, type Pt } from '../shared/path.ts';
 
-export type Pose = 'stand' | 'walk' | 'dig' | 'water' | 'sow' | 'pick' | 'reach' | 'pet';
+export type { Pose };
 /** then - что сделать на той же грядке сразу после: «вскопать и посадить» идёт одним делом. */
 export interface Job { id: number; act: Act; x: number; y: number; arg: string | null; then?: { act: Act; arg: string | null } | null }
 export type SimEv = { t: 'step'; who: Walker; x: number; y: number } | { t: 'queue' } | { t: 'arrive' } | { t: 'empty' };
@@ -26,6 +27,8 @@ export class Walker {
   wave = 0;                     // сколько ещё махать рукой
   idle = 0;                     // сколько стоит без дела
   speed: number;
+  rate = 1;                     // во сколько раз сейчас торопится
+  turn = 0;                     // растёт, когда идёт в другое место или берётся за другое дело: об этом рассказывают другим игрокам
   private goal: Pt[] = [];
   constructor(x: number, y: number, speed: number) { this.x = x; this.y = y; this.speed = speed; }
   get moving() { return this.path.length > 0; }
@@ -37,16 +40,17 @@ export class Walker {
     if (Math.abs(sx) > Math.abs(sy) * .12) this.dir = sx > 0 ? -1 : 1;
   }
   face(p: Pt) { this.look(p.x - this.x, p.y - this.y); }
-  go(f: Farm, goals: Pt[]) { this.goal = goals; this.path = findPath(f, this, goals); this.idle = 0; }
-  stop() { this.path = []; this.goal = []; }
-  /** Делает шаг. Возвращает true, когда дошёл. */
-  step(dt: number, f: Farm, k = 1, onStep?: () => void): boolean {
+  go(f: Farm, goals: Pt[]) { this.goal = goals; this.path = findPath(f, this, goals); this.idle = 0; this.turn++; }
+  stop() { this.path = []; this.goal = []; this.turn++; }
+  /** Делает шаг. Возвращает true, когда дошёл. f - ферма, на которой надо обходить предметы; без неё идёт точно по дороге. */
+  step(dt: number, f: Farm | null, k = 1, onStep?: () => void): boolean {
     let left = this.speed * k * dt;
+    this.rate = k;
     while (left > 0 && this.path.length) {
       const p = this.path[0], dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy);
-      if (d > .05 && !cost(f, Math.floor(this.x + dx / d * Math.min(d, .45)), Math.floor(this.y + dy / d * Math.min(d, .45))) && cost(f, Math.floor(this.x), Math.floor(this.y))) {
+      if (f && d > .05 && !cost(f, Math.floor(this.x + dx / d * Math.min(d, .45)), Math.floor(this.y + dy / d * Math.min(d, .45))) && cost(f, Math.floor(this.x), Math.floor(this.y))) {
         const old = this.path;                                   // дорогу загородили: ищем новую
-        this.path = findPath(f, this, this.goal);
+        this.path = findPath(f, this, this.goal); this.turn++;
         if (!this.path.length || this.path[0].x === old[0].x && this.path[0].y === old[0].y) { this.path = []; break; }
         continue;
       }
@@ -61,7 +65,7 @@ export class Walker {
     this.pose = this.path.length ? 'walk' : 'stand';
     return !this.path.length;
   }
-  start(pose: Pose, dur: number) { this.pose = pose; this.t = 0; this.dur = dur; this.idle = 0; if (pose === 'stand') this.wave = dur; }
+  start(pose: Pose, dur: number) { this.turn++; this.pose = pose; this.t = 0; this.dur = dur; this.idle = 0; if (pose === 'stand') this.wave = dur; }
   /** Доля движения 0..1 для нынешней позы: по ней выбирается один из шестнадцати кадров. */
   get phase(): number {
     if (this.pose === 'walk') return this.gait % 1;
@@ -73,6 +77,40 @@ export class Walker {
     if (q > 7 && q < 10.4) return at([5, 5, 6, 6, 7, 7, 8, 8][Math.floor((q - 7) / .3) % 8]);
     if (q > 17 && q < 18.9) return at([9, 10, 11, 10, 11, 12][Math.floor((q - 17) / .32) % 6]);
     return at(i % 2.6 < 1.3 ? 1 : 2);
+  }
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/** Описание для других игроков: где человек, куда и как быстро идёт, что делает. */
+export const moveOf = (w: Walker): Move => ({ x: r2(w.x), y: r2(w.y), path: w.path.slice(0, 200).map(p => [r2(p.x), r2(p.y)]), v: r2(w.speed * w.rate), pose: w.moving ? 'walk' : w.pose, dur: r2(w.dur / w.rate), back: w.back, dir: w.dir, hi: !w.moving && w.pose === 'stand' && w.wave > 0 });
+
+/** Человек с другого экрана: идёт той же дорогой и делает то же самое, на долю секунды позже. */
+export class Far extends Walker {
+  seen = false;                       // уже известно, где он
+  private then: Move | null = null;   // за что взяться, когда дойдёт
+  constructor() { super(0, 0, 5); }
+  /** Ставит сразу на место. */
+  put(x: number, y: number, back = false, dir = 1) { this.x = x; this.y = y; this.back = back; this.dir = dir; this.path = []; this.then = null; this.pose = 'stand'; this.wave = 0; this.seen = true; }
+  /** Новое известие. ago - сколько секунд назад это началось. */
+  take(m: Move, ago = 0) {
+    const d = Math.hypot(m.x - this.x, m.y - this.y), near = this.seen && d < 8, way = m.path.map(([x, y]) => ({ x, y }));
+    if (!near) this.put(m.x, m.y, m.back, m.dir);
+    this.path = near && d > .12 ? [{ x: m.x, y: m.y }, ...way] : way;
+    this.speed = m.v * (near ? 1 + Math.min(1.2, d * .35) : 1);                       // отстал, значит догоняет
+    this.then = m; this.wave = 0;
+    if (this.path.length) this.pose = 'walk'; else this.arrive();
+    for (let t = Math.min(ago, 90); t > .05; t -= .1) this.follow(Math.min(.1, t));
+  }
+  private arrive() {
+    const m = this.then; this.then = null;
+    if (!m) return;
+    if (!m.path.length) { this.back = m.back; this.dir = m.dir; }
+    if (m.pose !== 'walk' && (m.pose !== 'stand' || m.hi)) this.start(m.pose, m.dur); else this.pose = 'stand';
+  }
+  follow(dt: number, onStep?: () => void) {
+    if (this.moving) { if (this.step(dt, null, 1, onStep)) this.arrive(); return; }
+    if (this.pose === 'walk') this.arrive();
+    if (this.pose === 'stand') { this.idle += dt; this.wave = Math.max(0, this.wave - dt); } else if ((this.t += dt) >= this.dur) { this.pose = 'stand'; this.idle = 0; }
   }
 }
 
@@ -98,6 +136,7 @@ export class Sim {
   private nextId = 1;
   private hit = false;
   private ivanWork = false;
+  private hugT = 0;
   private ivanHit = false;
   private moodT = 3;
   private homeAt: Pt | null = null;            // где фермер стоял дома, пока он в гостях
@@ -128,6 +167,8 @@ export class Sim {
     return true;
   }
   cancel() { this.jobs = []; this.reset(); this.on({ t: 'queue' }); }
+  /** «Отменить всё»: очередь фермера и грядки, до которых трактор ещё не доехал. */
+  stopAll() { if (this.rig) this.rig.cells = []; this.cancel(); }
   /** Можно ли ещё делать это дело. Если первую половину уже сделали, остаётся вторая. */
   private alive(j: Job): boolean {
     const f = this.farm, o = f.at(j.x, j.y), g = this.g;
@@ -147,12 +188,12 @@ export class Sim {
 
   // ------------------------------------------------------------ гости
   enterVisit() {
-    const n = this.farm.n;
+    const n = this.farm.n, off = this.g.visit?.real ? between(-2.5, 2.5) : 0;            // у настоящего игрока гостей может быть несколько
     this.cancel(); this.stroll = null;
     this.homeAt ??= { x: this.me.x, y: this.me.y };
     this.petAt ??= { x: this.pet.x, y: this.pet.y };
     this.me.stop(); this.me.pose = 'stand';
-    this.me.x = n / 2 + .5; this.me.y = n + 1.5; this.me.back = true;
+    this.me.x = n / 2 + .5 + off; this.me.y = n + 1.5; this.me.back = true;
     this.pet.stop(); this.pet.x = n / 2 + 3; this.pet.y = n + .5; this.mood = 'sit'; this.moodT = 4;
   }
   leaveVisit() {
@@ -162,7 +203,23 @@ export class Sim {
     this.homeAt = this.petAt = null;
   }
 
+  /** На место, где кто-то стоял, поставили постройку: он отходит на ближайшую свободную клетку, а не остаётся внутри. */
+  private aside(w: Walker, f: Farm) {
+    const x = Math.floor(w.x), y = Math.floor(w.y);
+    if (cost(f, x, y)) return;
+    let best: Pt | null = null, far = Infinity;
+    for (let r = 1; r < 14 && !best; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      const d = Math.hypot(x + i + .5 - w.x, y + j + .5 - w.y);
+      if (Math.max(Math.abs(i), Math.abs(j)) === r && d < far && cost(f, x + i, y + j)) { far = d; best = { x: x + i + .5, y: y + j + .5 }; }
+    }
+    if (!best) return;
+    w.x = best.x; w.y = best.y; w.stop();
+    if (w === this.me && this.phase === 'walk') this.phase = 'idle';
+    if (w === this.ivan && !this.ivanWork) this.chore = null;
+  }
+
   update(dt: number) {
+    this.aside(this.me, this.farm); this.aside(this.ivan, this.g.home); this.aside(this.pet, this.farm);
     this.farmer(dt);
     this.helper(dt);
     this.drive(dt);
@@ -175,12 +232,12 @@ export class Sim {
     if (this.phase === 'work') {
       const j = this.jobs[0];
       if (!j) { this.reset(); return; }
-      w.t += dt * k;
+      w.t += dt * k; w.rate = k;
       if (!this.hit && w.t >= w.dur * .58) {
         this.hit = true;
         const o = f.at(j.x, j.y);
         if (g.can(j.act, o, j.x, j.y, f) && !g.perform(j.act, j.x, j.y, j.arg)) {        // не хватило денег: такие же дела дальше бессмысленны
-          this.jobs = this.jobs.filter((q, i) => !i || q.act !== j.act);
+          this.jobs = this.jobs.filter((q, i) => !i || q.act !== j.act && q.then?.act !== j.act);
           this.on({ t: 'queue' });
         }
       }
@@ -213,12 +270,19 @@ export class Sim {
 
   // ------------------------------------------------------------ Иван
   private busy = (o: Obj) => (!this.g.visit && this.find(o.x, o.y) >= 0) || !!this.rig?.cells.some(c => c.x === o.x && c.y === o.y);
+  /** Ивана погладили: он поворачивается, машет и через секунду возвращается к делу. Начатое дело не прерывает. */
+  hug() {
+    const w = this.ivan;
+    if (this.ivanWork) return;
+    w.back = false; w.start('stand', 1.1); this.hugT = 1.1;
+  }
   private helper(dt: number) {
-    const w = this.ivan, g = this.g, f = g.home, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y }), k = 1 + Math.min(2, this.chores * .06);
+    const w = this.ivan, g = this.g, f = g.home, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y }), pace = g.s.helper.on ? g.ivanPace : 1, k = (1 + Math.min(2, this.chores * .06)) * pace;
     const c = this.chore, o = c && f.at(c.x, c.y);
-    if (c && (!g.s.helper.on || !o || this.busy(o) || !this.ivanHit && !g.can(c.act, o, c.x, c.y, f))) { this.chore = null; this.ivanWork = false; w.stop(); w.pose = 'stand'; return; }
+    if (c && (!g.s.helper.on || !o || this.busy(o) || !this.ivanHit && (!g.can(c.act, o, c.x, c.y, f) || !withinLimit(g, c)))) { this.chore = null; this.ivanWork = false; w.stop(); w.pose = 'stand'; return; }
+    if ((this.hugT -= dt) > 0) return;
     if (this.ivanWork) {
-      w.t += dt * k;
+      w.t += dt * k; w.rate = k;
       if (!this.ivanHit && w.t >= w.dur * .58) { this.ivanHit = true; if (c) g.perform(c.act, c.x, c.y, c.arg, true); }
       if (w.t >= w.dur) { this.ivanWork = false; this.chore = null; w.pose = 'stand'; w.wave = 0; this.chores++; }
       return;
@@ -231,13 +295,13 @@ export class Sim {
       }
       return;
     }
-    if (g.s.helper.on && (this.resting -= dt) <= 0) {
+    if (g.s.helper.on && (this.resting -= dt * pace) <= 0) {
       const next = nextChore(g, w, this.busy);
       if (next) { const t = f.at(next.x, next.y)!; this.chore = next; this.ivanHit = false; w.go(f, standPoints(f, t, t.kind === 'plot')); return; }
       this.resting = .6; this.chores = 0;
     }
     // дел нет: гуляет у дома и по краю участка, иногда машет
-    if (w.moving) { w.step(dt, f, .62, foot); return; }
+    if (w.moving) { w.step(dt, f, .62 * Math.max(.3, pace), foot); return; }
     if (w.pose !== 'stand') { w.t += dt; if (w.t > w.dur) w.pose = 'stand'; return; }
     if (w.idle > between(5, 400)) {
       const near = !g.visit && Math.hypot(this.me.x - w.x, this.me.y - w.y) < 7;

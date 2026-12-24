@@ -31,6 +31,8 @@ def slice_one(job):
         r = process(s, src, soft=out is None, ref=ref, marks=marks)
     except Exception as e:                                     # битый файл не должен ронять службу
         traceback.print_exc()
+        if isinstance(e, OSError) and e.errno is not None:     # файл держит другая программа: без подписи лист попробуем снова
+            sig = ""
         r = dict(cells=[], images={}, state="bad", msgs=[f"файл не открывается: {type(e).__name__}"])
     store(r, dst, src=sig, look=look(s, r, out) if out else None)
     return n, r["state"], r["msgs"]
@@ -105,6 +107,7 @@ def run(baked, src, out, once=False):
     refs = {tone_ref(s) for s in SHEETS} - {0}
     stamp = lambda n, f, like: [CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
     waiting, last, first = {}, None, True
+    locked = {}                                                # занятые другой программой: {номер: (файл, сколько раз пробовали, когда снова)}
 
     def report(odd):
         book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
@@ -114,20 +117,39 @@ def run(baked, src, out, once=False):
         """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""
         todo = []
         for n, f in found.items():
-            r = tone_ref(SHEETS[n - 1])
-            like = found[r][1] if r in found else 0
-            sig, u = stamp(n, f, like), book.user.get(n)
-            if u and u.get("src") == sig:
+            r, u = tone_ref(SHEETS[n - 1]), book.user.get(n)
+            if u and u.get("src") == stamp(n, f, like(r, found)):
+                continue
+            if n in locked and locked[n][0] == f and time.monotonic() < locked[n][2]:
                 continue
             if first or waiting.get(n) == f:                   # файл перестал меняться, значит дописан
-                todo.append((n, f, sig, r))
+                todo.append((n, f, r))
             waiting[n] = f
-        return todo
+        now = {x[0] for x in todo}
+        return [x for x in todo if x[2] in now or ready(x[2], found)]
+
+    def hopeless(r):
+        """Образец так и не открылся за несколько попыток (в once попытка одна): остальные листы режем без него, потом переделаем."""
+        return r in locked and (once or locked[r][1] > 3)
+
+    def like(r, found):
+        """Время файла образца, по которому подгоняем оттенок. 0 - подгонять не по чему."""
+        return found[r][1] if r in found and not hopeless(r) else 0
+
+    def ready(r, found):
+        """Образец персонажа уже нарезан из нынешнего файла, или его нет. Иначе остальные получили бы старый оттенок."""
+        return r not in found or hopeless(r) or (book.user.get(r) or {}).get("src") == stamp(r, found[r], 0)
 
     def cut(part, pool):
-        jobs = [(n, f[0], os.path.join(cells, f"{n:03d}"), (book.user.get(r) or {}).get("tone"), sig, out, None) for n, f, sig, r in part]
+        # подпись ставим здесь, а не заранее: образец мог не открыться уже в этом проходе, и она обещала бы оттенок, которого нет
+        jobs = [(n, f[0], os.path.join(cells, f"{n:03d}"), (book.user.get(r) or {}).get("tone"), stamp(n, f, like(r, found)), out, None) for n, f, r in part]
         for n, state, msgs in pool.map(slice_one, jobs):
             book.user[n] = restore(os.path.join(cells, f"{n:03d}"))
+            if book.user[n].get("src"):
+                locked.pop(n, None)
+            else:
+                k = locked[n][1] + 1 if n in locked and locked[n][0] == found[n] else 1
+                locked[n] = (found[n], k, time.monotonic() + min(60, 5 * 3 ** (k - 1)))
             print(f"лист {n}: {state}", "; ".join(msgs), flush=True)
 
     while True:
@@ -155,6 +177,7 @@ def run(baked, src, out, once=False):
                     rest = rest if head else rest[CORES * 2:]
                     head = []
                     cut(part, pool)
+                    rest = [x for x in rest if ready(x[2], found)]                 # образец не открылся: его листы подождут
                     book.build(pool)
                     report(odd)
             print(f"картинки собраны за {time.time() - t:.1f} с", flush=True)

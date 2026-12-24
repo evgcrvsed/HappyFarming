@@ -11,7 +11,8 @@ COPY server ./server
 COPY client ./client
 RUN npx tsc -p tsconfig.json && node tools/build.ts /app/dist
 
-FROM node:24-alpine
+FROM node:24-alpine AS app
+LABEL app=ferma
 ENV NODE_ENV=production PORT=8080 DIST=/app/dist ART=/art
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -22,3 +23,7 @@ COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 8080
 CMD ["node", "server/index.ts"]
+
+# То же вместе с готовыми картинками: для сервера, где службы нарезки нет.
+FROM app AS server
+COPY art/ready /art

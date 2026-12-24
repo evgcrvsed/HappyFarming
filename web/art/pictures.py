@@ -274,6 +274,9 @@ def person(prefix, char, who):
             same = "" if new else f" Exactly the same character as in the attached picture {pic(me)}: the same face, hair, clothes, colours and proportions."
             if d == "b":
                 same += f" The poses are the same as in the attached picture {pic(f'{prefix}_{act}_f1')}, seen from behind."
+            if (prefix, act, d) == ("ivan", "sow", "b"):       # на первом рисунке он сеял вправо, мимо грядки
+                same += (" The bag hangs on the LEFT side of the picture and the throwing arm is also on the LEFT side: in frames 4-13 it reaches to the left, towards the upper-left corner, where he is facing. "
+                         "The other arm hangs calmly down on the right side, there is no bag on that side.")
             show = "farmer_stand_f1" if new and prefix == "girl" else "" if new else me + (f" {prefix}_{act}_f1" if d == "b" else "")
             sheet(f"{who}: {ru}, {'лицом' if d == 'f' else 'со спины'}", "1:1", 4, 4, [(f"{prefix}_{act}_{d}{i + 1}", f[0], f[2] if d == "b" and len(f) > 2 else f[1]) for i, f in enumerate(frames)],
                   f"{en}, 16 frames of animation of {_whom[prefix]}.", seq=[16], anim=(FRONT if d == "f" else BACK) + "\n\n" + FILM, h=62, atlas=f"{prefix}_{act}_{d}", show=show,
@@ -533,7 +536,7 @@ _work = [("mill", "мельница", "the windmill without blades, flour dust a
 sheet("здания за работой", "3:2", 3, 2, [(f"{k}_{d}!work", f"{ru} за работой, {'спереди' if d == 'f' else 'сзади'}", (f"{e}, front view, facing the lower-left corner" if d == "f" else
       f"the same building from behind, facing the upper-left corner, a little {dict(mill='flour dust', kitchen='firelight in the gaps', juicer='juice on the barrels')[k]}")) for d in "fb" for k, ru, e in _work],
       "farm buildings at work.", extra=f"The buildings are exactly the same as in the attached pictures {pic('mill_f')} and {pic('kitchen_f')}: the same shape, size and colours. The windmill has a round wooden hub for the blades exactly in the "
-      "horizontal middle of the tower, one quarter of its height below the top. No smoke, no steam clouds: the game adds them.", h={f"{k}_{d}!work": 172 if k == "mill" else 168 for k, *_ in _work for d in "fb"}, wmax=184, atlas="work", show="mill_f kitchen_f")
+      "horizontal middle of the tower, one quarter of its height below the top. No smoke, no steam clouds: the game adds them.", h={f"{k}_{d}!work": {"mill_f": 172, "mill_b": 172, "kitchen_f": 175}.get(f"{k}_{d}", 168) for k, *_ in _work for d in "fb"}, wmax=184, atlas="work", show="mill_f kitchen_f")
 block("окрестности-и-дома", "{tree_cherry_y1}")
 
 # ================================================================== Иван
@@ -826,6 +829,21 @@ season_decor("spring", 1, [("decor_flowers", "клумба с тюльпанам
     ("decor_fence", "секция забора с вьюнком, прямо спереди, плоская", "one fence section seen EXACTLY from the front: a wooden post in the middle and two horizontal planks to the left and right ends, a thin flowering vine on the post"), ("decor_barrel", "бочка с цветами", "the barrel planted with spring flowers")], "decor_flowers decor_bench_f decor_pinwheel")
 block("весна", "{house_1}, {mill_f}, {decor_flowers}")
 stage("Весна", "цветение, тюльпаны, подснежники")
+_hive = "round domed beehive woven of golden straw rope (a skep), on a low round wooden stand with three short legs"
+sheet("улей и мёд", "3:2", 4, 2, [
+    ("hive_f", "улей спереди", f"a cozy {_hive}; a small round dark entrance with a landing board faces the lower-left corner, a tiny drop of honey at the entrance, two little bunches of flowers at its foot"),
+    ("hive_b", "улей сзади", "the same beehive from behind: the woven dome without any entrance, the same flowers at its foot"),
+    ("hive_f!autumn", "улей осенью спереди", "the same beehive from the front in autumn: a wreath of red and golden leaves around the dome, a small pumpkin at its foot instead of the flowers"),
+    ("hive_b!autumn", "улей осенью сзади", "the same autumn beehive with the wreath from behind"),
+    ("hive_f!winter", "улей зимой спереди", "the same beehive from the front in winter: a thick soft snow cap on top, a red knitted scarf with a cream stripe around the dome, small snowdrifts at its foot, the entrance stays open"),
+    ("hive_b!winter", "улей зимой сзади", "the same winter beehive with the snow cap and the scarf from behind"),
+    ("item_@bee", "мёд", "a glass jar of golden honey with a cloth lid, a wooden honey dipper leaning on it"),
+    ("fx_pollen", "облачко пыльцы", "a tiny puff of golden pollen: a few round soft dots of different sizes")],
+      "a beehive and honey.", h={"hive_f": 47, "hive_b": 47, "hive_f!autumn": 47, "hive_b!autumn": 47, "hive_f!winter": 50, "hive_b!winter": 50, "item_@bee": 56, "fx_pollen": 22}, wmax={"item_@bee": 56, "fx_pollen": 26},
+      extra="All six beehives are the same object with the same shape and size, only the season and the side change. No bees in the picture.", show="decor_flowers decor_birdhouse",
+      atlas=lambda n: "hive_" + n.split("!")[1] if "!" in n else "hive")
+block("улей", "{decor_flowers}")
+stage("Добавка: улей", "улей с мёдом на все времена года")
 
 for _s in SHEETS:                                               # в подписях частей имена превращаем в номера
     _s.setdefault("seq", [])

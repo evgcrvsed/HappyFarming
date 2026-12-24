@@ -5,6 +5,7 @@ import { D, info } from './data.ts';
 export type Kind = 'plot' | 'tree' | 'animal' | 'decor' | 'build';
 /** Поля объекта в сохранении. Первые 12 как в старой игре, rot и prev новые. */
 export type Row = (string | number | boolean)[];
+export interface FarmDump { size: number; objs: Row[]; bloom?: number }
 let uid = 0;
 
 export class Obj {
@@ -40,6 +41,11 @@ export class Obj {
     const k = this.pest ? .5 : 1, wet = Math.min(this.wet, rest / (D.WET_BONUS * k));
     return wet + (rest - wet * D.WET_BONUS * k) / k;
   }
+  /** Цветёт ли это сейчас: сюда летят пчёлы. Корнеплоды, капуста и злаки им неинтересны. */
+  get blooms(): boolean {
+    if (this.kind === 'plot') return this.state === 'crop' && !this.withered && this.age > this.hours * .2 && BLOOM.has(D.CROPS[this.id].kind);
+    return this.id === 'flowers' || this.id === 'cart' || this.kind === 'tree' && !NOFLOWER.has(this.id);
+  }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
   dump(): Row {
@@ -49,9 +55,15 @@ export class Obj {
   }
 }
 
+const BLOOM = new Set(['flower', 'sun', 'berry', 'vine', 'bush']), NOFLOWER = new Set(['spruce', 'oak', 'hazel', 'honey_fungus']);
+/** За столько игровых часов пчёлы одного улья превращают луг в цветущий. */
+const MEADOW_HOURS = 48;
+
 export class Farm {
   size: number;
   objs: Obj[] = [];
+  hives = 0;                   // сколько на ферме ульев
+  bloom = 0;                   // насколько пчёлы опылили луг, 0..1
   private grid = new Map<number, Obj>();
   constructor(size: number) { this.size = size; }
   get n() { return this.size * 2; }
@@ -65,12 +77,13 @@ export class Farm {
   }
   add(o: Obj): Obj {
     this.objs.push(o);
+    if (o.id === 'bee') this.hives++;
     for (let i = o.x; i < o.x + o.w; i++) for (let j = o.y; j < o.y + o.h; j++) this.grid.set(this.key(i, j), o);
     return o;
   }
   remove(o: Obj) {
     const i = this.objs.indexOf(o);
-    if (i >= 0) this.objs.splice(i, 1);
+    if (i >= 0) { this.objs.splice(i, 1); if (o.id === 'bee') this.hives--; }
     for (let a = o.x; a < o.x + o.w; a++) for (let b = o.y; b < o.y + o.h; b++) if (this.grid.get(this.key(a, b)) === o) this.grid.delete(this.key(a, b));
   }
   place(kind: Kind, id: string, x: number, y: number, rot = 0): Obj {
@@ -79,8 +92,15 @@ export class Farm {
   }
   plot(x: number, y: number, state = 'dug', crop = '', age = 0): Obj { return this.add(new Obj('plot', crop, x, y, 2, 2, age, state)); }
 
+  /** Сколько цветов у пчёл: клумбы, деревья и грядки в цвету, а ещё полевые цветы. */
+  get flowers() { return this.objs.reduce((n, o) => n + (o.blooms ? 1 : 0), Math.round(this.bloom * 10)); }
+  /** Во сколько раз быстрее обычного прибывает мёд: от половины без цветов до двух. */
+  get honey() { return Math.min(2, .5 + this.flowers * .05); }
+
   /** Прошло dh игровых часов. safe - урожай созревает, но не сохнет. */
   advance(dh: number, safe = false) {
+    const honey = this.hives ? this.honey : 1;
+    if (this.hives) this.bloom = Math.min(1, this.bloom + dh * this.hives / MEADOW_HOURS);
     for (const o of this.objs) {
       if (o.kind === 'plot') {
         if (o.state !== 'crop') continue;
@@ -95,15 +115,16 @@ export class Farm {
         } else if (!safe) o.age += dh;
       } else {
         const h = o.hours;
-        if (h) o.age = Math.min(h, o.age + dh);
+        if (h) o.age = Math.min(h, o.age + (o.id === 'bee' ? dh * honey : dh));
       }
     }
   }
   water(o: Obj) { o.wet = o.hours / 3; }
   fertilize(o: Obj) { o.fert = true; o.age = Math.min(o.hours, o.age + o.hours * D.FERT_BONUS); }
-  dump() { return { size: this.size, objs: this.objs.map(o => o.dump()) }; }
-  static load(d: { size: number; objs: Row[] }): Farm {
+  dump(): FarmDump { return { size: this.size, objs: this.objs.map(o => o.dump()), ...(this.bloom ? { bloom: Math.round(this.bloom * 1e6) / 1e6 } : {}) }; }
+  static load(d: FarmDump): Farm {
     const f = new Farm(d.size);
+    f.bloom = Math.max(0, Math.min(1, Number(d.bloom) || 0));
     for (const r of d.objs) f.add(new Obj(...(r as [Kind, string, number, number, number, number])));
     return f;
   }
@@ -135,7 +156,7 @@ export function seeded(word: string): () => number {
 export function neighbourFarm(name: string, level: number): Farm {
   const r = seeded(name), choice = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)], int = (a: number, b: number) => a + Math.floor(r() * (b - a));
   const f = new Farm(choice([8, 10, 10, 12])), n = f.n;
-  const upTo = (t: Record<string, { lvl: number }>, l: number) => Object.keys(t).filter(k => t[k].lvl <= l);
+  const upTo = (t: Record<string, { lvl: number }>, l: number) => Object.keys(t).filter(k => t[k].lvl <= l && k !== 'bee');
   const trees = upTo(D.TREES, level + 6), beasts = upTo(D.ANIMALS, level + 10), crops = upTo(D.CROPS, level + 6);
   const t = choice(trees);
   for (let i = 0; i < n; i++) { const o = f.place('tree', t, i, 0); o.age = o.hours * r(); }

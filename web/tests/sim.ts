@@ -1,8 +1,9 @@
 // Проверка очереди, ходьбы, Помощника и трактора без графики:  node tests/sim.ts
-import { Sim } from '../client/sim.ts';
+import { Far, moveOf, Sim } from '../client/sim.ts';
 import { D } from '../shared/data.ts';
 import { Farm } from '../shared/farm.ts';
-import { Game, newSave } from '../shared/game.ts';
+import { catchUp, Game, helpSaved, newSave, nextChore, upgrade } from '../shared/game.ts';
+import { cleanWord, type Move } from '../shared/live.ts';
 import { cost } from '../shared/path.ts';
 
 let bad = 0, good = 0;
@@ -125,6 +126,132 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
   sim.startRig('dig', cells, null);
   run(sim, () => !sim.rig, 30);
   ok('хватило топлива на пять', g.home.objs.length === fuel && g.s.fuel === 0, [g.home.objs.length, g.s.fuel]);
+}
+{ // «Отменить всё» останавливает и трактор
+  const { g, sim } = make();
+  sim.startRig('dig', g.tractorCells('dig', 6, 6), null); sim.add('dig', 14, 14);
+  run(sim, () => g.home.objs.length === 2, 30);
+  sim.stopAll(); const gold = g.s.gold;
+  run(sim, () => !sim.rig, 10);
+  ok('трактор остановился и больше не тратит', !sim.rig && !sim.jobs.length && g.home.objs.length === 2 && g.s.gold === gold, [g.home.objs.length, gold, g.s.gold]);
+}
+{ // игрок потратил монеты, пока Иван шёл к грядке: запас Иван не трогает
+  const { g, sim } = make(990);
+  g.home.plot(18, 18, 'dug');
+  Object.assign(g.s.helper, { on: true, keep: 600, crop: 'gerbera' });
+  run(sim, () => !!sim.chore, 5);
+  ok('Иван идёт сажать', sim.chore?.act === 'sow', sim.chore);
+  g.s.gold = 690;
+  run(sim, () => false, 20);
+  ok('запас цел', g.s.gold === 690 && g.home.objs[0].state === 'dug', [g.s.gold, g.home.objs[0].state]);
+}
+{ // на семена не хватило: дальше не копаем
+  const { g, sim } = make(120);
+  for (let i = 0; i < 8; i++) { g.home.plot(i * 2, 4, 'used'); sim.add('dig', i * 2, 4, null, { act: 'sow', arg: 'melon' }); }
+  run(sim, () => !sim.jobs.length, 60);
+  ok('вскопана только первая грядка', g.s.gold === 120 - D.DIG_COST, g.s.gold);
+}
+{ // здание поставили туда, где стоят фермер, Иван и питомец
+  const { g, sim } = make();
+  sim.me.x = 8.5; sim.me.y = 8.5; sim.ivan.x = 9.5; sim.ivan.y = 9.5; sim.pet.x = 8.5; sim.pet.y = 9.5;
+  g.place('build', 'mill', 7, 7, 0, 'shop'); sim.update(1 / 60);
+  ok('все вышли наружу', [sim.me, sim.ivan, sim.pet].every(w => cost(g.home, Math.floor(w.x), Math.floor(w.y)) > 0), [sim.me.x, sim.me.y]);
+  sim.walkTo({ x: 16.5, y: 16.5 }); run(sim, () => !sim.stroll, 20);
+  ok('и фермер может идти', Math.hypot(sim.me.x - 16.5, sim.me.y - 16.5) < .3, [sim.me.x, sim.me.y]);
+}
+{ // грядка Ивана переехала, потом её убрали
+  const { g } = make(), a = g.home.plot(4, 4, 'used'), b = g.home.plot(6, 4, 'used');
+  g.s.helper.area = [[4, 4], [6, 4]];
+  g.move(a, 10, 10, 0);
+  ok('отметка переехала', JSON.stringify(g.s.helper.area) === '[[10,10],[6,4]]', g.s.helper.area);
+  g.removeObj(b); g.removeObj(a);
+  ok('отметок не осталось', g.s.helper.area === null, g.s.helper.area);
+}
+{ // пока игрок в гостях, дела дома на поле соседа не показываются
+  const { g, sim } = make();
+  for (let x = 0; x < 6; x += 2) g.home.plot(x, 0, 'used');
+  g.s.helper.on = true; g.goVisit(D.NEIGHBOURS[0]); sim.enterVisit();
+  const seen: string[] = []; g.on = e => { if (!['money', 'toast', 'tut', 'level', 'award'].includes(e.t)) seen.push(e.t); };
+  run(sim, () => g.home.objs.every(o => o.state === 'dug'), 30);
+  ok('дома вскопано', g.home.objs.every(o => o.state === 'dug')); ok('на чужом поле ничего лишнего', !seen.length, seen);
+}
+{ // вкладка спала: живая ферма дорастает так же, как закрытая
+  for (const speed of [1, 60]) {
+    const { g } = make();
+    g.s.opts.speed = speed; g.s.fuel = 10; g.s.fuel_t = 0;
+    g.home.plot(0, 0, 'crop', 'radish', .5); g.home.plot(2, 0, 'crop', 'tomato').wet = .3; g.home.plot(4, 0, 'crop', 'radish').pest = 'crow'; g.home.place('tree', 'cherry', 6, 0);
+    const shut = JSON.parse(JSON.stringify(g.dump())); shut.time = 1000; catchUp(shut, 1000 + 7201);
+    g.skip(7201);
+    const live = g.dump(), pick = (s: typeof live) => JSON.stringify([s.farm, s.hours, s.fuel]);
+    ok(`сон вкладки и закрытая игра равны, скорость ${speed}`, pick(live) === pick(shut), [pick(live), pick(shut)]);
+  }
+  const { g } = make(); g.s.fuel = 10; g.s.fuel_t = 0;
+  for (let i = 0; i < 100; i++) g.skip(D.FUEL_REGEN_SEC / 10);
+  ok('топливо за короткие отлучки не теряется', g.s.fuel === 20 || g.s.fuel === 19 && g.s.fuel_t > D.FUEL_REGEN_SEC * .99, [g.s.fuel, g.s.fuel_t]);
+}
+{ // пугало прогоняет ворон и жаб рядом с собой, а дальних не трогает
+  const { g } = make(), go = (sec: number) => { for (let i = 0; i < sec * 60; i++) g.update(1 / 60); }, seen: string[] = [];
+  const near = g.home.plot(4, 4, 'crop', 'tomato'), far = g.home.plot(12, 12, 'crop', 'tomato');
+  near.pest = 'crow'; far.pest = 'toad'; near.wet = far.wet = 9; g.s.opts.speed = 1; g.on = e => seen.push(e.t === 'fx' ? e.kind : e.t);
+  go(3); ok('без пугала ворона сидит', near.pest === 'crow' && far.pest === 'toad');
+  ok('Иван идёт к вороне', nextChore(g, { x: 5, y: 5 }, () => false)?.act === 'shoo');
+  const gold = g.s.gold, xp = g.s.xp;
+  g.home.place('decor', 'scarecrow', 7, 5); go(2);
+  ok('пугало прогнало ворону, дальняя жаба осталась', !near.pest && far.pest === 'toad' && seen.includes('scare'), [near.pest, far.pest]);
+  ok('монет и опыта за это нет', g.s.gold === gold && g.s.xp === xp && !g.s.stats.shoo);
+  near.pest = 'crow'; far.pest = ''; ok('Иван к пугалу не бежит', nextChore(g, { x: 5, y: 5 }, () => false) === null, nextChore(g, { x: 5, y: 5 }, () => false));
+  far.pest = 'crow'; near.age = far.age = 0; near.wet = far.wet = 0; g.skip(3600);
+  ok('пока игра закрыта, рядом с пугалом растёт в полную силу', Math.abs(near.age - 1) < 1e-9 && Math.abs(far.age - .5) < 1e-9 && !near.pest, [near.age, far.age]);
+}
+{ // любовь Ивана: на нуле он в десять раз медленнее, ласка возвращает силы, а очередь дел от неё не ломается
+  const work = (love: number, hugs = false) => {
+    const { g, sim } = make(1e6);
+    for (let x = 0; x < 8; x += 2) g.home.plot(x, 4, 'used');
+    Object.assign(g.s.helper, { on: true, love, sow: false });
+    let t = 0;
+    for (; t < 400 && g.home.objs.some(o => o.state === 'used'); t += 1 / 60) { sim.update(1 / 60); if (hugs && Math.floor(t * 60) % 150 === 60) { sim.hug(); g.petIvan(0, 0); } }
+    return { t, g };
+  };
+  const full = work(1).t, none = work(0).t, hug = work(1, true);
+  ok('на нуле работает в десять раз медленнее', none / full > 8 && none / full < 11, [full, none]); ok('ласка не мешает работать', hug.t < full * 3, [full, hug.t]);
+  const { g } = make(); g.s.helper.love = .35; g.petIvan(0, 0); ok('погладил: любви больше', Math.abs(g.s.helper.love - .45) < 1e-9); for (let i = 0; i < 9; i++) g.petIvan(0, 0); ok('больше ста не бывает', g.s.helper.love === 1);
+  g.s.helper.on = true; for (let i = 0; i < 600; i++) g.update(1); ok('за десять минут работы убывает немного', g.s.helper.love > .8 && g.s.helper.love < .87, g.s.helper.love);
+  const old = JSON.parse(JSON.stringify(g.dump())); delete old.helper.love; ok('в старом сохранении любовь полная', upgrade(old, 1).helper.love === 1);
+}
+{ // пчёлы: удобряют цветущие грядки по одной, луг зацветает, мёд прибывает тем быстрее, чем больше цветов
+  const { g } = make(), go = (sec: number) => { for (let i = 0; i < sec * 20; i++) g.update(1 / 20); }, near = (a: number, b: number, d = 1e-6) => Math.abs(a - b) < d;
+  g.s.opts.speed = 60; for (const o of [...g.home.objs]) g.home.remove(o);
+  const tomato = g.home.plot(4, 4, 'crop', 'tomato', 10), berry = g.home.plot(8, 4, 'crop', 'pepper', 20), radish = g.home.plot(4, 8, 'crop', 'radish', 1), young = g.home.plot(8, 8, 'crop', 'tomato', 1);
+  go(90); ok('без улья пчёл нет', ![tomato, berry, radish, young].some(o => o.fert) && !g.home.bloom);
+  const hive = g.home.place('animal', 'bee', 12, 12); ok('улей на ферме', g.home.hives === 1);
+  go(70); ok('первая грядка удобрена', [tomato, berry].filter(o => o.fert).length === 1, [tomato.fert, berry.fert]); go(70); ok('и вторая, а редис и ростки пчёлам неинтересны', (tomato.fert || tomato.ready) && (berry.fert || berry.ready) && !radish.fert);
+  ok('луг зацветает', near(g.home.bloom, 140 / 60 / 48, 1e-3), g.home.bloom);
+  const slow = Farm.load({ size: 8, objs: [] }), fast = Farm.load({ size: 8, objs: [] }), a = slow.place('animal', 'bee', 0, 0), b = fast.place('animal', 'bee', 0, 0); fast.bloom = 1; for (let i = 0; i < 20; i++) fast.place('decor', 'flowers', i % 16, 4 + (i >> 4));
+  slow.advance(1); fast.advance(1); ok('больше цветов, больше мёда', near(a.age, .5) && near(b.age, 2), [a.age, b.age]);
+  hive.age = 24; ok('мёд можно собрать', g.can('collect', hive, 12, 12) && g.perform('collect', 12, 12) && g.s.items['@bee'] === 1 && hive.age === 0); g.s.gold = 0; g.sell('@bee', 1); ok('и продать', g.s.gold === 45, g.s.gold);
+  const away = JSON.parse(JSON.stringify(g.dump())); away.farm.objs = away.farm.objs.map((r: unknown[]) => r[1] === 'tomato' ? ['plot', 'tomato', r[2], r[3], 2, 2, 10, 'crop'] : r); away.farm.bloom = 0; catchUp(away, away.time + 3600);
+  const f = Farm.load(away.farm); ok('пока игра закрыта, пчёлы работают', f.at(4, 4)!.fert && f.bloom === 1 && f.objs.find(o => o.id === 'bee')!.ready, [f.at(4, 4)!.fert, f.bloom]);
+  g.home.remove(hive); ok('улей убрали', g.home.hives === 0 && Farm.load(g.dump().farm).hives === 0);
+  const n = make().g; n.s.level = 1; n.s.xp = 0; ok('на первом уровне улья в подарках нет', (n.update(1), !n.s.inbox.some(i => i[0] === 'animal/bee'))); n.addXp(40); n.update(1); n.update(1); ok('на втором Иван дарит улей, один раз', n.s.inbox.filter(i => i[0] === 'animal/bee').length === 1, n.s.inbox);
+}
+{ // человек с другого экрана идёт той же дорогой и делает то же самое, хотя известия опаздывают
+  const { g, sim } = make(), far = new Far(), mail: [number, Move][] = []; g.home.plot(4, 6, 'crop', 'radish', D.CROPS.radish.hours); g.home.plot(6, 6, 'crop', 'radish', D.CROPS.radish.hours); g.home.plot(8, 6, 'crop', 'radish', 1); let told = -1, t = 0, worst = 0; const poses = new Set<string>(), seen = new Set<string>();
+  const run = (sec: number) => { for (let i = 0; i < sec * 60; i++) { t += 1 / 60; g.update(1 / 60); sim.update(1 / 60); if (sim.me.turn !== told) { told = sim.me.turn; mail.push([t + .12, JSON.parse(JSON.stringify(moveOf(sim.me)))]); } while (mail[0]?.[0] <= t) far.take(mail.shift()![1]); far.follow(1 / 60); if (far.seen) { worst = Math.max(worst, Math.hypot(far.x - sim.me.x, far.y - sim.me.y)); seen.add(far.pose); } poses.add(sim.me.pose); } };
+  run(1); sim.walkTo({ x: 2.5, y: 12.5 }); run(4); sim.add('harvest', 4, 6); sim.add('harvest', 6, 6); sim.add('water', 8, 6); run(9); sim.walkTo({ x: 14.5, y: 2.5 }); run(1); sim.walkTo({ x: 3.5, y: 14.5 }); run(6);
+  ok('пришёл туда же', Math.hypot(far.x - sim.me.x, far.y - sim.me.y) < .05 && far.pose === 'stand', [far.x, far.y, sim.me.x, sim.me.y]); ok('по дороге не отстаёт', worst < 2.2, worst); ok('делает то же самое', [...poses].every(p => seen.has(p)) && poses.has('pick') && poses.has('water'), [[...poses], [...seen]]);
+  const late = new Far(); late.take({ ...moveOf(sim.me), x: 0, y: 5, path: [[10, 5]], v: 5, pose: 'walk' }, 1); ok('кто пришёл позже, видит его уже в пути', Math.abs(late.x - 5) < .3, late.x); late.take({ ...moveOf(sim.me), x: 60, y: 5, path: [] }); ok('очень далеко переносится сразу', late.x === 60);
+}
+{ // у настоящего игрока в гостях: ферма растёт с его скоростью, помощь считается, а дома всё идёт своим чередом
+  const { g } = make(), her = Farm.load({ size: 8, objs: [] }), near = (a: number, b: number) => Math.abs(a - b) < 1e-6; g.home.plot(4, 6, 'crop', 'radish', 1); g.home.plot(6, 6, 'crop', 'radish', 1); g.home.place('decor', 'flowers', 1, 1); her.plot(2, 2, 'crop', 'tomato', 1); her.plot(4, 2, 'crop', 'radish', 1);
+  g.goPlayer({ login: 'Маша', level: 9, speed: 240, farm: her.dump(), live: true }); const v = g.visit!, tomato = v.farm.at(2, 2)!, radish = v.farm.at(4, 2)!;
+  g.update(1); ok('чужая ферма растёт с её скоростью', near(tomato.age, 1 + 240 / 3600), tomato.age); radish.age = radish.hours * 2 - .01; g.update(1); ok('хозяйка в игре: урожай может засохнуть', radish.withered); radish.age = radish.hours - .01; v.real!.live = false; g.update(1); ok('хозяйки нет: созревшее ждёт', near(radish.age, radish.hours), radish.age);
+  const heard: string[] = [], out: string[] = []; g.on = e => heard.push(e.t); g.echo = e => out.push(e.t); const gold = g.s.gold;
+  ok('полил у неё', g.perform('water', 2, 2) && tomato.wet > 0 && g.s.gold === gold + 5 && v.st.water === 2 && heard.includes('help') && !out.length, [heard, out]); ok('собрать у неё нельзя', !g.perform('harvest', 4, 2)); ok('соседу с тем же именем помощь не засчитана', g.nbState('Маша').water === 3);
+  heard.length = 0; const mine = g.home.objs.find(o => o.kind === 'plot' && g.can('water', o, o.x, o.y, g.home))!; ok('дома дела идут, об этом узнают только мои гости', g.perform('water', mine.x, mine.y, null, true) && out.includes('obj') && out.includes('fx') && !heard.includes('obj') && !heard.includes('fx'), [heard, out]);
+  mine.wet = 0; out.length = 0; const other = g.home.objs.find(o => o.kind === 'plot' && o !== mine)!; ok('мне помогли, пока я в гостях', g.helped('water', mine.x, mine.y) && mine.wet > 0 && out.includes('obj') && !g.helped('water', mine.x, mine.y)); g.goHome(); mine.wet = 0; heard.length = 0; ok('помогли, когда я дома', g.helped('water', mine.x, mine.y) && heard.includes('obj') && heard.includes('fx'));
+  const bed = g.home.objs.find(o => o.kind === 'decor' && o.id === 'flowers')!, was = [bed.x, bed.y]; const said: unknown[] = []; g.echo = e => said.push(e.t === 'gone' ? [e.x, e.y] : e.t); g.move(bed, 14, 14, 0); ok('перестановка: гости узнают и старое место', JSON.stringify(said.slice(0, 2)) === JSON.stringify([was, 'obj']), said);
+  const s = g.dump(); s.farm = Farm.load(s.farm).dump(); const f0 = Farm.load(s.farm), dry = f0.at(other.x, other.y); ok('помощь в сохранении', !!dry && helpSaved(s, 'water', dry.x, dry.y) && Farm.load(s.farm).at(dry.x, dry.y)!.wet > 0 && !helpSaved(s, 'water', dry.x, dry.y));
+  const w = cleanWord({ m: { x: NaN, y: 1, path: [], v: 1, dur: 1 }, rows: [['plot', '__proto__', 0, 0, 2, 2], ['animal', 'hen', 1, 1, 1, 1, 5, '<img>', 0, 0, 'дракон'], 'мусор'], gone: [[1, 2], [99, 1], 'x'], fx: [{ t: 'float', x: 1, y: 1 }], hi: 7 }); ok('мусор из сети отбрасывается', !w.m && w.rows?.length === 1 && w.rows[0][7] === '' && w.rows[0][10] === '' && w.gone?.length === 1 && !w.fx && w.hi === undefined, w);
 }
 { // большая ферма: думать надо быстро
   const { g, sim } = make(1e7, 40, 18);

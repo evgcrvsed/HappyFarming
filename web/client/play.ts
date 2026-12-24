@@ -1,8 +1,9 @@
 // Управление: что в руках, тапы, протяжка, рамка, масштаб, клавиши. Соединяет правила, движение и картинку.
 import { D, info, num, plural, realTime, type Thing } from '../shared/data.ts';
 import { turned, type Obj } from '../shared/farm.ts';
-import type { Act, Game } from '../shared/game.ts';
+import { scares, type Act, type Game } from '../shared/game.ts';
 import { cost } from '../shared/path.ts';
+import type { Guests } from './guests.ts';
 import type { Rig, Sim } from './sim.ts';
 import { cropPic, iso, thingPic } from './views.ts';
 import type { GhostSpec, Mark, World } from './world.ts';
@@ -45,13 +46,14 @@ export class Play {
   private ghostAt: { x: number; y: number } | null = null;
   private keys = new Set<string>();
   sound: (id: string) => void = () => {};
+  guests!: Guests;
 
   constructor(w: World, g: Game, sim: Sim, ui: Face) { this.w = w; this.g = g; this.sim = sim; this.ui = ui; }
 
   // ------------------------------------------------------------ инструменты
   set(tool: Tool, o: { crop?: string; rig?: Rig['kind']; thing?: Play['thing'] } = {}) {
     if (this.moving) this.putBack();
-    this.tool = tool; this.thing = o.thing ?? null; this.rot = 0; this.ghostAt = null;
+    this.tool = tool; this.thing = o.thing ?? null; this.rot = 0; this.ghostAt = null; this.eye = null;
     if (o.crop) this.crop = o.crop;
     if (o.rig) this.rig = o.rig;
     if (tool === 'place' || tool === 'move' || tool === 'remove' || tool === 'tractor') this.frameOn = false;
@@ -86,6 +88,13 @@ export class Play {
     return act === 'sow' && o && g.can('dig', o, cx, cy) ? ['dig', cx, cy] : null;           // семенами по убранной грядке: вскопать и сразу посадить
   }
   private put(j: [Act, number, number]) { const seed = this.tool === 'sow' && !this.g.visit; return this.sim.add(j[0], j[1], j[2], j[0] === 'sow' ? this.crop : null, seed && j[0] === 'dig' ? { act: 'sow', arg: this.crop } : null); }
+  /** Инструменту на этом предмете делать нечего: тогда тап делает то же, что рукой, а на вскопанной грядке предлагает семена. */
+  private instead(o?: Obj): Act | 'seeds' | null {
+    const { g } = this;
+    if (!o || g.visit || !ACT[this.tool]) return null;
+    const a = g.smart(o);
+    return a && a !== 'dig' ? a : o.kind === 'plot' && o.state === 'dug' ? 'seeds' : null;
+  }
   private queue(j: [Act, number, number]) { const ok = this.put(j); if (ok) this.sound('queue'); return ok; }
 
   // ------------------------------------------------------------ тап
@@ -99,7 +108,8 @@ export class Play {
     if (this.tool === 'remove') { if (o) { sim.drop(o.x, o.y); g.removeObj(o); } return; }
     if (this.tool === 'hand') {
       if (hit.pet) { const [x, y] = [sim.pet.x, sim.pet.y], fed = g.petHungry && (!!g.visit || g.s.gold >= 10); g.clickPet(x, y); sim.pleased(fed); w.sparks.love(...iso(x, y), 5); return; }
-      if (hit.ivan) return this.ui.open('helper');
+      if (hit.folk) return this.guests.greet(hit.folk);
+      if (hit.ivan) { const v = sim.ivan; g.petIvan(v.x, v.y); sim.hug(); w.sparks.love(...iso(v.x, v.y), 5); return; }
       if (hit.house && !g.visit) return this.ui.open('stylist');
     }
     if (o && sim.drop(o.x, o.y)) return this.sound('cancel');
@@ -107,11 +117,14 @@ export class Play {
     if (!o && this.tool === 'shovel' && sim.drop(x, y)) return this.sound('cancel');
     const j = this.job(c.x, c.y, o);
     if (j) { this.queue(j); return; }
+    const other = this.instead(o);
+    if (other === 'seeds') return this.ui.seeds({ x: o!.x, y: o!.y });
+    if (other) { if (sim.add(other, o!.x, o!.y)) this.sound('queue'); return; }
     if (o && !g.visit) {
       if (this.tool === 'hand' && o.kind === 'build') return this.ui.open('build', o);
       if (this.tool === 'hand' && o.kind === 'plot' && o.state === 'dug') return this.ui.seeds({ x: o.x, y: o.y });
     }
-    if (o && !(o.kind === 'decor' && o.id === 'path')) { if (this.touchy || this.tool !== 'hand') this.ui.tip(this.describe(o), px, py, true); return; }
+    if (o && !(o.kind === 'decor' && o.id === 'path')) { if (this.touchy || this.tool !== 'hand') { this.ui.tip(this.describe(o), px, py, true); this.peek(o, 2800); } return; }
     this.walk(px, py);
   }
   private walk(px: number, py: number) {
@@ -241,14 +254,44 @@ export class Play {
       return [name, `Созреет через ${t(o.left())}`, o.wet > 0 ? 'Полито' : 'Просит полить', ...(o.fert ? ['Удобрено'] : []), ...(o.pest ? ['Вредитель мешает расти!'] : [])];
     }
     const i = info(o.kind, o.id);
+    if (o.id === 'scarecrow') { const n = this.beds(o).length; return [i.name, 'Прогоняет ворон и жаб', n ? `Прикрывает ${n} ${plural(n, 'грядку', 'грядки', 'грядок')}` : 'Рядом пока нет грядок']; }
     if (o.kind === 'decor') return [i.name];
     if (o.kind === 'build') return o.state ? [i.name, D.RECIPES[o.state].name, o.ready ? 'Готово! Нажми, чтобы забрать' : `Осталось ${t(o.left())}`] : [i.name, 'Нажми, чтобы выбрать рецепт'];
+    if (o.id === 'bee') { const f = this.g.farm; return [i.name, o.ready ? 'Мёд готов!' : `Мёд через ${t(o.left() / f.honey)}`, `Цветов для пчёл: ${f.flowers}`, f.honey < 2 ? 'Больше цветов, быстрее мёд' : 'Цветов вдоволь', ...(o.ready || o.cared ? [] : ['Можно проведать пчёл'])]; }
     return [i.name, o.ready ? `${i.product}: готово!` : `${i.product} через ${t(o.left())}`, ...(o.ready || o.cared ? [] : [o.kind === 'animal' ? 'Можно погладить' : 'Можно поухаживать'])];
+  }
+
+  /** Что сказать об Иване, когда на него навели. */
+  private ivan(): string[] { const { on, love } = this.g.s.helper; return ['Иван', `Любовь ${Math.round(love * 100)}%`, ...(on ? [`Работает на ${Math.round(this.g.ivanPace * 100)}% скорости`] : []), 'Нажми, чтобы погладить']; }
+  private about(px: number, py: number): string[] | null { const q = this.w.pick(px, py); return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : null; }
+
+  // ------------------------------------------------------------ круг пугала
+  private eye: Obj | null = null; private eyeT = 0;
+  private note: { x: number; y: number; text: string } | null = null;       // подпись едет вместе с картой
+  private beds(by: { cx: number; cy: number }) { return this.g.farm.objs.filter(o => o.kind === 'plot' && scares(by, o)); }
+  /** Показать круг стоящего пугала: на него навели, нажали или держат палец. */
+  private peek(o: Obj | null, ms = 0) {
+    clearTimeout(this.eyeT); this.eye = o?.id === 'scarecrow' ? o : null;
+    if (this.eye && ms) this.eyeT = window.setTimeout(() => this.peek(null), ms);
+    this.refresh();
+  }
+  /** Круг защиты и грядки под ним. Пока пугало ставят, видны и круги тех, что уже стоят. */
+  private guard(marks: Mark[], over?: Obj) {
+    const { g, w } = this, s = (this.moving ?? (this.tool === 'place' ? this.thing : null))?.id === 'scarecrow' ? this.spot() : null;
+    if (this.eye && g.farm.at(this.eye.x, this.eye.y) !== this.eye) this.eye = null;
+    const by = s ? { cx: s.x + s.w / 2, cy: s.y + s.h / 2 } : this.moving || this.tool === 'place' ? null : this.eye ?? (over?.id === 'scarecrow' ? over : null);
+    this.note = null;
+    if (!by) { w.zone([]); return; }
+    const beds = this.beds(by), n = beds.length;
+    for (const o of beds) marks.push({ x: o.x, y: o.y, w: o.w, h: o.h, ok: 'soft' });
+    w.zone([by, ...(s ? g.farm.objs.filter(o => o.id === 'scarecrow' && o !== this.moving) : [])]);
+    if (s) this.note = { x: by.cx, y: by.cy, text: n ? `Прикроет ${n} ${plural(n, 'грядку', 'грядки', 'грядок')}` : 'Рядом нет грядок' };
   }
 
   // ------------------------------------------------------------ подсветка под курсором
   refresh() {
     const { w, g } = this, m = this.mouse, marks: Mark[] = [];
+    let over: Obj | undefined;
     this.mine();
     if (this.mode === 'frame' && this.from && this.last) {
       const list = this.inFrame(this.from, this.last);
@@ -262,10 +305,11 @@ export class Play {
       else if (m && this.mode !== 'pan' && this.mode !== 'pinch' && !this.touchy) {
         const c = w.cell(m.x, m.y), n = g.farm.n, inside = c.x >= 0 && c.y >= 0 && c.x < n && c.y < n;
         if (this.tool === 'tractor') { if (inside) for (const [x, y] of g.tractorCells(this.rig, c.x, c.y)) marks.push({ x, y, w: 2, h: 2, ok: true }); }
-        else if (ACT[this.tool] && !g.visit) { if (inside) { const o = g.farm.at(c.x, c.y), x = o ? o.x : Math.floor(c.x / 2) * 2, y = o ? o.y : Math.floor(c.y / 2) * 2; marks.push({ x, y, w: o?.w ?? 2, h: o?.h ?? 2, ok: !!this.job(c.x, c.y) }); } }
-        else { const o = w.pick(m.x, m.y).o; if (o) marks.push({ x: o.x, y: o.y, w: o.w, h: o.h, ok: this.tool === 'remove' ? false : 'soft' }); }
+        else if (ACT[this.tool] && !g.visit) { if (inside) { const o = g.farm.at(c.x, c.y), x = o ? o.x : Math.floor(c.x / 2) * 2, y = o ? o.y : Math.floor(c.y / 2) * 2; marks.push({ x, y, w: o?.w ?? 2, h: o?.h ?? 2, ok: !!(this.job(c.x, c.y) || this.instead(o)) }); } }
+        else { const o = over = w.pick(m.x, m.y).o; if (o) marks.push({ x: o.x, y: o.y, w: o.w, h: o.h, ok: this.tool === 'remove' ? false : 'soft' }); }
       }
     }
+    this.guard(marks, over);
     w.hover(marks);
   }
 
@@ -275,7 +319,9 @@ export class Play {
     el.addEventListener('pointermove', e => this.move(e));
     el.addEventListener('pointerup', e => this.up(e));
     el.addEventListener('pointercancel', e => this.up(e, true));
-    el.addEventListener('pointerleave', () => { if (!this.pts.size) { this.mouse = null; this.ui.tip(null); this.refresh(); } });
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pts.size) { this.mouse = null; this.ui.tip(null); this.refresh(); } });      // палец уходит после каждого тапа, подсказку это прятать не должно
+    // окно открывается прямо в конце касания, и браузер прислал бы ему же нажатие: оно попало бы в кнопку под пальцем
+    el.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     el.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0011) * (e.ctrlKey ? 5 : 1)); this.w.zoom(k, e.clientX, e.clientY); this.refresh(); }, { passive: false });
     el.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => this.key(e));
@@ -295,7 +341,7 @@ export class Play {
     }
     if (this.pts.size > 2) return;
     this.mode = 'maybe'; this.track = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
-    if (this.touchy) { const x = e.clientX, y = e.clientY; this.hold = window.setTimeout(() => { if (this.mode !== 'maybe') return; const o = this.w.pick(x, y).o; if (o) { this.mode = 'tip'; this.ui.tip(this.describe(o), x, y); navigator.vibrate?.(12); } }, 420); }
+    if (this.touchy) { const x = e.clientX, y = e.clientY; this.hold = window.setTimeout(() => { if (this.mode !== 'maybe') return; const text = this.about(x, y); if (text) { this.mode = 'tip'; this.ui.tip(text, x, y); this.peek(this.w.pick(x, y).o ?? null); navigator.vibrate?.(12); } }, 420); }
   }
   private span() { const [a, b] = [...this.pts.values()]; return { d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   private move(e: PointerEvent) {
@@ -305,7 +351,7 @@ export class Play {
       this.touchy = false; this.mouse = { x: e.clientX, y: e.clientY };
       if (this.tool === 'place' || this.moving) this.ghostAt = this.w.cell(e.clientX, e.clientY);
       this.refresh();
-      if (this.tool === 'place' || this.moving) this.ui.tip(null); else { const o = this.w.pick(e.clientX, e.clientY).o; this.ui.tip(o ? this.describe(o) : null, e.clientX, e.clientY); }
+      if (this.tool === 'place' || this.moving) this.ui.tip(null); else this.ui.tip(this.about(e.clientX, e.clientY), e.clientX, e.clientY);
       return;
     }
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -363,7 +409,7 @@ export class Play {
     if (was === 'pan' && this.track.length > 1) { const a = this.track[0], b = this.track[this.track.length - 1], dt = (b.t - a.t) / 1000; if (dt > .01 && performance.now() - b.t < 60) this.w.fling((b.x - a.x) / dt, (b.y - a.y) / dt); }
     if (was === 'frame' && this.from && this.last && !lost) this.applyFrame();
     if (was === 'maybe' && !lost) { if (p.button === 2) { this.cancel(); } else if (p.button === 0) this.tap(p.x, p.y); }
-    if (was === 'tip') this.ui.tip(null);
+    if (was === 'tip') { this.ui.tip(null); this.peek(null); }
     this.from = this.last = null;
     this.refresh();
   }
@@ -385,7 +431,7 @@ export class Play {
   // ------------------------------------------------------------ клавиши
   private key(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'Escape') { if (!this.ui.busy() && !this.cancel()) { if (this.sim.jobs.length) { this.sim.cancel(); this.sound('cancel'); } } return; }
+    if (e.code === 'Escape') { if (!this.ui.busy() && !this.cancel()) { if (this.sim.jobs.length || this.sim.rigLeft) { this.sim.stopAll(); this.sound('cancel'); } } return; }
     if (this.ui.busy()) return;
     if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); return; }
     const n = Number(e.key);
@@ -396,6 +442,7 @@ export class Play {
   }
   tick(dt: number) {
     if ((this.mineT -= dt) < 0) { this.mineT = .4; this.mine(); }
+    if (this.note) { const p = this.w.screenOf(this.note.x, this.note.y); this.ui.label(this.note.text, p.x, p.y - 34 * this.w.cam.z); }
     if (this.keys.size && !this.ui.busy()) {
       const k = (a: string, b: string) => this.keys.has(a) || this.keys.has(b) ? 1 : 0, v = 760 * dt;
       this.w.pan((k('ArrowLeft', 'KeyA') - k('ArrowRight', 'KeyD')) * v, (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * v);

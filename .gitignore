@@ -2,6 +2,9 @@
 save.json
 .env
 
+# копии базы, которые делает ferma.sh
+копии/
+
 # собирается само
 node_modules/
 dist/

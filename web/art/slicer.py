@@ -20,6 +20,7 @@ HI, LO = 3.0, 1.5
 ORD = ("первого", "второго", "третьего", "четвёртого")
 ROWS = ("верхнем", "среднем", "нижнем")
 PERSON = ("farmer_", "girl_")                 # у них перекрашивается одежда
+STAY = re.compile(r"(farmer|girl|ivan)_(stand|water|sow|pick|reach|pet)_")        # стоят на месте; копающего ниже ног рисует лопата
 
 
 class Cell:
@@ -425,11 +426,22 @@ def do_anim(s, rgb, alpha, cells, msgs):
                 out.append(sprite(name, img, box, k, mx))
             else:
                 dx, dy = align(ref, (m, mx, y1))
+                if STAY.match(name):                           # ноги нарисованы ровно, а присевшего силуэт тянет вверх
+                    dy = 0
                 out.append(sprite(name, img, (y0, y1 - dy, x0, x1), k, mx - dx))
             tall.append((y1 - y0) * k / spec["h"])
         if re.match(r"(farmer|girl|ivan|pet)_(stand|walk)_", spec["name"]) and tall and np.percentile(tall, 75) / min(tall) > 1.17:
             msgs.append(f"{spec['ru']}: в этом движении персонаж разного роста")
     return out
+
+
+def to_left(cells):
+    """Иван со спины сеет в сторону грядки, влево. На нарисованном листе рука идёт вправо: такой лист отражаем, правильный не трогаем."""
+    mid = [c for c in cells if re.fullmatch(r"ivan_sow_b([7-9]|10|11)", c.name)]
+    if sum(c.size[0] - 2 * c.anchor[0] for c in mid) > 0:
+        for c in cells:
+            c.img, c.anchor = c.img[:, ::-1].copy(), (c.size[0] - c.anchor[0], c.anchor[1])
+    return cells
 
 
 def do_year(s, rgb, alpha, cells, msgs):
@@ -651,7 +663,7 @@ class Kin:
 
     @staticmethod
     def pieces(lab, like, least, part=.5):
-        """Куски разметки, которые больше least точек и по цвету наши."""
+        """Куски разметки, которые больше least точек и больше чем на part попадают в like."""
         ids, size = np.unique(lab[lab > 0], return_counts=True)
         return np.isin(lab, [i for i, k in zip(ids, size) if k > least and like[lab == i].mean() > part])
 
@@ -659,7 +671,7 @@ class Kin:
 def layers(cells, msgs, person):
     """Отделяет рубашку, комбинезон и волосы в серые слои, которые игра красит в любой цвет."""
     data, areas = [], dict(shirt=0, pants=0)
-    spare, kin = [], dict(shirt=Kin(), pants=Kin(), hair=Kin())
+    spare, cuffs, kin = [], [], dict(shirt=Kin(), pants=Kin(), hair=Kin())
     for c in cells:
         rgb = c.img[..., :3].astype(np.float32) / 255
         al = c.img[..., 3].astype(np.float32) / 255
@@ -669,9 +681,15 @@ def layers(cells, msgs, person):
         w = {}
         rows = np.where(on.any(1))[0]
         yy = (np.arange(on.shape[0])[:, None] - rows[0]) / max(1, rows[-1] - rows[0])
+        cuff = np.zeros_like(on)
+        if re.match(r"farmer_\w+_b\d", c.name):                # у фермера со спины светлые отвороты у ботинок в тени лиловые, как ткань: их не красим
+            boot = ndi.binary_opening(on & ((h < 30) | (h > 340)) & (sat > .35) & (val < .62) & (yy > .72), iterations=2)
+            if boot.any():
+                pale = (val > .6) & (sat < .17) | (val > .45) & (sat < .27) & (h > 265)
+                cuff = pale & (yy > .66) & (ndi.distance_transform_edt(~boot) < on.shape[0] * .10)
         for key in ("shirt", "pants"):                         # рубашка бывает и оливковой, комбинезон и пыльно-голубым
-            if key == "shirt":
-                core = (h > 47) & (h < 170) & (sat > .16)
+            if key == "shirt":                                 # девочку со спины по оттенку не подгоняем (tone_ref), и рубашка у неё бывает почти жёлтой
+                core = (h > (44 if re.match(r"girl_\w+_b\d", c.name) else 47)) & (h < 170) & (sat > .16)
                 soft = smooth(h, 29, 38) * (1 - smooth(h, 168, 178)) * np.where(h < 47, smooth(sat, .20, .28), smooth(sat, .09, .16))
             else:
                 core = (h > 200) & (h < 291) & (sat > .15 + .04 * (h > 264)) & (val < .82)      # в тени ткань уходит в лиловый
@@ -687,25 +705,26 @@ def layers(cells, msgs, person):
                 kin[key].add(bins, mine & (soft > .3), on & ~mine)
                 spare.append((lab * ((lab > 0) & ~mine & (yy > .34) & (yy < .86)), soft, bins))
             else:                                              # у синего берём и бледные потёртые места, а белые отвороты не трогаем
-                pale = (h > 192) & (h < 296 - 26 * smooth(val, .66, .76)) & (sat > .06) & (val < .86) & on & (low > .5)
+                pale = (h > 192) & (h < 296 - 26 * smooth(val, .66, .76)) & (sat > .06) & (val < .86) & on & (low > .5) & ~cuff
                 lab, _ = ndi.label(pale | core)
                 pale = np.isin(lab, np.setdiff1d(np.unique(lab[core]), [0])) & (ndi.distance_transform_edt(~core) < on.shape[0] / 22)
                 strap = drop_specks((h > 215) & (h < 292) & (sat > .16) & on & (yy > .34) & (yy < .62), total * .0008)
-                core = ndi.binary_closing(core | pale | strap, iterations=max(1, round(on.shape[0] / 110))) & on & ((h > 180) & (h < 312) | (sat < .10) & (val < .7))
+                core = ndi.binary_closing(core | pale | strap, iterations=max(1, round(on.shape[0] / 110))) & on & ((h > 180) & (h < 312) | (sat < .10) & (val < .7)) & ~cuff
                 x = np.maximum(soft, core) * np.exp(-(ndi.distance_transform_edt(~core) / (on.shape[0] / 150)) ** 2)
             x = np.maximum(ndi.gaussian_filter(x, .7), ndi.binary_erosion(core)) * ndi.binary_dilation(core | (x > .1))
             w[key] = x
             areas[key] += (x > .5).sum() / total
         data.append((c, rgb, al, w, (h, sat, val, on, total, yy)))
+        cuffs.append(cuff)
         kin["pants"].add(bins, w["pants"] > .5, on & (w["pants"] < .2))
     # рукав, который лямка отрезала от остальной рубашки, и штанина за черенком лопаты: берём, если таких цветов в ткани больше, чем вне её
     like = {k: kin[k].table() for k in ("shirt", "pants")}
-    for (c, rgb, al, w, (h, sat, val, on, total, yy)), (lab, soft, bins) in zip(data, spare):
+    for (c, rgb, al, w, (h, sat, val, on, total, yy)), (lab, soft, bins), cuff in zip(data, spare, cuffs):
         m = Kin.pieces(lab, like["shirt"][bins], total * .002)
         if m.any():
             w["shirt"] = np.maximum(w["shirt"], ndi.gaussian_filter(soft * m, .7) * ndi.binary_dilation(m))
             w["pants"] = w["pants"] * (1 - w["shirt"])
-        blue = (h > 200) & (h < 300) & (sat > .07) & (val < .84) & on & (yy > .33) & (w["shirt"] < .3)
+        blue = (h > 200) & (h < 300) & (sat > .07) & (val < .84) & on & (yy > .33) & (w["shirt"] < .3) & ~cuff
         lab, _ = ndi.label(ndi.binary_opening(blue & (w["pants"] < .3) & like["pants"][bins]))
         m = Kin.pieces(lab, like["pants"][bins], total * .0025, .7)
         if m.any():
@@ -725,7 +744,8 @@ def layers(cells, msgs, person):
         under = np.zeros_like(on)
         for k in (3 * r, 6 * r, 9 * r, 12 * r):
             under[:-k] |= straw[k:]
-        keep, big = [], max(np.bincount(lab.ravel())[1:], default=0)
+        keep = []
+        floor = .50 if re.match(r"girl_\w+\d$", c.name) else .42                # ниже волосы не начинаются: только у присевшей девочки, а зимой там варежки цвета волос
         for i, where in enumerate(ndi.find_objects(lab), 1):
             m = np.zeros_like(on)
             m[where] = lab[where] == i
@@ -733,17 +753,26 @@ def layers(cells, msgs, person):
             foot = m & ~np.roll(m, -1, 0)
             ring = ndi.binary_dilation(m, iterations=2 * r) & ~ndi.binary_dilation(m, iterations=r)
             air = (ring & ~on).sum() / max(1, ring.sum())                          # прядь торчит наружу, а глаз и лента со всех сторон закрыты
-            ribbon = under[foot].mean() > .6 and air < .12
-            if not ribbon and top < .42 and (size > max(big * .10, total * .008) or size > total * .0018 and air > .15):
+            ribbon = under[foot].mean() > .8 and air < .12 and top < .30              # у ленты .93 и больше, но и под косой бывает .81: лента выше
+            if not ribbon and (top < floor and size > total * .008 or top < .42 and size > total * .0018 and air > .02):
                 keep.append(i)
         core = np.isin(lab, keep)
         heads.append((core, free, brown, r))
         kin["hair"].add(bins, core, free & ~ndi.binary_dilation(core, iterations=2 * r) & ~dark)
     like = kin["hair"].table(1.0)
     for (c, rgb, al, w, (h, sat, val, on, total, yy)), (_, _, bins), (core, free, brown, r) in zip(data, spare, heads):
+        if c.name.startswith("girl_"):                         # косы светлее чёлки, а рука и блики режут их на крошки
+            # берём всё цвета волос ниже лица, что висит в воздухе, а со спины и то, что лежит на одежде. Ниже .56 там бывает нутро лейки.
+            # Куски, которые начинаются дальше .3 роста от волос, - это уже зимние варежки
+            back = re.search(r"_b\d", c.name)
+            lab, _ = ndi.label(ndi.binary_opening(free & like[bins] & (yy > .36) & (yy < (.56 if back else .60))))
+            lab = lab * np.isin(lab, lab[ndi.distance_transform_edt(~core) < on.shape[0] * .3])
+            core = core | Kin.pieces(lab, ndi.binary_dilation(~free if back else ~on, iterations=3 * r), total * .0012, .4)
         near = ndi.distance_transform_edt(~core)
-        # светлые пряди и кончики: того же цвета, что волосы на этом листе, и растут прямо из них
-        lab, _ = ndi.label(core | free & like[bins] & (h < 24) & (val < .76) & (near < on.shape[0] / 12))
+        # светлые пряди и кончики: того же цвета, что волосы на этом листе, и растут прямо из них.
+        # У фермера чёлка касается ресниц: летом далеко не идём, иначе красится глаз. Зимой у виска зажата мехом прядь, до неё иначе не дойти
+        far = 45 if re.match(r"farmer_\w+_f\d+$", c.name) else 12
+        lab, _ = ndi.label(core | free & like[bins] & (h < 24) & (val < .76) & (near < on.shape[0] / far))
         light = np.isin(lab, np.setdiff1d(np.unique(lab[core]), [0]))
         grown = light | ndi.binary_dilation(core | light, iterations=r + 1) & (val < .66) & free & (brown | (val < .4))
         w["hair"] = ndi.gaussian_filter(grown.astype(np.float32), .8) * ndi.binary_dilation(grown)
@@ -865,6 +894,8 @@ SAME = {k: num(f"{k}_{m}_f1") for k, m in (("farmer", "stand"), ("girl", "stand"
 
 def tone_ref(s):
     """Номер листа-образца для этого персонажа или 0."""
+    if re.match(r"(ivan|girl)_\w+_b\d", s["cells"][0]["name"]):       # со спины у Ивана одни тёмные волосы, у девочки шляпа и косы: со светлым лицом их не сравнить
+        return 0
     n = SAME.get(s["cells"][0]["name"].split("_")[0], 0) if s["mode"] == "anim" else 0
     return 0 if n == s["n"] or "!" in s["cells"][0]["name"] else n
 
@@ -940,7 +971,7 @@ def process(s, path, soft=False, ref=None, marks=None):
     elif s["mode"] == "year":
         out = by_marks(s, rgb, alpha, cells, marks) if marks else do_year(s, rgb, alpha, cells, msgs)
     elif s["mode"] == "anim":
-        out = by_marks(s, rgb, alpha, cells, marks) if marks else do_anim(s, rgb, alpha, cells, msgs)
+        out = by_marks(s, rgb, alpha, cells, marks) if marks else to_left(do_anim(s, rgb, alpha, cells, msgs))
         if s["cells"][0]["name"].startswith(PERSON):
             out = layers(out, msgs, True)
     else:

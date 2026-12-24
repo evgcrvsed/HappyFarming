@@ -34,7 +34,9 @@ services:
       retries: 60
 
   app:
-    build: .
+    build:
+      context: .
+      target: app
     restart: unless-stopped
     init: true
     depends_on:

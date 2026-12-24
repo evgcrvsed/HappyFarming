@@ -1,0 +1,53 @@
+# Игра на своём сервере: ставит и обновляет её скрипт ferma.sh. Картинки уже внутри образа, резать их не нужно.
+# Настройки лежат рядом, в файле .env: PORT, DOMAIN.
+name: ferma
+
+services:
+  db:                                    # здесь живут все фермы, том db переживает перезапуски и обновления
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ferma
+      POSTGRES_DB: ferma
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ferma}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ferma -d ferma"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  app:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PGHOST: db
+      PGPASSWORD: ${DB_PASSWORD:-ferma}
+      HTTPS: ${HTTPS:-0}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  https:                                 # только с доменом: сам получает и продлевает бесплатный сертификат
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [app]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:8080
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - https:/data
+
+volumes:
+  db:
+  https:

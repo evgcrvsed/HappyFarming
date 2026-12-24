@@ -18,6 +18,8 @@ interface Balance {
   AWARDS: Record<string, [string, string, number[]]>; TUTORIAL: [string, string, number, number][];
 }
 export const D = B as unknown as Balance;
+/** Улья в старой игре не было, поэтому он здесь, а не в balance.json. Мёд созревает за hours, если цветов вокруг средне. */
+D.ANIMALS.bee = { name: 'Улей', xp: 40, lvl: 2, hours: 24, cost: 400, income: 45, product: 'Мёд', size: [1, 1] };
 
 export type Thing = 'tree' | 'animal' | 'decor' | 'build';
 const TABLES: Record<Thing, Record<string, Info>> = { tree: D.TREES as never, animal: D.ANIMALS as never, decor: D.DECOR as never, build: D.BUILDS as never };

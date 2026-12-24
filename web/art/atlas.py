@@ -266,6 +266,8 @@ def derive(cells):
             add(f"pic_tree_{m[1]}", "fruits", n, f"fruit_{m[1]}_4")
         elif m := re.fullmatch(r"animal_(\w+)_idle_f1", n):
             add(f"pic_animal_{m[1]}", "same", n)
+        elif n == "hive_f":
+            add("pic_animal_bee", "same", n)
         elif m := re.fullmatch(r"decor_(\w+?)(_f)?", n):
             if not m[1].endswith(("_b", "_wings")):
                 add(f"pic_decor_{m[1]}", *(("wings", n, n + "_wings") if n + "_wings" in cells else ("same", n)))

@@ -80,9 +80,9 @@ export class Seasons {
   look(prefix: string, q: number, seed: number): Look | null {
     const { art } = this, i = Math.floor(q), f = q - i, a = this.near(prefix, i), b = f ? this.near(prefix, i + 1) : a;
     if (!a || !b) return null;
-    const key = `${a}|${b}|${a === b ? 0 : f}|${seed}|${art.man.v}|${art.q}`, got = this.made.get(key);
+    const ra = art.rec(a)!, rb = art.rec(b)!, key = [a, b, a === b ? 0 : f, seed, art.file(ra), art.file(rb), ra.f, rb.f, ra.o, rb.o].join('|'), got = this.made.get(key);      // пришёл чужой лист: свои деревья не перерисовываем
     if (got) { got.used = performance.now(); return got.look; }
-    const ra = art.rec(a)!, rb = art.rec(b)!, ta = art.real(a, ra), tb = art.real(b, rb);
+    const ta = art.real(a, ra), tb = art.real(b, rb);
     if (!ta || !tb || this.left <= 0) return null;
     this.left--;
     const A = boxOf(ra), B = boxOf(rb), x0 = Math.floor(Math.min(A.x, B.x) - 1), y0 = Math.floor(Math.min(A.y, B.y) - 1), x1 = Math.ceil(Math.max(A.x + A.w, B.x + B.w) + 1), y1 = Math.ceil(Math.max(A.y + A.h, B.y + B.h) + 1);
@@ -98,6 +98,8 @@ export class Seasons {
     this.made.set(key, { look, used: performance.now() });
     return look;
   }
+  /** Видеокарта забыла собранное: ключи освобождаем, а сами картинки ещё на экране, их потом уберёт gc. */
+  lost() { const all = [...this.made.values()], t = performance.now(); this.made.clear(); all.forEach((m, i) => this.made.set(`old|${t}|${i}`, { look: m.look, used: -Infinity })); }
   /** Выбрасывает давно не нужные картинки. live - те, что сейчас на экране. */
   gc(live: Set<Texture>) {
     const now = performance.now();

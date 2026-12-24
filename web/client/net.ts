@@ -1,5 +1,5 @@
 // Связь с сервером: вход, сохранение, «ферма открыта на другом устройстве».
-import { catchUp, type Game, type Save } from '../shared/game.ts';
+import type { Game, Save } from '../shared/game.ts';
 
 export class ApiError extends Error {
   code: number; data: Record<string, unknown>;
@@ -28,17 +28,27 @@ export async function get(name: string): Promise<any> {
   return answer(r);
 }
 
-export interface Opened { state: Save; now: number; away: number; lease: string; login: string }
+/** news - кто заходил в гости, пока игрока не было. */
+export interface Opened { state: Save; now: number; away: number; lease: string; login: string; news?: { guest: string; helped: number }[] }
+export interface Aided { who: string; act: string; x: number; y: number }
 export type Status = 'ok' | 'saving' | 'offline' | 'taken';
 
-/** Следит за сохранением: раз в несколько секунд при изменениях, сразу после важного, при сворачивании вкладки. */
+/**
+ * Следит за сохранением: раз в несколько секунд при изменениях, сразу после важного, при сворачивании вкладки.
+ * grown - до какого момента по часам сервера выросла ферма. Он идёт только вместе с кадрами игры и уезжает с каждым
+ * сохранением. Вкладка спала, компьютер засыпал, связь пропадала: на первом же ответе сервера видно, сколько не хватает.
+ */
 export class Keeper {
   lease = '';
   status: Status = 'ok';
   onStatus: (s: Status) => void = () => {};
   onTaken: () => void = () => {};
   onReplace: (o: Opened) => void = () => {};      // пришло новое состояние фермы
+  onAway: (sec: number) => void = () => {};       // ферма доросла за время, пока игра спала
   onArt: (v: string) => void = () => {};
+  onTalk: (ev: string, d: unknown) => void = () => {};           // люди на ферме: кто пришёл, что делает
+  onAids: (list: Aided[]) => void = () => {};                    // гости помогли, пока эта вкладка спала
+  more: () => object = () => ({});                               // что ещё приложить к сохранению
   private game: Game | null = null;
   private seq = 0;
   private saved = -1;                              // какой game.dirty уже на сервере
@@ -47,20 +57,26 @@ export class Keeper {
   private retry = 0;
   private es: EventSource | null = null;
   private base = 0; private at = 0;                // время сервера и момент, когда мы его узнали
-  private slept = 0;                               // время сервера, когда вкладку свернули
+  private grown = 0;
 
-  /** Время сервера в секундах. Часам устройства не верим. */
-  now() { return this.base + (performance.now() - this.at) / 1000; }
+  /** Время сервера в секундах. Часам устройства не верим, а этот счётчик у спящего телефона может стоять. */
+  private now() { return this.base + (performance.now() - this.at) / 1000; }
   private clock(t: number) { this.base = t; this.at = performance.now(); }
   private set(s: Status) { if (this.status !== s) { this.status = s; this.onStatus(s); } }
 
-  /** early - запрос, который страница отправила ещё до загрузки игры. */
-  async open(take = true, early?: Promise<Response>): Promise<Opened | null> {
-    const o = await (early ? early.then(answer, () => post('open')) : post('open', take ? {} : { lease: this.lease })) as Opened & { taken?: true };
-    if (o.taken) return null;
-    if (take) { this.lease = o.lease; this.seq = 0; this.listen(); }
-    this.clock(o.now);
+  /** Берёт ферму себе. early - запрос, который страница отправила ещё до загрузки игры. */
+  async open(early?: Promise<Response>): Promise<Opened> {
+    this.es?.close();                                      // иначе «открыта на другом устройстве» пришло бы и нам самим
+    const o = await (early ? early.then(answer, () => post('open')) : post('open')) as Opened;
+    this.lease = o.lease; this.seq = 0; this.listen();
+    this.clock(o.now); this.grown = o.now;
     return o;
+  }
+  /** Доращивает ферму до времени t, если она отстала. */
+  private credit(t: number) {
+    const lag = t - this.grown;
+    if (!this.game || this.status === 'taken' || lag < 2) return;
+    this.grown = t; this.game.skip(lag); this.onAway(lag);
   }
   attach(g: Game) { this.game = g; this.saved = g.dirty; this.last = performance.now(); this.set('ok'); }
 
@@ -72,12 +88,14 @@ export class Keeper {
     const art = (e: MessageEvent) => { const v = JSON.parse(e.data).art || JSON.parse(e.data).v; if (v) this.onArt(v); };
     es.addEventListener('hello', art);
     es.addEventListener('art', art);
+    for (const t of ['hello', 'people', 'word', 'farm', 'help']) es.addEventListener(t, e => this.onTalk(t, JSON.parse(e.data)));
   }
   private lost() { this.es?.close(); this.set('taken'); this.onTaken(); }
 
-  /** Вызывается каждый кадр. */
-  tick() {
+  /** Вызывается каждый кадр: правила только что прожили dt секунд. */
+  tick(dt: number) {
     const g = this.game, t = performance.now();
+    this.grown += dt;
     if (!g || this.status === 'taken' || this.busy || document.hidden || t < this.retry) return;
     const age = t - this.last;
     if (g.dirty !== this.saved && age > 3000 || age > 30000) this.save().catch(() => {});
@@ -85,24 +103,26 @@ export class Keeper {
   get clean() { return !this.game || this.game.dirty === this.saved; }
 
   async save(final = false): Promise<void> {
-    if (this.busy) { await this.busy; if (this.clean && !final) return; }
+    while (this.busy) { await this.busy; if (this.clean && !final) return; }
     const g = this.game;
     if (!g || this.status === 'taken') return;
-    const mark = g.dirty, state = g.dump();
+    const mark = g.dirty, state = g.dump(), grown = this.grown;
     this.busy = (async () => {
       this.set('saving');
       try {
-        const r = await post('save', { lease: this.lease, seq: ++this.seq, state, final }, 12000);
+        const r = await post('save', { lease: this.lease, seq: ++this.seq, state, grown, final, ...this.more() }, 12000);
         this.saved = mark;
         this.last = performance.now();
-        if (r.now) this.clock(r.now);
         this.set('ok');
+        if (r.now) { this.clock(r.now); this.credit(r.now); }
+        if (r.aids) this.onAids(r.aids);
       } catch (e) {
         const x = e as ApiError;
+        this.retry = performance.now() + 4000;
         if (x.data?.taken) this.lost();
-        else if (x.data?.stale) { const o = await this.open(); if (o) this.onReplace(o); }
+        else if (x.data?.stale) this.onReplace(await this.open());
         else if (x.code === 401) location.reload();
-        else { this.retry = performance.now() + 4000; this.set('offline'); }
+        else this.set('offline');
         throw e;
       } finally { this.busy = null; }
     })();
@@ -111,27 +131,19 @@ export class Keeper {
   /** Прощальный запрос: вкладку сворачивают или закрывают, ждать ответа некогда. */
   farewell() {
     const g = this.game;
-    this.slept = this.now();
     if (!g || this.status === 'taken' || this.clean) return;
-    const mark = g.dirty, body = JSON.stringify({ lease: this.lease, seq: ++this.seq, state: g.dump() });
+    const mark = g.dirty, body = JSON.stringify({ lease: this.lease, seq: ++this.seq, state: g.dump(), grown: this.grown, ...this.more() });
     fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }).then(r => { if (r.ok) this.saved = mark; }).catch(() => {});
   }
-  /** Вкладка проснулась. Пока она спала, игра считалась закрытой. */
+  /** Игру свернули или снова открыли: другие игроки увидят, что меня пока нет. */
+  away(on: boolean) { if (this.game && this.status !== 'taken') fetch('/api/away', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lease: this.lease, on }), keepalive: true }).catch(() => {}); }
+  /** Вкладка проснулась. Пока она спала, игра считалась закрытой: сохраняемся, и сервер говорит, сколько прошло и наша ли ещё ферма. */
   async wake(): Promise<void> {
     if (!this.game || this.status === 'taken') return;
     if (this.es?.readyState === EventSource.CLOSED) this.listen();
-    let o: Opened | null;
-    try { o = await this.open(false); } catch (e) { if ((e as ApiError).code === 401) location.reload(); this.set('offline'); this.localCatchUp(this.slept + (this.now() - this.slept)); return; }
-    if (!o) return this.lost();
-    if (this.clean) this.onReplace(o);
-    else { this.localCatchUp(o.now); this.save().catch(() => {}); }            // последнее не успело сохраниться: доращиваем у себя
+    try { await this.save(true); } catch { if (this.status === 'offline') { this.last = -Infinity; this.credit(this.now()); } }      // связи нет: растим по своим часам, остальное добавит первый ответ сервера
   }
-  private localCatchUp(now: number) {
-    const g = this.game!, s = g.dump(), from = this.slept || now;
-    s.time = from;
-    const away = catchUp(s, now);
-    this.onReplace({ state: s, now, away, lease: this.lease, login: '' });
-    g.dirty++;
-  }
+  /** Страницу покидают: связь закрываем сами, иначе браузер может держать её ещё долго и для друзей игрок так и останется на ферме. Вернутся назад - wake откроет снова. */
+  part() { this.es?.close(); }
   stop() { this.es?.close(); this.game = null; }
 }

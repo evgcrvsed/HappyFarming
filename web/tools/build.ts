@@ -1,6 +1,6 @@
 // Собирает страницу: node tools/build.ts [куда]. Имена файлов содержат хеш, поэтому браузер держит их в кэше вечно.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, type Metafile, type Plugin } from 'esbuild';
@@ -19,9 +19,10 @@ const common = {
   absWorkingDir: ROOT, bundle: true, minify: true, outdir: OUT, publicPath: '/', metafile: true, logLevel: 'warning' as const, target: ['chrome111', 'safari16.4', 'firefox115'], charset: 'utf8' as const,
   entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', assetNames: '[name]-[hash]', loader: { '.woff2': 'file' as const }, define: { SOUNDS: JSON.stringify(sounds) }, legalComments: 'none' as const,
 };
-const names: Record<string, string> = {}, sizes: string[] = [];
+const names: Record<string, string> = {}, sizes: string[] = [], used = new Set<string>();
 async function make(entry: string, format: 'esm' | 'iife', plugins: Plugin[] = []) {
   const meta = (await build({ ...common, format, plugins, entryPoints: [`client/${entry}`] })).metafile as Metafile;
+  for (const f of Object.keys(meta.inputs)) { const m = /^.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(f); if (m) used.add(m[0]); }
   for (const [file, o] of Object.entries(meta.outputs)) {
     const url = '/' + path.basename(file);
     if (o.entryPoint) names[entry.replace('.ts', '.js')] = url;
@@ -39,4 +40,9 @@ for (const page of ['index', 'art', 'sounds']) {
   const html = readFileSync(at('client', page + '.html'), 'utf8').replace(/%([\w.-]+)%/g, (_, k) => { if (!names[k]) throw new Error('не собрано: ' + k); return names[k]; });
   writeFileSync(path.join(OUT, page + '.html'), html);
 }
+// Чужой код и шрифт внутри сборки едут вместе со своими лицензиями: /licenses.txt
+writeFileSync(path.join(OUT, 'licenses.txt'), [...used].sort().map(dir => {
+  const p = path.resolve(ROOT, dir), about = JSON.parse(readFileSync(path.join(p, 'package.json'), 'utf8')) as { name: string; version: string; license?: string }, file = readdirSync(p).find(f => /^licen[cs]e/i.test(f));
+  return `${about.name} ${about.version} (${about.license ?? 'см. ниже'})\n\n${file ? readFileSync(path.join(p, file), 'utf8').trim() : ''}`;
+}).join(`\n\n${'='.repeat(78)}\n\n`) + '\n');
 console.log('собрано:', sizes.join(', '));

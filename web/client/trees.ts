@@ -17,7 +17,7 @@ export class Tree {
   rec: Rec | undefined;                                       // летний рисунок: по нему размеры и попадание пальцем
   kx = 1; ky = 1; dir = 1;
   readonly name: string; readonly phase: number;
-  private w: World; private x = 0; private y = 0; private shift: number; private seed: number; private amp: number; private low: number;
+  private w: World; private x = 0; private y = 0; private shift: number; private seed: number; private amp: number; private low = 0;
   private leaves = new Leaves(); private old: Leaves | null = null; private fade = 0;
   private real = false; private q = -1; private bent: Leaves | null = null;
   private young: Pic | null = null; private age = 99;
@@ -28,13 +28,20 @@ export class Tree {
     this.w = w; this.name = name; this.dir = dir; this.kx = this.ky = size; this.phase = id; this.seed = id < .5 ? 0 : 1;
     this.shift = (id * 7 % 1 - .5) * .9;
     this.amp = STIFF[name] ?? 1;
-    this.rec = w.art.has(name + '_y6') ? w.art.rec(name + '_y6') : undefined;
-    this.low = this.rec?.crown ?? 0;
     this.shade = w.shadow(shadow, shadow * .42, .34);
     this.box.addChild(this.leaves); w.things.addChild(this.box); w.trees.add(this);
-    this.place(x, y, z);
-    (this.rec?.spots ?? []).forEach(([sx, sy], i) => { const r = hash(i, Math.round(id * 1e4), 3); this.fruit.push({ p: null as never, x: sx, y: sy, from: .06 + .4 * r, late: .02 + .1 * hash(i, Math.round(id * 1e4), 4), n: 0, size: .9 + .2 * r }); });
+    this.place(x, y, z); this.measure();
   }
+  /** Высота ствола и места для плодов берутся из летнего рисунка. */
+  private measure() {
+    const { w: { art }, name } = this, id = Math.round(this.phase * 1e4);
+    this.rec = art.has(name + '_y6') ? art.rec(name + '_y6') : undefined;
+    this.low = this.rec?.crown ?? 0;
+    for (const f of this.fruit) f.p?.destroy();
+    this.fruit = (this.rec?.spots ?? []).map(([x, y], i) => { const r = hash(i, id, 3); return { p: null as never, x, y, from: .06 + .4 * r, late: .02 + .1 * hash(i, id, 4), n: 0, size: .9 + .2 * r }; });
+  }
+  /** Собрать рисунок заново: видеокарта его потеряла или художник прислал новый (fresh). Прежний виден, пока новый не готов. */
+  again(fresh = false) { this.q = -1; if (fresh) this.measure(); }
   place(x: number, y: number, z: number) { this.x = x; this.y = y; this.box.position.set(x, y); this.box.zIndex = z; this.shade.position.set(x + 5, y - 2); }
   /** Только что посадили: саженец на глазах вырастает в дерево. */
   born() { if (this.w.art.has(this.name + '_a1')) this.age = 0; }

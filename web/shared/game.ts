@@ -1,16 +1,16 @@
 // Правила игры без графики: деньги, опыт, действия, соседи. Перенос main.py один в один.
 // Игра сообщает интерфейсу о событиях через on(): всплывающие надписи, звуки, изменения на ферме.
 import { D, dia, info, itemName, itemPrice, neighbourCount, xpNeed, type Thing } from './data.ts';
-import { Farm, neighbourFarm, neighbourLevel, starter, turned, type Obj, type Row } from './farm.ts';
+import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
 export interface NbState { t: number; shoo: number; water: number; fert: number; pet: number }
 export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean }
-/** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game). */
-export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string }
+/** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму. */
+export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean }
 export interface Helper {
-  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean;
+  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; love: number;
   crop: string;                // 'same' - то же, что росло, иначе культура
   area: [number, number][] | null;   // обведённые грядки, null - вся ферма
   keep: number;                // сколько монет не трогать
@@ -18,7 +18,7 @@ export interface Helper {
 export interface Save {
   schema: number; gold: number; gems: number; level: number; xp: number; fuel: number; fuel_t: number; hours: number; awards: Record<string, number>; orders: Order[];
   inbox: [string, string][]; wish: string; next_gift: number; nb: Record<string, NbState>; pet_fed: number; tut: number; tut_base: number; bonus_day: string; look: Look; opts: Opts;
-  stats: Record<string, number>; items: Record<string, number>; things: Record<string, number>; recipes: string[]; tractors: string[]; time: number; farm: { size: number; objs: Row[] };
+  stats: Record<string, number>; items: Record<string, number>; things: Record<string, number>; recipes: string[]; tractors: string[]; time: number; farm: FarmDump;
   helper: Helper; seed: string; seen: string[];
 }
 export const SCHEMA = 2;
@@ -35,15 +35,36 @@ export type Ev =
   | { t: 'tut'; done: number }
   | { t: 'award'; id: string; tier: number }
   | { t: 'size' }
+  | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
 
-export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100 });
+export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100, love: 1 });
+/** За столько секунд работы без ласки любовь Ивана падает со 100% до нуля. */
+const LOVE_SEC = 3600;
+
+/** На сколько полуклеток вокруг себя пугало прогоняет ворон и жаб: три грядки. */
+export const SCARE = 6;
+type Spot = { cx: number; cy: number };
+export const scares = (by: Spot, o: Spot) => Math.hypot(by.cx - o.cx, by.cy - o.cy) <= SCARE;
+/** Ближайшее пугало, которое прикрывает это место. */
+function scarer(f: Farm, o: Obj): Obj | undefined {
+  let best: Obj | undefined, d = Infinity;
+  for (const q of f.objs) if (q.id === 'scarecrow' && scares(q, o)) { const r = Math.hypot(q.cx - o.cx, q.cy - o.cy); if (r < d) { d = r; best = q; } }
+  return best;
+}
+
+/** Раз в столько игровых часов пчёлы одного улья удобряют одну цветущую грядку. */
+const POLLEN_HOURS = 1;
+/** Чем пчела может помочь: грядка в цвету растёт и ещё не удобрена. */
+const thirsty = (o: Obj) => o.growing && !o.fert && o.blooms;
+/** Голос животного. Своего крика у улья нет, пчёлы жужжат. */
+const voice = (id: string) => id === 'bee' ? 'bee' : 'animal_' + id;
 
 export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: 60, sound: true, music: true, nature: true, evening: true, season: 'summer' }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
+    opts: { speed: 60, sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
   };
 }
 
@@ -54,12 +75,21 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   out.opts = { ...n.opts, ...d.opts };
   out.look = { ...n.look, ...d.look };
   out.helper = { ...n.helper, ...d.helper };
+  if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   out.time = typeof d.time === 'number' ? d.time : now;
   Farm.load(out.farm);                         // проверка, что ферма читается
   return out;
 }
 
-export interface Visit { name: string; farm: Farm; level: number; st: NbState }
+/** real - это настоящий игрок: ферма растёт с его скоростью, а пока его нет в игре (live), созревшее ждёт. */
+export interface Visit { name: string; farm: Farm; level: number; st: NbState; real?: { speed: number; live: boolean } }
+/** Ферма другого игрока, какой её прислал сервер. */
+export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean }
+/** Чем гость помогает на грядке. */
+export type Aid = 'shoo' | 'water' | 'fert';
+export const isAid = (a: unknown): a is Aid => a === 'shoo' || a === 'water' || a === 'fert';
+const needs = (o: Obj | undefined, act: Aid): o is Obj => !!o && (act === 'shoo' ? !!o.pest : o.growing && (act === 'water' ? o.wet <= 0 : !o.fert));
+function aid(f: Farm, o: Obj, act: Aid) { if (act === 'shoo') o.pest = ''; else if (act === 'water') f.water(o); else f.fertilize(o); }
 
 export class Game {
   s: Save;
@@ -67,8 +97,14 @@ export class Game {
   visit: Visit | null = null;
   dirty = 0;                                   // растёт при каждом изменении, по нему сохраняем
   on: (e: Ev) => void = () => {};
+  /** Что изменилось дома, даже если сам игрок сейчас в гостях: это пересылают тем, кто пришёл к нему на ферму. */
+  echo: ((e: Ev | { t: 'gone'; x: number; y: number }) => void) | null = null;
   rnd: () => number = Math.random;
   private pestT = 30;
+  private scared = new Map<Obj, number>();     // кого заметило пугало и через сколько секунд прогонит
+  private scareT = 0;
+  private pollen = POLLEN_HOURS;
+  private flight: { o: Obj; t: number } | null = null;                       // к какой грядке летит пчела и через сколько секунд сядет
 
   constructor(s: Save) {
     this.s = s;
@@ -82,7 +118,13 @@ export class Game {
   private touch() { this.dirty++; }
   private far = false;                         // дело идёт дома, а игрок в гостях
   /** Чего не видно и не слышно, пока игрок в гостях: дома Иван работает дальше, но на поле соседа этого быть не должно. */
-  private emit(e: Ev) { if (!this.far || e.t !== 'obj' && e.t !== 'fx' && e.t !== 'float' && e.t !== 'gain' && e.t !== 'coins' && !(e.t === 'sound' && e.x !== undefined)) this.on(e); }
+  private emit(e: Ev) {
+    const place = e.t === 'obj' || e.t === 'fx' || e.t === 'float' || e.t === 'gain' || e.t === 'coins' || e.t === 'sound' && e.x !== undefined;
+    if (place && this.far === !!this.visit) this.echo?.(e);
+    if (!place || !this.far) this.on(e);
+  }
+  /** Делает что-то дома, даже если игрок в гостях. */
+  private athome<T>(fn: () => T): T { const was = this.far; this.far = !!this.visit; try { return fn(); } finally { this.far = was; } }
   toast(msg: string, bad = false) { this.emit({ t: 'toast', msg, bad }); }
   fail(msg: string): false { this.toast(msg, true); this.sound('error'); return false; }
   sound(id: string, x?: number, y?: number) { this.emit({ t: 'sound', id, x, y }); }
@@ -177,9 +219,7 @@ export class Game {
 
   /** Делает дело. home - работа на своей ферме, даже если игрок сейчас в гостях (Помощник и трактор). */
   perform(act: Act, x: number, y: number, arg?: string | null, home = false): boolean {
-    const was = this.far;
-    this.far = home && !!this.visit;
-    try { return this.work(act, x, y, arg, home); } finally { this.far = was; }
+    return home ? this.athome(() => this.work(act, x, y, arg, home)) : this.work(act, x, y, arg, home);
   }
   private work(act: Act, x: number, y: number, arg: string | null | undefined, home: boolean): boolean {
     const farm = home ? this.home : this.farm, o = farm.at(x, y);
@@ -249,7 +289,7 @@ export class Game {
       this.emit({ t: 'fx', kind: 'collect', x: cx, y: cy, id: o!.id });
       this.changed(o!);
       this.sound(o!.kind === 'tree' ? 'fruit' : 'pick', cx, cy);
-      if (o!.kind === 'animal') this.sound('animal_' + o!.id, cx, cy);
+      if (o!.kind === 'animal') this.sound(voice(o!.id), cx, cy);
       this.addXp(xp);
       return true;
     } else if (act === 'care') {
@@ -257,9 +297,9 @@ export class Game {
       o!.age = Math.min(o!.hours, o!.age + o!.hours * .1);
       this.changed(o!);
       this.emit({ t: 'fx', kind: o!.kind === 'tree' ? 'water' : 'love', x: cx, y: cy, id: o!.id });
-      this.float(cx, cy, 'Спасибо! +1 опыт', 'love');
+      this.float(cx, cy, o!.id === 'bee' ? 'Ж-ж-ж! +1 опыт' : 'Спасибо! +1 опыт', 'love');
       this.sound(o!.kind === 'tree' ? 'water' : 'stroke', cx, cy);
-      if (o!.kind === 'animal') this.sound('animal_' + o!.id, cx, cy);
+      if (o!.kind === 'animal') this.sound(voice(o!.id), cx, cy);
       this.addXp(1);
     } else if (act === 'shoo') {
       const pest = o!.pest;
@@ -290,7 +330,7 @@ export class Game {
   }
   goVisit(name: string) {
     const farm = neighbourFarm(name, this.s.level), st = this.nbState(name);
-    const plots = farm.objs.filter(o => o.kind === 'plot');
+    const all = farm.objs.filter(o => o.kind === 'plot'), open = all.filter(o => !scarer(farm, o)), plots = open.length < st.shoo ? all : open;
     for (let i = 0; i < Math.min(st.shoo, plots.length); i++) {
       const j = i + Math.floor(this.rnd() * (plots.length - i));
       [plots[i], plots[j]] = [plots[j], plots[i]];
@@ -298,6 +338,24 @@ export class Game {
     }
     this.visit = { name, farm, level: neighbourLevel(name, this.s.level), st };
     this.touch();
+  }
+  /** В гости к настоящему игроку. Отметки о помощи ему свои, чтобы не спутать с соседом, которого зовут так же. */
+  goPlayer(p: Player) {
+    this.visit = { name: p.login, farm: Farm.load(p.farm), level: p.level, st: this.nbState('@' + p.login), real: { speed: p.speed, live: p.live } };
+    this.touch();
+  }
+  /** Гость помог на моей ферме. */
+  helped(act: Aid, x: number, y: number): boolean {
+    const o = this.home.at(x, y);
+    if (!needs(o, act)) return false;
+    this.athome(() => {
+      const pest = o.pest;
+      aid(this.home, o, act); this.changed(o);
+      this.emit({ t: 'fx', kind: act, x: o.cx, y: o.cy, id: pest });
+      this.sound({ shoo: 'shoo', water: 'water', fert: 'sow' }[act], o.cx, o.cy);
+    });
+    this.touch();
+    return true;
   }
   goHome() { this.visit = null; }
   visitAct(o: Obj | undefined): Act | null {
@@ -307,11 +365,12 @@ export class Game {
   }
   private helpNeighbour(act: Act, o: Obj, cx: number, cy: number): boolean {
     const v = this.visit!;
-    if (act !== 'shoo' && act !== 'water' && act !== 'fert' || v.st[act] < 1) return false;
+    if (!isAid(act) || v.st[act] < 1) return false;
     v.st[act]--;
-    if (act === 'shoo') { this.emit({ t: 'fx', kind: 'shoo', x: cx, y: cy, id: o.pest }); this.sound(o.pest, cx, cy); o.pest = ''; }
-    else if (act === 'water') { v.farm.water(o); this.emit({ t: 'fx', kind: 'water', x: cx, y: cy }); }
-    else { v.farm.fertilize(o); this.emit({ t: 'fx', kind: 'fert', x: cx, y: cy }); }
+    this.emit({ t: 'fx', kind: act, x: cx, y: cy, id: o.pest });
+    if (act === 'shoo') this.sound(o.pest, cx, cy);
+    aid(v.farm, o, act);
+    if (v.real) this.emit({ t: 'help', act, x: o.x, y: o.y });
     this.changed(o);
     this.sound({ shoo: 'shoo', water: 'water', fert: 'sow' }[act], cx, cy);
     this.helpReward(cx, cy, 5);
@@ -346,9 +405,25 @@ export class Game {
     this.sound('purr', x, y);
   }
 
+  /** Погладить Ивана: любовь растёт, а вместе с ней и скорость работы. */
+  petIvan(x: number, y: number) {
+    const h = this.s.helper, full = h.love >= .995;
+    h.love = Math.min(1, h.love + .1);
+    this.float(x, y, full ? this.pick(['Мур!', 'Приятно!', 'Спасибо, друг!']) : `Любовь ${Math.round(h.love * 100)}%`, 'love');
+    this.sound('stroke', x, y);
+    this.touch();
+  }
+  /** С какой скоростью Иван работает: при полной любви в полную силу, на нуле в десять раз медленнее. */
+  get ivanPace() { return .1 + .9 * this.s.helper.love; }
+
   // ------------------------------------------------------------ время
   /** Прошло dt настоящих секунд при открытой игре. */
   update(dt: number) {
+    const v = this.visit;
+    if (v?.real) v.farm.advance(dt / 3600 * v.real.speed, !v.real.live);
+    this.athome(() => this.live(dt));
+  }
+  private live(dt: number) {
     const s = this.s, dh = dt / 3600 * s.opts.speed;
     s.hours += dh;
     this.home.advance(dh);
@@ -372,10 +447,65 @@ export class Game {
       if (plots.length >= 4 && plots.filter(o => o.pest).length < 3) {
         const o = this.pick(plots);
         o.pest = this.pick(['crow', 'toad']);
-        if (!this.visit) this.changed(o);
+        if (scarer(this.home, o)) this.scared.set(o, 2 + this.rnd());          // даём долететь: так видно, что пугало работает
+        this.changed(o);
         this.touch();
       }
     }
+    this.scare(dt);
+    this.bees(dt, dh);
+    if (s.level > 1 && !s.seen.includes('bee')) {                              // первый улей дарит Иван
+      s.seen.push('bee'); s.inbox.push(['animal/bee', 'Иван']);
+      this.toast('Иван подарил тебе улей! Он в подарках'); this.sound('notify'); this.touch(); this.emit({ t: 'money' });
+    }
+    const h = s.helper;
+    if (h.on) h.love = Math.max(0, h.love - dt / LOVE_SEC);
+  }
+  /** Пчёлы сами удобряют грядки в цвету, по одной. */
+  private bees(dt: number, dh: number) {
+    const f = this.home;
+    if (this.flight) {
+      const { o } = this.flight;
+      if ((this.flight.t -= dt) > 0) return;
+      this.flight = null;
+      if (f.at(o.x, o.y) !== o || !thirsty(o)) return;
+      f.fertilize(o); this.touch(); this.changed(o);
+      this.emit({ t: 'fx', kind: 'pollen', x: o.cx, y: o.cy });
+      this.float(o.cx, o.cy, 'Удобрено', 'item');
+      return;
+    }
+    if (!f.hives || (this.pollen -= dh * f.hives) > 0) return;
+    this.pollen = POLLEN_HOURS;
+    const list = f.objs.filter(thirsty);
+    if (!list.length) return;
+    const o = this.pick(list);
+    this.flight = { o, t: 4 };
+    this.emit({ t: 'fx', kind: 'bee', x: o.cx, y: o.cy });
+  }
+  /** Пугало замечает ворон и жаб рядом с собой и прогоняет их. */
+  private scare(dt: number) {
+    const f = this.home;
+    for (const [o, t] of this.scared) {
+      if (t > dt && o.pest) { this.scared.set(o, t - dt); continue; }
+      this.scared.delete(o);
+      const by = o.pest && f.at(o.x, o.y) === o && scarer(f, o), pest = o.pest;
+      if (!by) continue;
+      o.pest = ''; this.touch(); this.changed(o);
+      this.emit({ t: 'fx', kind: 'scare', x: by.cx, y: by.cy, id: pest });
+      this.float(by.cx, by.cy, 'Кыш!', 'item');
+      this.sound('shoo', by.cx, by.cy); this.sound(pest, o.cx, o.cy);
+    }
+    if ((this.scareT -= dt) > 0) return;
+    this.scareT = .5;
+    for (const o of f.objs) if (o.pest && !this.scared.has(o) && scarer(f, o)) this.scared.set(o, .5 + this.rnd() * .7);
+  }
+
+  /** Время, которое прошло мимо игры: вкладка спала или компьютер засыпал. Ферма растёт так же, как при закрытой игре. */
+  skip(sec: number) {
+    const s = this.s, t = s.fuel_t + sec;
+    this.athome(() => { for (const o of passed(s, this.home, sec)) this.changed(o); });
+    s.fuel = Math.min(D.FUEL_MAX, s.fuel + Math.floor(t / D.FUEL_REGEN_SEC)); s.fuel_t = t % D.FUEL_REGEN_SEC;
+    this.touch(); this.emit({ t: 'money' });
   }
 
   // ------------------------------------------------------------ покупки и расстановка
@@ -396,14 +526,14 @@ export class Game {
     this.changed(o, 'add');
     this.emit({ t: 'fx', kind: 'place', x: o.cx, y: o.cy });
     this.sound('place', o.cx, o.cy);
-    if (kind === 'animal') this.sound('animal_' + id, o.cx, o.cy);
+    if (kind === 'animal') this.sound(voice(id), o.cx, o.cy);
     this.count(kind);
     return o;
   }
   move(o: Obj, x: number, y: number, rot: number): boolean {
     const turn = (rot - o.rot) % 2 !== 0, w = turn ? o.h : o.w, h = turn ? o.w : o.h;
     if (!this.home.free(x, y, w, h, o)) return this.fail('Сюда не поставить');
-    this.home.remove(o);
+    this.home.remove(o); this.echo?.({ t: 'gone', x: o.x, y: o.y });
     this.assigned(o, x, y);
     Object.assign(o, { x, y, w, h, rot });
     this.home.add(o);
@@ -552,15 +682,32 @@ export class Game {
   }
 }
 
-/** Сколько прошло, пока игра была закрыта: ферма растёт, на ускоренном времени созревшее ждёт. Возвращает секунды отсутствия. */
-export function catchUp(s: Save, now: number): number {
-  const away = Math.max(0, now - s.time), dh = away / 3600 * s.opts.speed, f = Farm.load(s.farm);
+/** Прошло sec секунд без игры: ферма растёт, на ускоренном времени созревшее ждёт. Возвращает грядки, где побывали пчёлы или пугало прогнало вредителей. */
+function passed(s: Save, f: Farm, sec: number): Obj[] {
+  const dh = sec / 3600 * s.opts.speed, free = f.objs.filter(o => o.pest && scarer(f, o));
+  for (const o of free) o.pest = '';
+  for (const o of f.objs.filter(thirsty).slice(0, Math.floor(dh * f.hives / POLLEN_HOURS))) { f.fertilize(o); free.push(o); }
   f.advance(dh, s.opts.speed > 1);
-  s.farm = f.dump();
   s.hours += dh;
+  return free;
+}
+/** Доращивает сохранение до нынешнего времени. Возвращает секунды отсутствия. */
+export function catchUp(s: Save, now: number): number {
+  const away = Math.max(0, now - s.time), f = Farm.load(s.farm);
+  passed(s, f, away);
   s.fuel = Math.min(D.FUEL_MAX, s.fuel + Math.floor(away / D.FUEL_REGEN_SEC));
+  s.farm = f.dump();
   s.time = now;
   return away;
+}
+
+/** Гость помог, пока хозяина не было в игре: правим сохранение. s уже дорощено до нынешнего времени. */
+export function helpSaved(s: Save, act: Aid, x: number, y: number): boolean {
+  const f = Farm.load(s.farm), o = f.at(x, y);
+  if (!needs(o, act)) return false;
+  aid(f, o, act);
+  s.farm = f.dump();
+  return true;
 }
 
 // ------------------------------------------------------------ Помощник
@@ -576,7 +723,7 @@ export function nextChore(g: Game, at: { x: number; y: number }, busy: (o: Obj) 
     if (h.harvest && o.ready) {
       act = o.kind === 'plot' ? 'harvest' : 'collect';
       if (o.kind === 'plot') urgent = (o.hours * 2 - o.age) / o.hours;             // доля срока до засыхания
-    } else if (h.shoo && o.pest) act = 'shoo';
+    } else if (h.shoo && o.pest && !scarer(g.home, o)) act = 'shoo';               // возле пугала справится оно само
     else if (h.water && g.can('water', o, o.x, o.y, g.home)) act = 'water';
     else if (o.kind === 'plot') {
       const crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level ? c.cost : 0;
@@ -589,6 +736,11 @@ export function nextChore(g: Game, at: { x: number; y: number }, busy: (o: Obj) 
     if (score < bestScore) { bestScore = score; best = { act, x: o.x, y: o.y, arg }; }
   }
   return best;
+}
+/** Не залезет ли Помощник этим делом в запас игрока: пока он шёл, игрок мог потратить монеты сам. */
+export function withinLimit(g: Game, c: Chore): boolean {
+  const price = c.act === 'dig' ? D.DIG_COST : c.act === 'sow' && c.arg ? D.CROPS[c.arg].cost : 0;
+  return !price || g.s.gold - price >= g.s.helper.keep;
 }
 /** Почему Помощник стоит без дела, хотя грядки просят работы. */
 export function helperStuck(g: Game): string {

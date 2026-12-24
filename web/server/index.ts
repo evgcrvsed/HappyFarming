@@ -8,6 +8,7 @@ import { brotliCompress, constants, gunzip, gzip } from 'node:zlib';
 import * as auth from './auth.ts';
 import * as db from './db.ts';
 import * as farms from './farms.ts';
+import * as guests from './guests.ts';
 
 const PORT = Number(process.env.PORT || 8080), DIST = process.env.DIST || '/app/dist', ART = process.env.ART || '/art';
 const br = promisify(brotliCompress), gz = promisify(gzip), ungz = promisify(gunzip);
@@ -112,6 +113,8 @@ async function json(req: IncomingMessage, res: ServerResponse, data: unknown, co
 }
 const human = (s: number) => s >= 90 ? `${Math.ceil(s / 60)} мин` : `${s} с`;
 
+/** Все игроки за Docker видны с одного адреса, поэтому на адрес предел большой, а главный предел на логин. */
+const MANY = 600;
 async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) {
   const b = await body(req, 5000), login = String(b.login ?? ''), pass = b.password, key = 'l:' + db.loginKey(login), addr = 'a:' + req.socket.remoteAddress;
   const wait = auth.mustWait(key, addr);
@@ -121,16 +124,18 @@ async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) 
     const bad = auth.badLogin(login) || auth.badPassword(pass);
     if (bad) throw new Refuse(400, bad);
     user = await db.addUser(login, await auth.hashPassword(pass as string));
-    if (!user) { auth.failed(addr, 60); throw new Refuse(409, 'Такой логин уже занят'); }
+    if (!user) { auth.failed(addr, MANY); throw new Refuse(409, 'Такой логин уже занят'); }
     console.log('новый игрок:', user.login);
   } else {
+    // попытку засчитываем до проверки: иначе сотня одновременных запросов проскочит разом. Верный пароль её снимает
+    auth.failed(key, 6); auth.failed(addr, MANY);
     user = await db.userByLogin(login);
     // хеш считаем и для несуществующего логина, чтобы по времени ответа нельзя было узнать, есть ли он
     const ok = await auth.checkPassword(String(pass ?? '').slice(0, 200), user?.pass_hash || DUMMY);
-    if (!user || !ok) { auth.failed(key, 6); auth.failed(addr, 60); throw new Refuse(401, 'Неверный логин или пароль'); }
-    auth.succeeded(key);
+    if (!user || !ok) throw new Refuse(401, 'Неверный логин или пароль');
+    auth.succeeded(key); auth.succeeded(addr);
   }
-  res.setHeader('Set-Cookie', auth.cookie(await auth.startSession(user.id)));
+  res.setHeader('Set-Cookie', auth.cookie(await auth.startSession(user.id), req.headers['x-forwarded-proto']));
   await json(req, res, { login: user.login });
 }
 let DUMMY = '';
@@ -140,19 +145,23 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     const o = req.headers.origin;                                    // чужая страница не должна отправлять запросы от имени игрока
     if (o && new URL(o).host !== req.headers.host) throw new Refuse(403, 'чужая страница');
     if (name === 'register' || name === 'login') return enter(req, res, name === 'register');
-    if (name === 'logout') { await auth.endSession(req.headers.cookie); res.setHeader('Set-Cookie', auth.cookie('', 0)); return json(req, res, {}); }
+    if (name === 'logout') { await auth.endSession(req.headers.cookie); res.setHeader('Set-Cookie', auth.cookie('', req.headers['x-forwarded-proto'], 0)); return json(req, res, {}); }
   }
   const who = await auth.whoIs(req.headers.cookie);
   if (name === 'me') return json(req, res, who ? { login: who.login } : {});
   if (!who) throw new Refuse(401, 'Нужно войти');
   if (req.method === 'POST') {
     const b = await body(req);
-    if (name === 'open') return json(req, res, { ...await farms.open(who.id, typeof b.lease === 'string' && b.lease ? b.lease : undefined), login: who.login });
+    if (name === 'open') return json(req, res, { ...await farms.open(who, typeof b.lease === 'string' && b.lease ? b.lease : undefined), login: who.login });
     if (name === 'save') {
       const r = await farms.save(who.id, b as never);
       if ('bad' in r) console.error('не сохранено:', who.login, r.bad);
       return json(req, res, r, 'bad' in r ? 400 : 'taken' in r || 'stale' in r ? 409 : 200);
     }
+    if (name === 'visit') return json(req, res, await guests.visit(who, b));
+    if (name === 'word') return json(req, res, guests.word(who.id, b));
+    if (name === 'help') return json(req, res, await guests.help(who, b));
+    if (name === 'away') { guests.away(who.id, b.lease, !!b.on); return json(req, res, {}); }
     if (name === 'sound-mark') {
       const id = String(b.id || '').slice(0, 60);
       if (!/^[\w-]+$/.test(id)) throw new Refuse(400, 'какой звук?');
@@ -163,9 +172,10 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     if (name === 'events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
       res.write('retry: 3000\n\n');
-      farms.send(res, 'hello', { art: art?.v || '' });
-      return farms.listen(who.id, url.searchParams.get('lease') || '', res);
+      await farms.listen(who, url.searchParams.get('lease') || '', res);
+      return farms.send(res, 'hello', { art: art?.v || '' });                       // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
     }
+    if (name === 'players') return json(req, res, await guests.players(who.id));
     if (name === 'sound-marks') return json(req, res, await db.marks());
     if (name === 'art') {
       const f = path.join(ART, 'status.json');
@@ -195,7 +205,8 @@ const server = createServer(async (req, res) => {
     if (p === '/favicon.ico') { const i = art?.json.images.icon_48; if (i) return void res.writeHead(302, { Location: '/art/' + i[0] }).end(); throw new Refuse(404, 'нет'); }
     if (p.startsWith('/art/')) {
       const name = p.slice(5);
-      if (name === `manifest-${art?.v}.json`) return give(req, res, art!.man, FOREVER);
+      // страницу могли открыть раньше, чем картинки пересобрали: на описание прежней версии отвечаем нынешним, внутри записан его настоящий номер
+      if (art && /^manifest-\w+\.json$/.test(name)) return give(req, res, art.man, name === `manifest-${art.v}.json` ? FOREVER : 'no-store');
       if (!/^[\w-]+\.(webp|png)$/.test(name)) throw new Refuse(404, 'нет такого файла');
       let f = packed.get('/art/' + name);
       if (!f) {

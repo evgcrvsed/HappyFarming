@@ -95,11 +95,20 @@ ok('«Играть здесь»', o3.state.gold === g.s.gold && o3.lease !== o2.
 r = await a.post('open', { lease: o3.lease });
 ok('проснулась та же вкладка', r.d.lease === o3.lease && !r.d.taken, r.d.taken);
 
+// вместе с фермой приходит, до какого момента она выросла: остальное дорастает при следующем открытии
+await wait(1100);
+await a.post('save', { lease: o3.lease, seq: 1, state: r.d.state, grown: r.d.now });
+const o4 = (await a.post('open')).d, dh = (o4.now - r.d.now) * r.d.state.opts.speed / 3600;
+ok('время, пока вкладка спала, не пропало', o4.away > 1 && Math.abs(o4.state.hours - r.d.state.hours - dh) < 1e-6, [o4.away, o4.state.hours - r.d.state.hours, dh]);
+await a.post('save', { lease: o4.lease, seq: 1, state: o4.state, grown: o4.now + 9000 });
+const o5 = (await a.post('open')).d;
+ok('из будущего не растёт', o5.away >= 0 && o5.away < 1, o5.away);
+
 // рост без игрока и большая ферма
 const big = new Farm(18);
 for (let y = 0; y < 36; y += 2) for (let x = 0; x < 36; x += 2) big.plot(x, y, 'crop', 'radish', .1);
 const sb = { ...g.dump(), farm: big.dump() }, text = JSON.stringify(sb);
-r = await a.post('save', { lease: o3.lease, seq: 1, state: sb });
+r = await a.post('save', { lease: o5.lease, seq: 1, state: sb });
 ok('поле 18x18 сохраняется', r.code === 200, r);
 ok('влезает в прощальный запрос', text.length < 60000, text.length);
 ok('выход', (await a.post('logout')).code === 200 && (await a.get('me')).d.login === undefined);
@@ -109,7 +118,71 @@ const thief = new Client();
 let code = 0;
 for (let i = 0; i < 9 && code !== 429; i++) code = (await thief.post('login', { login: lb, password: 'guess' + i })).code;
 ok('перебор остановлен', code === 429, code);
+const c = new Client(), lc = name('vera'), ld = name('oleg'); await c.post('register', { login: lc, password: 'secret3' }); await c.post('register', { login: ld, password: 'secret4' });
+const many = await Promise.all(Array.from({ length: 30 }, (_, i) => new Client().post('login', { login: lc, password: 'разом' + i })));
+ok('тридцать догадок разом не проходят', many.filter(x => x.code === 401).length <= 6 && many.every(x => x.code === 401 || x.code === 429), many.map(x => x.code).join(' '));
+for (let k = 0; k < 2; k++) { for (let i = 0; i < 4; i++) await thief.post('login', { login: ld, password: 'мимо' + i }); code = (await thief.post('login', { login: ld, password: 'secret4' })).code; }
+ok('верный пароль обнуляет ошибки', code === 200, code);
 ev.stop();
+
+// в гостях: Лена хозяйка, Петя пришёл посмотреть
+{
+  const lena = new Client(), petya = new Client(), third = new Client(), nl = name('Лена'), np = name('Петя'), nt = name('kolya');
+  await Promise.all([lena.post('register', { login: nl, password: 'secret5' }), petya.post('register', { login: np, password: 'secret6' }), third.post('register', { login: nt, password: 'secret7' })]);
+  const ol = (await lena.post('open')).d, op = (await petya.post('open')).d, ot = (await third.post('open')).d, el = await lena.events(ol.lease), ep = await petya.events(op.lease), et = await third.events(ot.lease);
+  await wait(200);
+  const last = (e: typeof el, ev: string) => e.list.filter(q => q.ev === ev).at(-1)?.data, until = async (f: () => unknown, ms = 2000) => { for (let t = 0; t < ms && !f(); t += 25) await wait(25); return !!f(); };
+  let list = (await petya.get('players')).d as any[], her = list.find(q => q.login === nl);
+  ok('список игроков', her?.on === true && her.level === 1 && Array.isArray(her.look.hair) && !list.some(q => q.login === np), her);
+  ok('без входа списка нет', (await new Client().get('players')).code === 401);
+  ok('с чужой арендой в гости не пойти', (await petya.post('visit', { lease: 'x', to: nl })).d.taken === true);
+  ok('к самому себе и к выдуманному не прийти', !!(await petya.post('visit', { lease: op.lease, to: np })).d.no && !!(await petya.post('visit', { lease: op.lease, to: 'никого-такого-нет' })).d.no);
+  // пока Петя входит, хозяйка досохраняет последнее: он видит её ферму свежей
+  const gl = new Game(ol.state); gl.s.gold = 5000; gl.perform('harvest', 4, 6);
+  const go = petya.post('visit', { lease: op.lease, to: nl.toLowerCase() });
+  ok('хозяйку просят сохраниться', await until(() => el.has('handover')));
+  await lena.post('save', { lease: ol.lease, seq: 1, state: gl.dump(), final: true, n: 7 });
+  const v = (await go).d, bed = (v.farm?.objs ?? []).find((q: any[]) => q[2] === 4 && q[3] === 6);
+  ok('ферма хозяйки пришла свежей, без лишнего', v.login === nl && bed?.[7] === 'used' && v.n === 7 && v.speed === 60 && v.gold === undefined && v.farm.objs.length === gl.home.objs.length, [v.login, bed, v.n]);
+  ok('хозяйка узнала о госте', await until(() => last(el, 'people')?.list.some((q: any) => q.login === np && !q.host && q.state === 'here')) && last(el, 'people').home === 1, last(el, 'people'));
+  ok('гость видит хозяйку', v.list.some((q: any) => q.login === nl && q.host && q.state === 'here') && v.room === nl, v.list);
+  ok('в списке видно, кто где', (await third.get('players')).d.find((q: any) => q.login === np)?.at === nl);
+  // движения
+  const m = { x: 3, y: 4, path: [[5, 4], [6.5, 7]], v: 5.5, pose: 'walk', dur: 1, back: false, dir: 1, hi: false };
+  let w = await petya.post('word', { lease: op.lease, m, rows: [['plot', 'radish', 0, 0, 2, 2, 1, 'crop']], gone: [[4, 6]] });
+  ok('гость рассказал, куда идёт', w.d.near === true && await until(() => last(el, 'word')?.m?.path.length === 2) && last(el, 'word').who === np, last(el, 'word'));
+  ok('чужую ферму гость не меняет', !last(el, 'word').rows && !last(el, 'word').gone);
+  await lena.post('word', { lease: ol.lease, m: { ...m, x: 'нет' }, ivan: { ...m, x: 1 }, rows: [['plot', 'radish', 4, 6, 2, 2, .5, 'crop'], ['tree', 'constructor', 0, 0, 1, 1], ['plot', 'radish', 40, 0, 2, 2], null], fx: [{ t: 'fx', kind: 'dig', x: 5, y: 7 }, { t: 'fx', kind: '<b>', x: 1, y: 1 }], n: 8 });
+  ok('перемены у хозяйки видны гостю, мусор отброшен', await until(() => last(ep, 'word')?.rows) && last(ep, 'word').rows.length === 1 && last(ep, 'word').fx.length === 1 && !last(ep, 'word').m && last(ep, 'word').ivan.x === 1 && last(ep, 'word').n === 8, last(ep, 'word'));
+  ok('посторонний ничего не слышит', !et.has('word'));
+  await lena.post('save', { lease: ol.lease, seq: 2, state: gl.dump(), n: 9 });
+  ok('после сохранения гостю пришла вся ферма', await until(() => last(ep, 'farm')?.n === 9) && last(ep, 'farm').farm.objs.length === gl.home.objs.length);
+  // помощь: хозяйка в игре, свернула игру, вышла
+  const dry = gl.home.objs.filter(q => q.growing && q.wet <= 0), aid = (q: { x: number; y: number }, act = 'water') => petya.post('help', { lease: op.lease, act, x: q.x, y: q.y });
+  await aid(dry[0]); ok('помощь передали хозяйке', await until(() => last(el, 'help')?.x === dry[0].x) && last(el, 'help').act === 'water' && last(el, 'help').who === np);
+  await aid(dry[0], 'harvest'); ok('собрать чужое нельзя', el.list.filter(q => q.ev === 'help').length === 1);
+  await lena.post('away', { lease: ol.lease, on: true });
+  ok('гость видит, что хозяйка отошла', await until(() => last(ep, 'people')?.list[0]?.state === 'away'));
+  await aid(dry[1]); await wait(100);
+  r = await lena.post('save', { lease: ol.lease, seq: 3, state: gl.dump(), n: 9 });
+  ok('проснувшейся вкладке сказали, чем помогли', r.d.aids?.length === 1 && r.d.aids[0].x === dry[1].x && r.d.aids[0].who === np, r.d);
+  await lena.post('away', { lease: ol.lease, on: false }); el.stop();
+  ok('хозяйка вышла не сразу: страница могла просто перезагрузиться', last(ep, 'people').list[0].state !== 'off');
+  ok('хозяйки нет в игре', await until(() => last(ep, 'people')?.list[0]?.state === 'off', 9000), last(ep, 'people'));
+  await aid(dry[1]); await aid(dry[1]); await wait(100);
+  const back = (await lena.post('open')).d, wet = back.state.farm.objs.find((q: any[]) => q[2] === dry[1].x && q[3] === dry[1].y);
+  ok('помощь без хозяйки дождалась её', wet[8] > 0 && back.news.length === 1 && back.news[0].guest === np && back.news[0].helped === 1, [wet, back.news]);
+  ok('записку показали один раз', !(await lena.post('open')).d.news.length);
+  // домой, двери закрыты
+  const e2 = await lena.events((await lena.post('open')).d.lease); await until(() => last(e2, 'people')?.home === 1);
+  await petya.post('visit', { lease: op.lease, to: '' }); ok('гость ушёл', await until(() => last(e2, 'people')?.home === 0), last(e2, 'people'));
+  const shut = (await lena.post('open')).d; shut.state.opts.guests = false; await lena.post('save', { lease: shut.lease, seq: 1, state: shut.state });
+  ok('кто не пускает гостей, того нет в списке', !(await petya.get('players')).d.some((q: any) => q.login === nl)); ok('и прийти к нему нельзя', !!(await petya.post('visit', { lease: op.lease, to: nl })).d.no);
+  // болтун: известий больше, чем может прислать живая игра
+  await third.post('visit', { lease: ot.lease, to: np }); const had = ep.list.length; await Promise.all(Array.from({ length: 120 }, (_, i) => third.post('word', { lease: ot.lease, m: { ...m, x: i / 10 } }))); await wait(200);
+  ok('лишние известия не пересылаются', ep.list.length - had < 70, ep.list.length - had);
+  for (const e of [ep, et, e2]) e.stop();
+}
 
 // файлы
 const page = await fetch(BASE + '/'), html = await page.text();

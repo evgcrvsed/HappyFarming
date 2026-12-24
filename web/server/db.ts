@@ -19,6 +19,8 @@ create table if not exists farms(
 create table if not exists farm_backups(
   id bigserial primary key, user_id int not null references users on delete cascade, saved_at timestamptz not null, state jsonb not null);
 create index if not exists farm_backups_user on farm_backups(user_id, saved_at desc);
+create table if not exists guest_notes(
+  user_id int not null references users on delete cascade, guest text not null, helped int not null default 0, at timestamptz not null default now(), primary key(user_id, guest));
 create table if not exists sound_marks(
   id text primary key, note text not null default '', marked_at timestamptz not null default now());
 `;
@@ -60,6 +62,19 @@ export async function saveFarm(user: number, state: Save, lease: string, version
   const r = await q<{ version: number }>('update farms set state = $2, version = version + 1, saved_at = now() where user_id = $1 and lease = $3 and version = $4 returning version', [user, JSON.stringify(state), lease, version]);
   return r[0]?.version ?? null;
 }
+
+/** Правка фермы, пока её хозяина нет в игре. Если ферму успели сохранить, ничего не меняет. */
+export async function patchFarm(user: number, state: Save, version: number): Promise<boolean> {
+  return (await q('update farms set state = $2, version = version + 1, saved_at = saved_at where user_id = $1 and version = $3 returning version', [user, JSON.stringify(state), version])).length > 0;
+}
+
+/** Другие игроки, которые пускают гостей: сначала те, кто играл недавно. */
+export const players = (but: number) => q<{ id: number; login: string; level: number | null; look: unknown; saved_at: Date }>(
+  `select id, login, (state->>'level')::numeric::int as level, state->'look' as look, saved_at from users join farms on user_id = id
+   where id <> $1 and coalesce(state->'opts'->>'guests', 'true') <> 'false' order by saved_at desc limit 80`, [but]);
+/** Записка хозяину: кто заходил без него и сколько раз помог. Хозяин увидит её, когда откроет ферму. */
+export const note = (user: number, guest: string, helped: number) => q('insert into guest_notes(user_id, guest, helped) values($1, $2, $3) on conflict (user_id, guest) do update set helped = guest_notes.helped + excluded.helped, at = now()', [user, guest, helped]);
+export const takeNotes = (user: number) => q<{ guest: string; helped: number }>('delete from guest_notes where user_id = $1 returning guest, helped', [user]);
 
 /** Кладёт нынешнюю ферму в снимки, если последний снимок старше часа (или force), и убирает лишние. */
 export async function backup(user: number, force = false) {

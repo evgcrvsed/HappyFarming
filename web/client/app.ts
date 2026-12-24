@@ -3,17 +3,18 @@ import 'pixi.js/unsafe-eval';
 import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
 import { $, h, wait } from './dom.ts';
-import { Keeper, type Opened } from './net.ts';
+import { Guests } from './guests.ts';
+import { Keeper, post, type Opened } from './net.ts';
 import { Play } from './play.ts';
 import { Sim } from './sim.ts';
 import { Sound } from './sound.ts';
 import { Ui } from './ui.ts';
 import { iso } from './views.ts';
 import { World, type Quality } from './world.ts';
-import { Game, type Ev } from '../shared/game.ts';
+import { Game, type Ev, type Player } from '../shared/game.ts';
 
 export class App {
-  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui;
+  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests;
   snd = new Sound();
   login: string;
   local: { quality: Quality } = { quality: 'auto' };
@@ -28,10 +29,9 @@ export class App {
   }
 
   /** Открывает ферму и показывает первый кадр. */
-  static async start(opened: Promise<Opened | null>, keeper: Keeper): Promise<App | null> {
+  static async start(opened: Promise<Opened>, keeper: Keeper): Promise<App> {
     const art = new Art(), font = Promise.race([document.fonts.load('800 20px "Nunito Variable"', 'Привет 123'), wait(1500)]).catch(() => {});
     const pictures = catchUpArt().then(v => art.start(v)), o = await opened;
-    if (!o) return null;
     const app = new App(keeper, art, o);
     await Promise.all([pictures, app.w.start($('#stage')), font]);
     app.begin(o);
@@ -41,6 +41,7 @@ export class App {
     const { w, keeper } = this;
     if (this.local.quality !== 'auto') w.setQuality(this.local.quality);
     this.play = new Play(w, this.g, this.sim, null as never);                 // управление и окна знают друг о друге
+    this.guests = this.play.guests = new Guests(this);
     this.ui = this.play.ui = new Ui(this);
     this.play.sound = id => this.snd.play(id);
     this.link(); keeper.attach(this.g);
@@ -53,27 +54,30 @@ export class App {
     keeper.onStatus = () => this.ui.refresh();
     keeper.onTaken = () => { this.stopped = true; this.ui.taken(() => this.back()); };
     keeper.onReplace = n => this.replace(n);
-    keeper.onArt = v => { this.art.reload(v).then(ok => { if (ok) { this.w.scenery(); this.ui.look(); } }).catch(() => {}); };
+    keeper.onAway = sec => { if (sec > 300) this.ui.welcome(sec); };
+    const paint = (v: string) => { this.art.reload(v).then(ok => { if (ok) { this.w.renew(); this.ui.look(); } }).catch(() => setTimeout(() => paint(v), 5000)); };
+    keeper.onArt = paint;
     addEventListener('resize', () => w.resize());
     for (const t of ['pointerdown', 'keydown', 'touchend']) addEventListener(t, () => this.snd.unlock(), { passive: true, capture: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { keeper.farewell(); this.snd.sleep(); } else { this.last = 0; this.snd.wake(); keeper.wake(); } });
-    addEventListener('pagehide', () => keeper.farewell());
-    this.ui.welcome(o.away);
+    document.addEventListener('visibilitychange', () => { keeper.away(document.hidden); if (document.hidden) { keeper.farewell(); this.snd.sleep(); } else { this.last = 0; this.snd.wake(); keeper.wake(); } });
+    addEventListener('pagehide', () => { keeper.farewell(); keeper.part(); });
+    this.ui.welcome(o.away, o.news);
     requestAnimationFrame(this.frame);
-    w.scenery().catch(() => {}).then(() => wait(1500)).then(() => this.art.prefetch());
+    w.scenery().then(() => wait(1500)).then(() => this.art.prefetch());
     setInterval(() => this.art.gc(), 15000);
   }
   /** Правила и движение сообщают о событиях, а мы раздаём их картинке, окнам и звуку. */
   private link() {
     const { g, sim } = this;
-    g.on = e => this.event(e);
+    g.on = e => this.event(e); g.echo = e => this.guests.echo(e);
     sim.on = e => {
       if (e.t === 'step') { if (g.visit && e.who === sim.ivan) return; const [x, y] = iso(e.x, e.y), [v, p] = this.hear(x, y); this.snd.play('step', v * (e.who === sim.me ? .55 : .3), p); }
       else if (e.t === 'queue') this.ui.refresh();
     };
   }
-  private event(e: Ev) {
+  event(e: Ev) {
     this.w.event(e); this.ui.event(e);
+    if (e.t === 'help') post('help', { lease: this.keeper.lease, act: e.act, x: e.x, y: e.y }).catch(() => {});
     if (e.t === 'sound') { if (e.x === undefined) this.snd.play(e.id); else { const [x, y] = iso(e.x, e.y!), [v, p] = this.hear(x, y); this.snd.play(e.id, v, p, /^(crow|toad|sparrow|bee)$/.test(e.id) ? 'nature' : 'sound'); } }
   }
   /** Насколько громко и с какой стороны слышно точку мира. */
@@ -83,40 +87,46 @@ export class App {
   }
 
   private frame = (now: number) => {
+    requestAnimationFrame(this.frame);                                       // заказан сразу: один сбойный кадр не остановит игру навсегда
     const dt = this.last ? Math.min(.1, (now - this.last) / 1000) : .016;
     this.last = now;
-    if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(); }
+    if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(dt); this.guests.tick(dt); }
     this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
-    requestAnimationFrame(this.frame);
   };
 
   // ------------------------------------------------------------ ферма сменилась: гости, сервер, другое устройство
   /** Сервер прислал свежее состояние: подменяем правила, а фермер, очередь и гости остаются на месте. */
   private replace(o: Opened) {
     const old = this.g, g = new Game(o.state);
-    if (old.visit) { g.visit = old.visit; g.visit.st = g.nbState(old.visit.name); }
+    if (old.visit) { g.visit = old.visit; g.visit.st = g.nbState((old.visit.real ? '@' : '') + old.visit.name); }
     this.g = this.sim.g = this.w.g = this.play.g = g;
     this.snd.opts = g.s.opts;
     this.link(); this.keeper.attach(g);
     this.play.set('hand');
     this.w.load(); this.scene();
-    this.ui.look(); this.ui.refresh();
-    if (o.away > 300) this.ui.welcome(o.away);
+    this.ui.look(); this.ui.refresh(); this.ui.win.renew();
+    if (o.away > 300 || o.news?.length) this.ui.welcome(o.away, o.news);
   }
   private async back() {
-    try { const o = await this.keeper.open(); if (o) { this.keeper.status = 'ok'; this.replace(o); this.stopped = false; this.last = 0; } }
+    try { const o = await this.keeper.open(); this.keeper.status = 'ok'; this.replace(o); this.stopped = false; this.last = 0; }
     catch { this.ui.taken(() => this.back()); }
   }
   /** Белая дымка прячет смену фермы. */
   private mist() { this.veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-in' }); }
   visit(name: string) {
     if (this.g.visit) this.goHome();
-    this.play.set('hand'); this.g.goVisit(name); this.sim.enterVisit();
+    this.play.set('hand'); this.g.goVisit(name); this.sim.enterVisit(); this.guests.leave(true);
+    this.change();
+  }
+  /** Пришли на ферму настоящего игрока. */
+  enter(p: Player) {
+    if (this.g.visit) this.sim.leaveVisit();
+    this.play.set('hand'); this.g.goPlayer(p); this.sim.enterVisit();
     this.change();
   }
   goHome() {
     if (!this.g.visit) return;
-    this.g.goHome(); this.sim.leaveVisit(); this.play.set('hand');
+    this.g.goHome(); this.sim.leaveVisit(); this.play.set('hand'); this.guests.leave();
     this.change();
   }
   private change() { this.mist(); this.ui.shut(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }

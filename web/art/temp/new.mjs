@@ -74,6 +74,10 @@ artist(/^decor_[a-z_]+$/, ([name]) => ({ svg: soft(() => decor[name]().svg), r: 
 artist(/^fx_(?!raindrop|rainsplash|fluff|flake)([a-z0-9]+)$/, ([name]) => ({ svg: soft(() => fx(name)), r: 60 }), { k: 8 });
 artist(/^face_(\d+|boy|girl)$/, ([, id]) => ({ svg: face(id), r: 80 }), { k: 4.2 });
 
+// ---- улей
+const { hive } = await import('./things-hive.mjs');
+artist(/^hive_([fb])(?:!(autumn|winter))?$/, ([, side, season]) => ({ svg: soft(() => hive(side === 'b', season)), r: 60 }), { k: 4.4, after: pastel(.95, .03) });
+
 // ---- времена года и погода
 const sky = await import('./new-weather.mjs');
 artist(/^ui_(spring|summer|autumn|winter|sun|cloud|rain|snow|wind|moon|sunset|calendar)$/, ([, id]) => ({ svg: sky.weatherIcon(id), r: 60 }), { k: 5 });

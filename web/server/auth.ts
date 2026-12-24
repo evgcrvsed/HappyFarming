@@ -52,8 +52,8 @@ export const succeeded = (key: string) => tries.delete(key);
 export interface Who { id: number; login: string; key: string }
 const known = new Map<string, { who: Who; until: number; fresh: number }>();       // чтобы не спрашивать базу на каждый запрос
 const digest = (token: string) => createHash('sha256').update(token).digest();
-const secure = process.env.HTTPS === '1' ? '; Secure' : '';                          // без HTTPS такой cookie с телефона не сохранится
-export const cookie = (token: string, age = YEAR / 1000) => `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${secure}`;
+/** Secure ставим только под https: по http такой cookie с телефона не сохранится. Caddy и nginx сообщают об https заголовком. */
+export const cookie = (token: string, proto: unknown, age = YEAR / 1000) => `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${process.env.HTTPS === '1' || proto === 'https' ? '; Secure' : ''}`;
 
 export async function startSession(user: number): Promise<string> {
   const token = randomBytes(32).toString('base64url');

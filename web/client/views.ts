@@ -37,7 +37,7 @@ export const cropPic = (o: Obj) => o.withered ? `crop_${o.id}_dry` : `crop_${o.i
 /** Имя картинки предмета для магазина, склада и подарков. */
 export function thingPic(art: { has(n: string): boolean }, kind: string, id: string, back = false): string {
   if (id === 'path') return 'path_00';
-  const b = kind === 'animal' ? `animal_${id}_walk_b3` : kind === 'build' ? `${id}_b` : `decor_${id}_b`;
+  const b = id === 'bee' ? 'hive_b' : kind === 'animal' ? `animal_${id}_walk_b3` : kind === 'build' ? `${id}_b` : `decor_${id}_b`;
   return back && kind !== 'tree' && art.has(b) ? b : `pic_${kind}_${id}`;
 }
 
@@ -227,9 +227,11 @@ export class ThingView extends View {
   }
   get back() { const r = this.o.rot; return r === 1 || r === 2; }
   get mirrored() { const r = this.o.rot; return r >= 2; }
+  /** Где у улья вход: отсюда пчёлы вылетают и сюда возвращаются. */
+  get door(): [number, number] { return [this.mirrored ? 7 : -7, this.back ? -8 : 1]; }
   /** Есть ли у предмета отдельный рисунок сзади. */
   private pic(): string {
-    const { o, w } = this, id = o.kind === 'build' ? `${o.id}_${this.back ? 'b' : 'f'}` : w.art.has(`decor_${o.id}_f`) ? `decor_${o.id}_${this.back ? 'b' : 'f'}` : 'decor_' + o.id;
+    const { o, w } = this, id = o.id === 'bee' ? `hive_${this.back ? 'b' : 'f'}` : o.kind === 'build' ? `${o.id}_${this.back ? 'b' : 'f'}` : w.art.has(`decor_${o.id}_f`) ? `decor_${o.id}_${this.back ? 'b' : 'f'}` : 'decor_' + o.id;
     if (o.id === 'fence') return this.season('fence_post');
     const name = this.season(id);
     return o.kind === 'build' && o.state && !o.ready && name === id && w.art.has(id + '!work') ? id + '!work' : name;
@@ -242,7 +244,7 @@ export class ThingView extends View {
     const name = this.pic();
     if (this.last && this.last !== name && how === 'change') w.ghostOf(m, 1.2);
     m.show(name); this.last = name;
-    m.dir = (w.art.has(`decor_${o.id}_b`) || o.kind === 'build' ? this.mirrored : o.rot % 2 === 1) ? -1 : 1;
+    m.dir = (w.art.has(`decor_${o.id}_b`) || o.kind === 'build' || o.id === 'bee' ? this.mirrored : o.rot % 2 === 1) ? -1 : 1;
     m.position.set(this.bx, this.by); m.zIndex = this.depth; m.fit();
     const flat = o.id === 'pond' || o.id === 'fence';
     this.shade.visible = !flat; this.shade.position.set(this.bx + 3, this.by - (o.kind === 'build' ? half * .55 : 2));
@@ -274,8 +276,12 @@ export class ThingView extends View {
       p.show(this.season(n)); p.dir = d; p.fit(); p.position.set(this.bx, this.by); p.zIndex = this.depth + (n === 'fence_r' ? .004 : -.004);
     });
   }
+  private shake = 0;
+  /** Пугало заметило ворону: подпрыгивает и машет рукавами. */
+  startle() { this.shake = 1; this.spring.kick(5); }
   override tick(dt: number, t: number) {
     const { o, w, main: m } = this;
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.1); m.skew.x = Math.sin(t * 30) * .17 * this.shake; }
     if ((this.check -= dt) < 0) { this.check = .8; if (this.pic() !== this.last) this.sync('change'); }
     if (!w.seen(this.bx, this.by - 50, 130)) return;
     if (this.spring.tick(dt) || m.kx !== 1) { m.kx = 1 - this.spring.x * .6; m.ky = 1 + this.spring.x; m.fit(); }
