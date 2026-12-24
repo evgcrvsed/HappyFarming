@@ -1,0 +1,1845 @@
+{
+ "DIG_COST": 10,
+ "FERT_COST": 3,
+ "START_GOLD": 500,
+ "START_DIAMONDS": 2.0,
+ "FUEL_MAX": 200,
+ "FUEL_REGEN_SEC": 20,
+ "WET_BONUS": 1.3,
+ "FERT_BONUS": 0.15,
+ "SPEEDS": [
+  [
+   1,
+   "Как в оригинале (1 час = 1 час)"
+  ],
+  [
+   60,
+   "Быстро (1 час = 1 минута)"
+  ],
+  [
+   600,
+   "Очень быстро (1 час = 6 секунд)"
+  ]
+ ],
+ "CROPS": {
+  "radish": {
+   "name": "Редис",
+   "xp": 1,
+   "lvl": 1,
+   "hours": 4,
+   "cost": 10,
+   "income": 24,
+   "kind": "root",
+   "color": [
+    226,
+    52,
+    92
+   ]
+  },
+  "potato": {
+   "name": "Картофель",
+   "xp": 2,
+   "lvl": 1,
+   "hours": 12,
+   "cost": 10,
+   "income": 32,
+   "kind": "root",
+   "color": [
+    201,
+    160,
+    98
+   ]
+  },
+  "tomato": {
+   "name": "Томат",
+   "xp": 2,
+   "lvl": 1,
+   "hours": 24,
+   "cost": 20,
+   "income": 40,
+   "kind": "bush",
+   "color": [
+    228,
+    48,
+    36
+   ]
+  },
+  "pepper": {
+   "name": "Перец",
+   "xp": 3,
+   "lvl": 1,
+   "hours": 48,
+   "cost": 30,
+   "income": 62,
+   "kind": "bush",
+   "color": [
+    240,
+    190,
+    30
+   ]
+  },
+  "corn": {
+   "name": "Кукуруза",
+   "xp": 2,
+   "lvl": 4,
+   "hours": 8,
+   "cost": 16,
+   "income": 36,
+   "kind": "tall",
+   "color": [
+    250,
+    208,
+    60
+   ]
+  },
+  "carrot": {
+   "name": "Морковь",
+   "xp": 3,
+   "lvl": 5,
+   "hours": 48,
+   "cost": 40,
+   "income": 78,
+   "kind": "root",
+   "color": [
+    244,
+    128,
+    32
+   ]
+  },
+  "cabbage": {
+   "name": "Капуста",
+   "xp": 3,
+   "lvl": 6,
+   "hours": 6,
+   "cost": 22,
+   "income": 49,
+   "kind": "ball",
+   "color": [
+    156,
+    212,
+    104
+   ]
+  },
+  "pea": {
+   "name": "Горох",
+   "xp": 6,
+   "lvl": 7,
+   "hours": 12,
+   "cost": 20,
+   "income": 56,
+   "kind": "vine",
+   "color": [
+    120,
+    200,
+    60
+   ]
+  },
+  "strawberry": {
+   "name": "Клубника",
+   "xp": 1,
+   "lvl": 8,
+   "hours": 2,
+   "cost": 12,
+   "income": 28,
+   "kind": "berry",
+   "color": [
+    232,
+    40,
+    56
+   ]
+  },
+  "zucchini": {
+   "name": "Цукини",
+   "xp": 4,
+   "lvl": 9,
+   "hours": 36,
+   "cost": 65,
+   "income": 132,
+   "kind": "ball",
+   "color": [
+    88,
+    150,
+    60
+   ]
+  },
+  "chili": {
+   "name": "Красный чили",
+   "xp": 2,
+   "lvl": 10,
+   "hours": 24,
+   "cost": 30,
+   "income": 62,
+   "kind": "bush",
+   "color": [
+    214,
+    24,
+    24
+   ]
+  },
+  "cucumber": {
+   "name": "Огурец",
+   "xp": 3,
+   "lvl": 11,
+   "hours": 24,
+   "cost": 60,
+   "income": 118,
+   "kind": "vine",
+   "color": [
+    70,
+    156,
+    56
+   ]
+  },
+  "broccoli": {
+   "name": "Брокколи",
+   "xp": 4,
+   "lvl": 12,
+   "hours": 8,
+   "cost": 30,
+   "income": 65,
+   "kind": "ball",
+   "color": [
+    54,
+    138,
+    62
+   ]
+  },
+  "raspberry": {
+   "name": "Малина",
+   "xp": 4,
+   "lvl": 13,
+   "hours": 6,
+   "cost": 32,
+   "income": 69,
+   "kind": "berry",
+   "color": [
+    222,
+    50,
+    110
+   ]
+  },
+  "pumpkin": {
+   "name": "Тыква",
+   "xp": 2,
+   "lvl": 14,
+   "hours": 24,
+   "cost": 40,
+   "income": 80,
+   "kind": "ball",
+   "color": [
+    240,
+    136,
+    28
+   ]
+  },
+  "onion": {
+   "name": "Репчатый лук",
+   "xp": 6,
+   "lvl": 15,
+   "hours": 12,
+   "cost": 80,
+   "income": 130,
+   "kind": "root",
+   "color": [
+    214,
+    160,
+    70
+   ]
+  },
+  "melon": {
+   "name": "Дыня",
+   "xp": 5,
+   "lvl": 15,
+   "hours": 96,
+   "cost": 145,
+   "income": 290,
+   "kind": "ball",
+   "color": [
+    244,
+    204,
+    84
+   ]
+  },
+  "beet": {
+   "name": "Свёкла",
+   "xp": 2,
+   "lvl": 16,
+   "hours": 48,
+   "cost": 85,
+   "income": 170,
+   "kind": "root",
+   "color": [
+    146,
+    28,
+    84
+   ]
+  },
+  "daisy": {
+   "name": "Ромашка",
+   "xp": 2,
+   "lvl": 17,
+   "hours": 3,
+   "cost": 20,
+   "income": 45,
+   "kind": "flower",
+   "color": [
+    252,
+    252,
+    252
+   ]
+  },
+  "watermelon": {
+   "name": "Арбуз",
+   "xp": 12,
+   "lvl": 18,
+   "hours": 10,
+   "cost": 64,
+   "income": 132,
+   "kind": "ball",
+   "color": [
+    48,
+    122,
+    52
+   ]
+  },
+  "eggplant": {
+   "name": "Баклажан",
+   "xp": 4,
+   "lvl": 19,
+   "hours": 72,
+   "cost": 130,
+   "income": 260,
+   "kind": "bush",
+   "color": [
+    96,
+    44,
+    130
+   ]
+  },
+  "violet": {
+   "name": "Фиалка",
+   "xp": 3,
+   "lvl": 20,
+   "hours": 2,
+   "cost": 18,
+   "income": 40,
+   "kind": "flower",
+   "color": [
+    138,
+    96,
+    220
+   ]
+  },
+  "sunflower": {
+   "name": "Подсолнух",
+   "xp": 2,
+   "lvl": 21,
+   "hours": 24,
+   "cost": 55,
+   "income": 110,
+   "kind": "sun",
+   "color": [
+    252,
+    200,
+    32
+   ]
+  },
+  "grape": {
+   "name": "Виноград",
+   "xp": 3,
+   "lvl": 22,
+   "hours": 48,
+   "cost": 110,
+   "income": 220,
+   "kind": "vine",
+   "color": [
+    122,
+    60,
+    160
+   ]
+  },
+  "blackberry": {
+   "name": "Ежевика",
+   "xp": 4,
+   "lvl": 23,
+   "hours": 72,
+   "cost": 175,
+   "income": 350,
+   "kind": "berry",
+   "color": [
+    62,
+    36,
+    84
+   ]
+  },
+  "tea": {
+   "name": "Чайный куст",
+   "xp": 13,
+   "lvl": 24,
+   "hours": 8,
+   "cost": 56,
+   "income": 116,
+   "kind": "bush",
+   "color": [
+    150,
+    210,
+    90
+   ]
+  },
+  "blueberry": {
+   "name": "Черника",
+   "xp": 4,
+   "lvl": 25,
+   "hours": 2,
+   "cost": 20,
+   "income": 45,
+   "kind": "berry",
+   "color": [
+    70,
+    96,
+    200
+   ]
+  },
+  "wheat": {
+   "name": "Пшеница",
+   "xp": 5,
+   "lvl": 26,
+   "hours": 96,
+   "cost": 250,
+   "income": 500,
+   "kind": "grain",
+   "color": [
+    236,
+    196,
+    84
+   ]
+  },
+  "orchid": {
+   "name": "Орхидея",
+   "xp": 17,
+   "lvl": 27,
+   "hours": 8,
+   "cost": 68,
+   "income": 140,
+   "kind": "flower",
+   "color": [
+    236,
+    130,
+    210
+   ]
+  },
+  "cane": {
+   "name": "Сахарный тростник",
+   "xp": 2,
+   "lvl": 28,
+   "hours": 24,
+   "cost": 80,
+   "income": 160,
+   "kind": "grain",
+   "color": [
+    178,
+    206,
+    110
+   ]
+  },
+  "rice": {
+   "name": "Рис",
+   "xp": 5,
+   "lvl": 29,
+   "hours": 96,
+   "cost": 310,
+   "income": 620,
+   "kind": "grain",
+   "color": [
+    240,
+    232,
+    190
+   ]
+  },
+  "asparagus": {
+   "name": "Спаржа",
+   "xp": 2,
+   "lvl": 30,
+   "hours": 24,
+   "cost": 95,
+   "income": 190,
+   "kind": "grain",
+   "color": [
+    110,
+    176,
+    70
+   ]
+  },
+  "rose": {
+   "name": "Роза",
+   "xp": 20,
+   "lvl": 31,
+   "hours": 8,
+   "cost": 76,
+   "income": 156,
+   "kind": "flower",
+   "color": [
+    226,
+    36,
+    66
+   ]
+  },
+  "bean": {
+   "name": "Фасоль",
+   "xp": 2,
+   "lvl": 32,
+   "hours": 48,
+   "cost": 200,
+   "income": 400,
+   "kind": "vine",
+   "color": [
+    176,
+    60,
+    60
+   ]
+  },
+  "red_onion": {
+   "name": "Красный лук",
+   "xp": 13,
+   "lvl": 33,
+   "hours": 10,
+   "cost": 150,
+   "income": 220,
+   "kind": "root",
+   "color": [
+    160,
+    50,
+    110
+   ]
+  },
+  "tulip": {
+   "name": "Жёлтый тюльпан",
+   "xp": 15,
+   "lvl": 34,
+   "hours": 6,
+   "cost": 170,
+   "income": 235,
+   "kind": "flower",
+   "color": [
+    252,
+    216,
+    40
+   ]
+  },
+  "gerbera": {
+   "name": "Оранжевая гербера",
+   "xp": 10,
+   "lvl": 35,
+   "hours": 4,
+   "cost": 300,
+   "income": 348,
+   "kind": "flower",
+   "color": [
+    252,
+    130,
+    40
+   ]
+  }
+ },
+ "TREES": {
+  "cherry": {
+   "name": "Вишня",
+   "xp": 10,
+   "lvl": 1,
+   "hours": 24,
+   "cost": 100,
+   "income": 5,
+   "product": "Вишни",
+   "shape": "round",
+   "color": [
+    214,
+    24,
+    52
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "pomegranate": {
+   "name": "Гранат",
+   "xp": 28,
+   "lvl": 1,
+   "hours": 72,
+   "cost": 280,
+   "income": 30,
+   "product": "Гранаты",
+   "shape": "round",
+   "color": [
+    196,
+    40,
+    50
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "pear": {
+   "name": "Груша",
+   "xp": 30,
+   "lvl": 3,
+   "hours": 48,
+   "cost": 300,
+   "income": 30,
+   "product": "Груши",
+   "shape": "round",
+   "color": [
+    206,
+    214,
+    70
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "apple": {
+   "name": "Яблоня",
+   "xp": 36,
+   "lvl": 4,
+   "hours": 72,
+   "cost": 360,
+   "income": 35,
+   "product": "Яблоки",
+   "shape": "round",
+   "color": [
+    230,
+    50,
+    40
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "plum": {
+   "name": "Слива",
+   "xp": 50,
+   "lvl": 8,
+   "hours": 48,
+   "cost": 500,
+   "income": 40,
+   "product": "Сливы",
+   "shape": "round",
+   "color": [
+    98,
+    62,
+    160
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "buckthorn": {
+   "name": "Облепиха",
+   "xp": 55,
+   "lvl": 9,
+   "hours": 24,
+   "cost": 550,
+   "income": 45,
+   "product": "Облепиха",
+   "shape": "round",
+   "color": [
+    250,
+    160,
+    30
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "lemon": {
+   "name": "Лимон",
+   "xp": 65,
+   "lvl": 12,
+   "hours": 72,
+   "cost": 650,
+   "income": 55,
+   "product": "Лимоны",
+   "shape": "round",
+   "color": [
+    252,
+    226,
+    60
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "lime": {
+   "name": "Лайм",
+   "xp": 100,
+   "lvl": 14,
+   "hours": 48,
+   "cost": 1000,
+   "income": 60,
+   "product": "Лаймы",
+   "shape": "round",
+   "color": [
+    150,
+    216,
+    60
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "gooseberry": {
+   "name": "Крыжовник",
+   "xp": 110,
+   "lvl": 16,
+   "hours": 72,
+   "cost": 1100,
+   "income": 55,
+   "product": "Крыжовник",
+   "shape": "shrub",
+   "color": [
+    180,
+    210,
+    90
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "spruce": {
+   "name": "Ель",
+   "xp": 150,
+   "lvl": 17,
+   "hours": 72,
+   "cost": 1500,
+   "income": 60,
+   "product": "Шишки",
+   "shape": "conifer",
+   "color": [
+    150,
+    96,
+    50
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "apricot": {
+   "name": "Абрикос",
+   "xp": 190,
+   "lvl": 18,
+   "hours": 24,
+   "cost": 1900,
+   "income": 60,
+   "product": "Абрикосы",
+   "shape": "round",
+   "color": [
+    250,
+    170,
+    70
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hazel": {
+   "name": "Фундук",
+   "xp": 175,
+   "lvl": 19,
+   "hours": 48,
+   "cost": 1750,
+   "income": 65,
+   "product": "Фундук",
+   "shape": "round",
+   "color": [
+    176,
+    116,
+    60
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "grapefruit": {
+   "name": "Грейпфрут",
+   "xp": 220,
+   "lvl": 23,
+   "hours": 24,
+   "cost": 2200,
+   "income": 65,
+   "product": "Грейпфруты",
+   "shape": "round",
+   "color": [
+    250,
+    130,
+    90
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "honey_fungus": {
+   "name": "Опята",
+   "xp": 300,
+   "lvl": 25,
+   "hours": 48,
+   "cost": 3000,
+   "income": 300,
+   "product": "Опята",
+   "shape": "stump",
+   "color": [
+    222,
+    160,
+    90
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "oak": {
+   "name": "Дуб",
+   "xp": 245,
+   "lvl": 27,
+   "hours": 48,
+   "cost": 2450,
+   "income": 100,
+   "product": "Жёлуди",
+   "shape": "round",
+   "color": [
+    170,
+    120,
+    50
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "passion": {
+   "name": "Маракуйя",
+   "xp": 250,
+   "lvl": 28,
+   "hours": 96,
+   "cost": 2500,
+   "income": 250,
+   "product": "Маракуйя",
+   "shape": "round",
+   "color": [
+    130,
+    50,
+    110
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "orange": {
+   "name": "Апельсин",
+   "xp": 0,
+   "lvl": 1,
+   "hours": 48,
+   "cost": 0,
+   "income": 5,
+   "product": "Апельсины",
+   "shape": "round",
+   "color": [
+    250,
+    146,
+    30
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "olive": {
+   "name": "Олива",
+   "xp": 0,
+   "lvl": 5,
+   "hours": 96,
+   "cost": 0,
+   "income": 48,
+   "product": "Оливки",
+   "shape": "round",
+   "color": [
+    110,
+    130,
+    50
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "avocado": {
+   "name": "Авокадо",
+   "xp": 0,
+   "lvl": 10,
+   "hours": 48,
+   "cost": 0,
+   "income": 30,
+   "product": "Авокадо",
+   "shape": "round",
+   "color": [
+    70,
+    110,
+    50
+   ],
+   "size": [
+    1,
+    1
+   ]
+  },
+  "banana": {
+   "name": "Банан",
+   "xp": 0,
+   "lvl": 15,
+   "hours": 48,
+   "cost": 0,
+   "income": 40,
+   "product": "Бананы",
+   "shape": "palm",
+   "color": [
+    252,
+    220,
+    60
+   ],
+   "size": [
+    1,
+    1
+   ]
+  }
+ },
+ "ANIMALS": {
+  "foal": {
+   "name": "Жеребёнок",
+   "xp": 500,
+   "lvl": 1,
+   "hours": 48,
+   "cost": 5000,
+   "income": 100,
+   "product": "Подковка",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hen": {
+   "name": "Белая курица",
+   "xp": 150,
+   "lvl": 4,
+   "hours": 72,
+   "cost": 1500,
+   "income": 100,
+   "product": "Яйца",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "cow": {
+   "name": "Корова",
+   "xp": 480,
+   "lvl": 5,
+   "hours": 48,
+   "cost": 4800,
+   "income": 150,
+   "product": "Молоко",
+   "size": [
+    2,
+    2
+   ]
+  },
+  "goat": {
+   "name": "Коза",
+   "xp": 500,
+   "lvl": 6,
+   "hours": 72,
+   "cost": 5000,
+   "income": 230,
+   "product": "Козий сыр",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "mouse": {
+   "name": "Мышка-обжора",
+   "xp": 500,
+   "lvl": 8,
+   "hours": 48,
+   "cost": 5000,
+   "income": 150,
+   "product": "Сырные крошки",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "parrot": {
+   "name": "Попугай",
+   "xp": 450,
+   "lvl": 14,
+   "hours": 48,
+   "cost": 4500,
+   "income": 180,
+   "product": "Яркое перо",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "goose": {
+   "name": "Серый гусь",
+   "xp": 400,
+   "lvl": 15,
+   "hours": 96,
+   "cost": 4000,
+   "income": 240,
+   "product": "Гусиный пух",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "swan": {
+   "name": "Лебедь",
+   "xp": 500,
+   "lvl": 16,
+   "hours": 48,
+   "cost": 5000,
+   "income": 300,
+   "product": "Лебяжий пух",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "peacock": {
+   "name": "Павлин",
+   "xp": 600,
+   "lvl": 18,
+   "hours": 48,
+   "cost": 6000,
+   "income": 300,
+   "product": "Павлинье перо",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "turtle": {
+   "name": "Черепаха",
+   "xp": 1200,
+   "lvl": 22,
+   "hours": 72,
+   "cost": 12000,
+   "income": 650,
+   "product": "Жемчужина",
+   "size": [
+    2,
+    2
+   ]
+  },
+  "raccoon": {
+   "name": "Енот",
+   "xp": 2000,
+   "lvl": 24,
+   "hours": 48,
+   "cost": 20000,
+   "income": 800,
+   "product": "Находка енота",
+   "size": [
+    2,
+    2
+   ]
+  },
+  "dapple": {
+   "name": "Конь в яблоках",
+   "xp": 2500,
+   "lvl": 25,
+   "hours": 24,
+   "cost": 25000,
+   "income": 450,
+   "product": "Золотая подкова",
+   "size": [
+    2,
+    1
+   ]
+  },
+  "lion": {
+   "name": "Лев",
+   "xp": 2000,
+   "lvl": 26,
+   "hours": 72,
+   "cost": 20000,
+   "income": 1000,
+   "product": "Львиная грива",
+   "size": [
+    2,
+    2
+   ]
+  },
+  "turkey": {
+   "name": "Индюк",
+   "xp": 3000,
+   "lvl": 35,
+   "hours": 24,
+   "cost": 30000,
+   "income": 240,
+   "product": "Индюшачьи яйца",
+   "size": [
+    1,
+    1
+   ]
+  },
+  "pig": {
+   "name": "Свинья",
+   "xp": 0,
+   "lvl": 5,
+   "hours": 96,
+   "cost": 0,
+   "income": 40,
+   "product": "Трюфели",
+   "size": [
+    2,
+    1
+   ]
+  },
+  "ostrich": {
+   "name": "Страус",
+   "xp": 0,
+   "lvl": 5,
+   "hours": 48,
+   "cost": 0,
+   "income": 50,
+   "product": "Страусиное яйцо",
+   "size": [
+    2,
+    1
+   ]
+  },
+  "horse": {
+   "name": "Лошадь",
+   "xp": 0,
+   "lvl": 16,
+   "hours": 96,
+   "cost": 0,
+   "income": 200,
+   "product": "Подкова",
+   "size": [
+    2,
+    1
+   ]
+  }
+ },
+ "DECOR": {
+  "fence": {
+   "name": "Заборчик",
+   "lvl": 1,
+   "cost": 15,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 1
+  },
+  "path": {
+   "name": "Дорожка",
+   "lvl": 1,
+   "cost": 10,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 1
+  },
+  "flowers": {
+   "name": "Клумба",
+   "lvl": 1,
+   "cost": 40,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 4
+  },
+  "hay": {
+   "name": "Стог сена",
+   "lvl": 2,
+   "cost": 80,
+   "dia": false,
+   "size": [
+    2,
+    2
+   ],
+   "xp": 8
+  },
+  "scarecrow": {
+   "name": "Пугало",
+   "lvl": 2,
+   "cost": 120,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 12
+  },
+  "bush": {
+   "name": "Кустик",
+   "lvl": 2,
+   "cost": 35,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 3
+  },
+  "bench": {
+   "name": "Скамейка",
+   "lvl": 3,
+   "cost": 150,
+   "dia": false,
+   "size": [
+    2,
+    1
+   ],
+   "xp": 15
+  },
+  "lamp": {
+   "name": "Фонарь",
+   "lvl": 4,
+   "cost": 200,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 20
+  },
+  "gnome": {
+   "name": "Садовый гном",
+   "lvl": 5,
+   "cost": 300,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 30
+  },
+  "pond": {
+   "name": "Прудик",
+   "lvl": 6,
+   "cost": 600,
+   "dia": false,
+   "size": [
+    2,
+    2
+   ],
+   "xp": 60
+  },
+  "well": {
+   "name": "Колодец",
+   "lvl": 8,
+   "cost": 900,
+   "dia": false,
+   "size": [
+    2,
+    2
+   ],
+   "xp": 90
+  },
+  "balloons": {
+   "name": "Воздушные шары",
+   "lvl": 1,
+   "cost": 2,
+   "dia": true,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 1
+  },
+  "fountain": {
+   "name": "Фонтан",
+   "lvl": 5,
+   "cost": 5,
+   "dia": true,
+   "size": [
+    2,
+    2
+   ],
+   "xp": 1
+  },
+  "barrel": {
+   "name": "Бочка",
+   "lvl": 3,
+   "cost": 90,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 9
+  },
+  "pinwheel": {
+   "name": "Вертушка",
+   "lvl": 2,
+   "cost": 60,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 6
+  },
+  "birdhouse": {
+   "name": "Скворечник",
+   "lvl": 4,
+   "cost": 180,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 18
+  },
+  "campfire": {
+   "name": "Костёр",
+   "lvl": 6,
+   "cost": 250,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 25
+  },
+  "cart": {
+   "name": "Тележка с цветами",
+   "lvl": 7,
+   "cost": 450,
+   "dia": false,
+   "size": [
+    2,
+    1
+   ],
+   "xp": 45
+  },
+  "snowman": {
+   "name": "Снеговик",
+   "lvl": 9,
+   "cost": 500,
+   "dia": false,
+   "size": [
+    1,
+    1
+   ],
+   "xp": 50
+  }
+ },
+ "BUILDS": {
+  "juicer": {
+   "name": "Соковыжималка",
+   "lvl": 9,
+   "cost": 2500,
+   "xp": 100,
+   "size": [
+    4,
+    4
+   ]
+  },
+  "kitchen": {
+   "name": "Кухня",
+   "lvl": 5,
+   "cost": 1200,
+   "xp": 60,
+   "size": [
+    4,
+    4
+   ]
+  },
+  "mill": {
+   "name": "Мельница",
+   "lvl": 4,
+   "cost": 800,
+   "xp": 50,
+   "size": [
+    4,
+    4
+   ]
+  }
+ },
+ "RECIPES": {
+  "cornmeal": {
+   "name": "Кукурузная мука",
+   "build": "mill",
+   "lvl": 4,
+   "cost": 300,
+   "hours": 4,
+   "xp": 25,
+   "income": 470,
+   "need": {
+    "corn": 10
+   }
+  },
+  "flour": {
+   "name": "Пшеничная мука",
+   "build": "mill",
+   "lvl": 26,
+   "cost": 12000,
+   "hours": 8,
+   "xp": 150,
+   "income": 5900,
+   "need": {
+    "wheat": 10
+   }
+  },
+  "rice_flour": {
+   "name": "Рисовая мука",
+   "build": "mill",
+   "lvl": 29,
+   "cost": 15000,
+   "hours": 8,
+   "xp": 180,
+   "income": 7300,
+   "need": {
+    "rice": 10
+   }
+  },
+  "sugar": {
+   "name": "Тростниковый сахар",
+   "build": "mill",
+   "lvl": 32,
+   "cost": 25000,
+   "hours": 6,
+   "xp": 150,
+   "income": 6150,
+   "need": {
+    "cane": 30
+   }
+  },
+  "soup": {
+   "name": "Овощной суп",
+   "build": "kitchen",
+   "lvl": 5,
+   "cost": 400,
+   "hours": 6,
+   "xp": 40,
+   "income": 620,
+   "need": {
+    "potato": 5,
+    "tomato": 5,
+    "carrot": 2
+   }
+  },
+  "jam": {
+   "name": "Клубничное варенье",
+   "build": "kitchen",
+   "lvl": 8,
+   "cost": 900,
+   "hours": 4,
+   "xp": 60,
+   "income": 740,
+   "need": {
+    "strawberry": 20
+   }
+  },
+  "pickles": {
+   "name": "Солёные огурцы",
+   "build": "kitchen",
+   "lvl": 11,
+   "cost": 3000,
+   "hours": 12,
+   "xp": 90,
+   "income": 1430,
+   "need": {
+    "cucumber": 10
+   }
+  },
+  "ragout": {
+   "name": "Рагу из цукини",
+   "build": "kitchen",
+   "lvl": 12,
+   "cost": 4000,
+   "hours": 10,
+   "xp": 110,
+   "income": 1950,
+   "need": {
+    "zucchini": 8,
+    "broccoli": 5,
+    "pepper": 5
+   }
+  },
+  "tomato_juice": {
+   "name": "Томатный сок",
+   "build": "juicer",
+   "lvl": 9,
+   "cost": 1500,
+   "hours": 4,
+   "xp": 40,
+   "income": 500,
+   "need": {
+    "tomato": 10
+   }
+  },
+  "kefir": {
+   "name": "Кефир",
+   "build": "juicer",
+   "lvl": 10,
+   "cost": 4500,
+   "hours": 2,
+   "xp": 25,
+   "income": 420,
+   "need": {
+    "@cow": 2
+   }
+  },
+  "pumpkin_juice": {
+   "name": "Тыквенный сок",
+   "build": "juicer",
+   "lvl": 15,
+   "cost": 7500,
+   "hours": 24,
+   "xp": 300,
+   "income": 1800,
+   "need": {
+    "pumpkin": 20
+   }
+  },
+  "melon_juice": {
+   "name": "Арбузный сок",
+   "build": "juicer",
+   "lvl": 20,
+   "cost": 9000,
+   "hours": 10,
+   "xp": 125,
+   "income": 1510,
+   "need": {
+    "watermelon": 10
+   }
+  },
+  "grape_juice": {
+   "name": "Виноградный сок",
+   "build": "juicer",
+   "lvl": 25,
+   "cost": 12000,
+   "hours": 12,
+   "xp": 150,
+   "income": 2500,
+   "need": {
+    "grape": 10
+   }
+  }
+ },
+ "TRACTORS": {
+  "dig": {
+   "name": "Трактор-плуг",
+   "lvl": 5,
+   "cost": 2000,
+   "color": [
+    214,
+    60,
+    44
+   ],
+   "hint": "Вскапывает 3х3"
+  },
+  "sow": {
+   "name": "Сеялка",
+   "lvl": 6,
+   "cost": 2500,
+   "color": [
+    70,
+    130,
+    210
+   ],
+   "hint": "Засевает 3х3"
+  },
+  "water": {
+   "name": "Поливалка",
+   "lvl": 7,
+   "cost": 2500,
+   "color": [
+    60,
+    170,
+    190
+   ],
+   "hint": "Поливает 3х3"
+  },
+  "harvest": {
+   "name": "Комбайн",
+   "lvl": 8,
+   "cost": 4000,
+   "color": [
+    110,
+    180,
+    50
+   ],
+   "hint": "Собирает 3х3"
+  }
+ },
+ "FUEL_CAN": {
+  "name": "Канистра",
+  "amount": 100,
+  "cost": 300
+ },
+ "EXPAND": {
+  "10": [
+   500,
+   null,
+   null
+  ],
+  "12": [
+   null,
+   5,
+   6
+  ],
+  "14": [
+   null,
+   25,
+   10
+  ],
+  "16": [
+   null,
+   50,
+   15
+  ],
+  "18": [
+   null,
+   90,
+   20
+  ]
+ },
+ "START_SIZE": 8,
+ "NEIGHBOURS": [
+  "Баба Нюра",
+  "Дядя Коля",
+  "Анечка",
+  "Фермер Гоша",
+  "Тётя Люда",
+  "Серёга",
+  "Маришка",
+  "Дед Матвей",
+  "Оксана",
+  "Петрович",
+  "Леночка",
+  "Валентин",
+  "Тётя Зина",
+  "Стасик",
+  "Ирина К.",
+  "Толик",
+  "Бабушка Вера",
+  "Юлька",
+  "Михалыч",
+  "Светлана",
+  "Артёмка",
+  "Дядя Женя"
+ ],
+ "GIFTS": [
+  [
+   "tree",
+   "orange"
+  ],
+  [
+   "tree",
+   "olive"
+  ],
+  [
+   "tree",
+   "avocado"
+  ],
+  [
+   "tree",
+   "banana"
+  ],
+  [
+   "animal",
+   "pig"
+  ],
+  [
+   "animal",
+   "ostrich"
+  ],
+  [
+   "animal",
+   "horse"
+  ],
+  [
+   "decor",
+   "flowers"
+  ],
+  [
+   "decor",
+   "gnome"
+  ],
+  [
+   "decor",
+   "bush"
+  ],
+  [
+   "decor",
+   "scarecrow"
+  ]
+ ],
+ "AWARDS": {
+  "harvest": [
+   "Урожайный год",
+   "Собери урожай",
+   [
+    25,
+    150,
+    600,
+    1500
+   ]
+  ],
+  "dig": [
+   "Золотая лопата",
+   "Вскопай грядки",
+   [
+    25,
+    150,
+    600,
+    1500
+   ]
+  ],
+  "water": [
+   "Повелитель лейки",
+   "Полей растения",
+   [
+    30,
+    200,
+    800,
+    2000
+   ]
+  ],
+  "collect": [
+   "Заботливый хозяин",
+   "Собери продукцию деревьев и животных",
+   [
+    10,
+    60,
+    250,
+    800
+   ]
+  ],
+  "care": [
+   "Добрая душа",
+   "Погладь животных, поухаживай за деревьями",
+   [
+    10,
+    60,
+    250,
+    800
+   ]
+  ],
+  "help": [
+   "Лучший сосед",
+   "Помоги соседям",
+   [
+    10,
+    60,
+    250,
+    800
+   ]
+  ],
+  "orders": [
+   "Мастер заказов",
+   "Выполни заказы",
+   [
+    3,
+    15,
+    50,
+    150
+   ]
+  ],
+  "earned": [
+   "Золотые горы",
+   "Заработай монеты",
+   [
+    1000,
+    10000,
+    100000,
+    1000000
+   ]
+  ],
+  "cook": [
+   "Шеф-повар",
+   "Приготовь продукты",
+   [
+    2,
+    15,
+    50,
+    150
+   ]
+  ]
+ },
+ "TUTORIAL": [
+  [
+   "Собери созревший редис - кликни по нему",
+   "harvest",
+   2,
+   20
+  ],
+  [
+   "Вскопай грядки: лопата внизу экрана",
+   "dig",
+   3,
+   30
+  ],
+  [
+   "Купи семена в магазине и посади",
+   "sow",
+   3,
+   30
+  ],
+  [
+   "Полей посадки лейкой - так растёт быстрее",
+   "water",
+   3,
+   30
+  ],
+  [
+   "Продай урожай на складе",
+   "sold",
+   2,
+   40
+  ],
+  [
+   "Посади дерево из магазина",
+   "tree",
+   1,
+   60
+  ],
+  [
+   "Помоги соседу: человечек слева внизу",
+   "help",
+   3,
+   80
+  ],
+  [
+   "Выполни заказ в «Квестах»",
+   "orders",
+   1,
+   120
+  ]
+ ]
+}

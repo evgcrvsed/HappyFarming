@@ -1,0 +1,42 @@
+// Собирает страницу: node tools/build.ts [куда]. Имена файлов содержат хеш, поэтому браузер держит их в кэше вечно.
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, type Metafile, type Plugin } from 'esbuild';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.resolve(process.argv[2] || path.join(ROOT, 'dist'));
+const at = (...p: string[]) => path.join(ROOT, ...p);
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(path.join(OUT, 's'), { recursive: true });
+
+const hash = (b: Buffer) => createHash('sha1').update(b).digest('hex').slice(0, 10);
+interface Snd { files: string[] }
+const sounds: Snd[] = existsSync(at('sounds/list.json')) ? JSON.parse(readFileSync(at('sounds/list.json'), 'utf8')) : [];
+for (const s of sounds) s.files = s.files.map(f => { const b = readFileSync(at('sounds', f)), name = `s/${f.replace('.mp3', '')}-${hash(b)}.mp3`; cpSync(at('sounds', f), path.join(OUT, name)); return '/' + name; });
+
+const common = {
+  absWorkingDir: ROOT, bundle: true, minify: true, outdir: OUT, publicPath: '/', metafile: true, logLevel: 'warning' as const, target: ['chrome111', 'safari16.4', 'firefox115'], charset: 'utf8' as const,
+  entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', assetNames: '[name]-[hash]', loader: { '.woff2': 'file' as const }, define: { SOUNDS: JSON.stringify(sounds) }, legalComments: 'none' as const,
+};
+const names: Record<string, string> = {}, sizes: string[] = [];
+async function make(entry: string, format: 'esm' | 'iife', plugins: Plugin[] = []) {
+  const meta = (await build({ ...common, format, plugins, entryPoints: [`client/${entry}`] })).metafile as Metafile;
+  for (const [file, o] of Object.entries(meta.outputs)) {
+    const url = '/' + path.basename(file);
+    if (o.entryPoint) names[entry.replace('.ts', '.js')] = url;
+    if (/nunito-cyrillic-wght.*woff2$/.test(url)) names.font = url;
+    sizes.push(`${path.basename(file)} ${Math.round(o.bytes / 1024)} КБ`);
+  }
+}
+// Игра рисует только через WebGL2: остальные способы, которые PixiJS носит с собой, в файл не кладём.
+const lean: Plugin = { name: 'lean', setup(b) { b.onLoad({ filter: /(WebGPURenderer|CanvasRenderer)\.mjs$/ }, () => ({ contents: 'export const WebGPURenderer = null, CanvasRenderer = null;' })); } };
+await make('app.ts', 'esm', [lean]);
+// Экран входа и игра лежат в разных файлах: первый крошечный, второй подгружается по имени с хешем.
+await make('main.ts', 'esm', [{ name: 'app', setup(b) { b.onResolve({ filter: /^\.\/app\.ts$/ }, () => ({ path: names['app.js'], external: true })); } }]);
+await Promise.all([make('art-page.ts', 'esm'), make('sounds-page.ts', 'esm'), make('boot.ts', 'iife'), make('style.css', 'esm')]);
+for (const page of ['index', 'art', 'sounds']) {
+  const html = readFileSync(at('client', page + '.html'), 'utf8').replace(/%([\w.-]+)%/g, (_, k) => { if (!names[k]) throw new Error('не собрано: ' + k); return names[k]; });
+  writeFileSync(path.join(OUT, page + '.html'), html);
+}
+console.log('собрано:', sizes.join(', '));

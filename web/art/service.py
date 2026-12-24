@@ -1,0 +1,174 @@
+"""Служба картинок: следит за папкой «рисунки», режет новые листы и собирает атласы для игры.
+
+python service.py bake <куда> [номера]          нарезать временные листы заранее (делается при сборке образа)
+python service.py run <baked> <вход> <выход>    работать постоянно
+python service.py once <baked> <вход> <выход>   собрать один раз и выйти
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor
+
+from atlas import CODE, Book, blocks, look
+from pictures import SHEETS
+from slicer import process, restore, store, tone_ref
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NAME = re.compile(r"(?:лист|sheet)?[\s_-]*0*(\d{1,3})\s*(?:\(\d+\))?", re.I)
+EXT = (".png", ".webp", ".jpg", ".jpeg")
+CORES = max(1, min(6, (os.cpu_count() or 2) - 1))
+
+
+def slice_one(job):
+    """Режет один лист и сохраняет результат. Работает в отдельном процессе."""
+    n, src, dst, ref, sig, out, marks = job
+    s = SHEETS[n - 1]
+    try:
+        r = process(s, src, soft=out is None, ref=ref, marks=marks)
+    except Exception as e:                                     # битый файл не должен ронять службу
+        traceback.print_exc()
+        r = dict(cells=[], images={}, state="bad", msgs=[f"файл не открывается: {type(e).__name__}"])
+    store(r, dst, src=sig, look=look(s, r, out) if out else None)
+    return n, r["state"], r["msgs"]
+
+
+def bake(dst, only=()):
+    os.makedirs(dst, exist_ok=True)
+    here = {s["n"]: os.path.join(HERE, "placeholders", f"{s['n']:03d}.webp") for s in SHEETS if not only or s["n"] in only}
+    try:
+        with open(os.path.join(HERE, "placeholders", "frames.json"), encoding="utf-8") as f:
+            marks = json.load(f)
+    except OSError:
+        marks = {}
+    jobs = [(n, p, os.path.join(dst, f"{n:03d}"), None, "", None, marks.get(str(n))) for n, p in here.items() if os.path.exists(p)]
+    with ProcessPoolExecutor(max_workers=CORES) as pool:
+        for n, _, msgs in pool.map(slice_one, jobs):
+            if msgs:
+                print(f"временный лист {n:03d}:", "; ".join(msgs))
+    print("нарезано временных листов:", len(jobs))
+
+
+def shelf(folder):
+    """Нарезанное раньше: {номер листа: результат}."""
+    got = {}
+    for s in SHEETS:
+        p = os.path.join(folder, f"{s['n']:03d}")
+        if os.path.exists(p + ".json") and os.path.exists(p + ".npz"):
+            try:
+                got[s["n"]] = restore(p)
+            except (OSError, ValueError, KeyError):
+                pass
+    return got
+
+
+def scan(folder):
+    """{номер листа: (путь, время, размер)} и имена, которые не удалось понять."""
+    found, odd = {}, []
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return found, odd
+    for fn in names:
+        stem, ext = os.path.splitext(fn)
+        if ext.lower() not in EXT:
+            continue
+        m = NAME.fullmatch(stem.strip())
+        n = int(m.group(1)) if m else 0
+        if not 1 <= n <= len(SHEETS):
+            odd.append(fn)
+            continue
+        p = os.path.join(folder, fn)
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        if n not in found or st.st_mtime > found[n][1]:        # две картинки с одним номером: берём новую
+            found[n] = (p, st.st_mtime, st.st_size)
+    return found, odd
+
+
+def run(baked, src, out, once=False):
+    os.makedirs(out, exist_ok=True)
+    made = os.path.join(baked, "out")
+    if not os.path.exists(os.path.join(out, "manifest.json")) and os.path.exists(os.path.join(made, "manifest.json")):
+        ready = [fn for fn in os.listdir(made) if os.path.isfile(os.path.join(made, fn))]
+        for fn in sorted(ready, key=lambda f: f == "manifest.json"):      # собранное вместе с образом: игра готова сразу
+            shutil.copy2(os.path.join(made, fn), os.path.join(out, fn))
+    cells = os.path.join(out, "cells")
+    os.makedirs(cells, exist_ok=True)
+    book = Book(out)
+    book.temp, book.user = shelf(baked), shelf(cells)
+    refs = {tone_ref(s) for s in SHEETS} - {0}
+    stamp = lambda n, f, like: [CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
+    waiting, last, first = {}, None, True
+
+    def report(odd):
+        book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
+                                              for s in SHEETS for u in [book.user.get(s["n"])]], odd=odd, blocks=blocks(), total=len(SHEETS), at=int(time.time())))
+
+    def want(found):
+        """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""
+        todo = []
+        for n, f in found.items():
+            r = tone_ref(SHEETS[n - 1])
+            like = found[r][1] if r in found else 0
+            sig, u = stamp(n, f, like), book.user.get(n)
+            if u and u.get("src") == sig:
+                continue
+            if first or waiting.get(n) == f:                   # файл перестал меняться, значит дописан
+                todo.append((n, f, sig, r))
+            waiting[n] = f
+        return todo
+
+    def cut(part, pool):
+        jobs = [(n, f[0], os.path.join(cells, f"{n:03d}"), (book.user.get(r) or {}).get("tone"), sig, out, None) for n, f, sig, r in part]
+        for n, state, msgs in pool.map(slice_one, jobs):
+            book.user[n] = restore(os.path.join(cells, f"{n:03d}"))
+            print(f"лист {n}: {state}", "; ".join(msgs), flush=True)
+
+    while True:
+        found, odd = scan(src)
+        gone = [n for n in book.user if n not in found]
+        for n in gone:
+            book.user.pop(n)
+            for ext in (".json", ".npz"):
+                try:
+                    os.remove(os.path.join(cells, f"{n:03d}{ext}"))
+                except OSError:
+                    pass
+            print("лист убран:", n, flush=True)
+        todo = want(found)
+        if first or todo or gone:
+            t = time.time()
+            head = [x for x in todo if x[0] in refs]           # сначала образцы персонажей: остальные подгоняются под них
+            rest = [x for x in todo if x[0] not in refs]
+            with ProcessPoolExecutor(max_workers=CORES) as pool:               # помощники живут, только пока есть работа: в простое память свободна
+                if first or not todo:
+                    book.build(pool)
+                    report(odd)
+                while head or rest:
+                    part = head or rest[:CORES * 2]
+                    rest = rest if head else rest[CORES * 2:]
+                    head = []
+                    cut(part, pool)
+                    book.build(pool)
+                    report(odd)
+            print(f"картинки собраны за {time.time() - t:.1f} с", flush=True)
+        key = (tuple(sorted(book.user)), tuple(odd))
+        if key != last:
+            report(odd)
+        first, last = False, key
+        if once:
+            return
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "bake":
+        bake(sys.argv[2], {int(a) for a in sys.argv[3:]})
+    else:
+        run(*sys.argv[2:5], once=sys.argv[1] == "once")

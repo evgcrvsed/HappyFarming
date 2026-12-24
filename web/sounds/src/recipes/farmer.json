@@ -1,0 +1,114 @@
+{
+"defaults": {"vol": 0.9, "loud": -20, "fade": 0.04},
+"sounds": [
+
+{"id": "step", "title": "Шаг", "vol": 0.8, "loud": -32, "fade": 0.05,
+ "base": {"duration": 0.21, "layers": [
+   {"type": "sfx", "kind": "footfall", "gain": "$ga", "params": {"surface": "grass", "weight": "$w", "seed": "$a"}},
+   {"type": "sfx", "kind": "footfall", "at": "$t", "gain": "$gb", "params": {"surface": "sand", "weight": "$w", "seed": "$b"}}
+  ], "fx": [{"type": "speed", "factor": "$sp"}, {"type": "lowpass", "cutoff": "$cut"}, {"type": "highpass", "cutoff": 90}]},
+ "variants": [
+  {"w": 0.2, "a": 1, "b": 2, "ga": 0.8, "gb": 0.7, "t": 0, "sp": 1.0, "cut": 3000},
+  {"w": 0.3, "a": 3, "b": 5, "ga": 0.5, "gb": 0.9, "t": 0.035, "sp": 0.86, "cut": 2300},
+  {"w": 0.15, "a": 7, "b": 8, "ga": 1.0, "gb": 0.4, "t": 0.015, "sp": 1.16, "cut": 3600},
+  {"w": 0.35, "a": 11, "b": 12, "ga": 0.6, "gb": 0.8, "t": 0.05, "sp": 0.94, "cut": 2500},
+  {"w": 0.2, "a": 15, "b": 17, "ga": 0.9, "gb": 0.5, "t": 0.025, "sp": 1.08, "cut": 2800},
+  {"w": 0.25, "a": 21, "b": 23, "ga": 0.4, "gb": 0.9, "t": 0.005, "sp": 0.9, "cut": 3300}
+ ]},
+
+{"id": "dig", "title": "Лопата в землю", "fade": 0.06,
+ "base": {"duration": 0.5, "layers": [
+   {"type": "sfx", "kind": "paper", "gain": 0.45, "params": {"action": "tear", "dur": 0.12, "seed": "$a"}, "fx": [{"type": "lowpass", "cutoff": 4200}, {"type": "fade", "in": 0.004, "out": 0.05}]},
+   {"type": "sfx", "kind": "steel_ball", "at": 0.01, "gain": 0.1, "params": {"surface": "metal", "force": 0.4, "seed": "$b"}, "fx": [{"type": "lowpass", "cutoff": 4500}]},
+   {"type": "drum", "kind": "stomp", "at": "$t1", "gain": 0.32, "params": {"tune": "$low", "decay": 0.12}},
+   {"type": "sfx", "kind": "footfall", "at": "$t1", "gain": 1, "params": {"surface": "gravel", "weight": 0.8, "seed": "$c"}, "fx": [{"type": "lowpass", "cutoff": 3600}]},
+   {"type": "sfx", "kind": "footfall", "at": "$t2", "gain": "$gd", "params": {"surface": "sand", "weight": 0.5, "seed": "$d"}, "fx": [{"type": "lowpass", "cutoff": 3000}]}
+  ], "fx": [{"type": "speed", "factor": "$sp"}]},
+ "variants": [
+  {"a": 1, "b": 2, "c": 3, "d": 4, "t1": 0.045, "t2": 0.25, "low": 95, "gd": 0.5, "sp": 1.0},
+  {"a": 5, "b": 6, "c": 8, "d": 9, "t1": 0.05, "t2": 0.24, "low": 95, "gd": 0.75, "sp": 0.9},
+  {"a": 12, "b": 13, "c": 14, "d": 15, "t1": 0.045, "t2": 0.28, "low": 95, "gd": 0.4, "sp": 1.12}
+ ]},
+
+{"id": "water", "title": "Полив из лейки", "fade": 0.12, "variants": [
+  {"duration": 0.66, "layers": [
+   {"type": "sfx", "kind": "rain", "gain": 0.8, "params": {"dur": 0.7, "intensity": 0.75, "seed": 1}, "fx": [{"type": "highpass", "cutoff": 500}, {"type": "fade", "in": 0.05, "out": 0.25}]},
+   {"type": "sfx", "kind": "stream", "gain": 0.7, "params": {"dur": 0.7, "flow": 0.55, "seed": 2}, "fx": [{"type": "fade", "in": 0.03, "out": 0.2}]}
+  ]},
+  {"duration": 0.66, "layers": [
+   {"type": "sfx", "kind": "rain", "gain": 0.5, "params": {"dur": 0.7, "intensity": 0.6, "seed": 6}, "fx": [{"type": "highpass", "cutoff": 900}, {"type": "fade", "in": 0.03, "out": 0.3}]},
+   {"type": "sfx", "kind": "stream", "gain": 0.8, "params": {"dur": 0.45, "flow": 0.45, "seed": 9}, "fx": [{"type": "speed", "factor": 1.3}, {"type": "fade", "in": 0.02, "out": 0.12}]},
+   {"type": "sfx", "kind": "stream", "at": 0.3, "gain": 0.75, "params": {"dur": 0.5, "flow": 0.4, "seed": 12}, "fx": [{"type": "speed", "factor": 1.35}, {"type": "fade", "in": 0.03, "out": 0.2}]}
+  ]}
+]},
+
+{"id": "sow", "title": "Посев", "fade": 0.05, "loud": -23,
+ "base": {"duration": 0.46, "layers": [
+   {"type": "drum", "kind": "maracas", "gain": 0.35, "params": {"dur": 0.05}, "fx": [{"type": "lowpass", "cutoff": 5000}]},
+   {"type": "drum", "kind": "rainstick", "gain": 1, "params": {"dur": "$d", "density": "$n", "seed": "$a"}, "fx": [{"type": "speed", "factor": "$sp"}, {"type": "lowpass", "cutoff": "$cut"}]},
+   {"type": "drum", "kind": "rainstick", "at": "$t2", "gain": "$g2", "params": {"dur": 0.24, "density": "$n", "seed": "$b"}, "fx": [{"type": "speed", "factor": "$sp"}, {"type": "lowpass", "cutoff": "$cut"}]},
+   {"type": "sfx", "kind": "footfall", "at": 0.05, "gain": 0.3, "params": {"surface": "sand", "weight": 0.1, "seed": "$b"}}
+  ], "fx": [{"type": "compressor", "threshold": -24, "ratio": 4, "attack": 0.0005, "release": 0.03}]},
+ "variants": [{"n": 230, "a": 1, "b": 3, "d": 0.42, "t2": 0.1, "g2": 0, "sp": 1.0, "cut": 5200}, {"n": 200, "a": 4, "b": 6, "d": 0.16, "t2": 0.19, "g2": 0.9, "sp": 0.88, "cut": 5000}, {"n": 270, "a": 8, "b": 9, "d": 0.3, "t2": 0.1, "g2": 0, "sp": 1.15, "cut": 4300}]},
+
+{"id": "pick", "title": "Сбор урожая", "fade": 0.05, "loud": -21,
+ "base": {"duration": 0.4, "layers": [
+   {"type": "sfx", "kind": "paper", "gain": 0.4, "params": {"action": "tear", "dur": 0.1, "seed": "$a"}, "fx": [{"type": "lowpass", "cutoff": 3200}, {"type": "fade", "in": 0.005, "out": 0.03}]},
+   {"type": "sfx", "kind": "footfall", "at": 0.03, "gain": 0.4, "params": {"surface": "gravel", "weight": 0.3, "seed": "$b"}, "fx": [{"type": "lowpass", "cutoff": 3000}]},
+   {"type": "sfx", "kind": "pop", "at": 0.08, "gain": 0.7, "params": {"freq": "$f"}},
+   {"type": "sfx", "kind": "cloth", "at": 0.09, "gain": 0.25, "params": {"dur": 0.22, "weight": 0.2, "seed": "$c"}}
+  ]},
+ "variants": [{"a": 1, "b": 2, "c": 3, "f": 480}, {"a": 5, "b": 6, "c": 7, "f": 560}, {"a": 9, "b": 10, "c": 11, "f": 420}]},
+
+{"id": "fruit", "title": "Плод с дерева", "fade": 0.08, "variants": [
+  {"duration": 0.55, "layers": [
+   {"type": "sfx", "kind": "paper", "gain": 0.75, "params": {"action": "crumple", "dur": 0.42, "seed": 6}, "fx": [{"type": "lowpass", "cutoff": 5000}, {"type": "fade", "in": 0.002, "out": 0.3}]},
+   {"type": "sfx", "kind": "cloth", "gain": 0.45, "params": {"dur": 0.45, "weight": 0, "seed": 3}, "fx": [{"type": "highpass", "cutoff": 900}, {"type": "fade", "in": 0.01, "out": 0.35}]},
+   {"type": "sfx", "kind": "wood_crack", "gain": 0.45, "params": {"size": 0.1, "seed": 4}},
+   {"type": "sfx", "kind": "pop", "at": 0.065, "gain": 0.4, "params": {"freq": 380}}
+  ]},
+  {"duration": 0.6, "layers": [
+   {"type": "sfx", "kind": "paper", "gain": 0.6, "params": {"action": "crumple", "dur": 0.16, "seed": 15}, "fx": [{"type": "lowpass", "cutoff": 4600}, {"type": "fade", "in": 0.002, "out": 0.08}]},
+   {"type": "sfx", "kind": "wood_crack", "gain": 0.4, "params": {"size": 0.1, "seed": 11}},
+   {"type": "sfx", "kind": "pop", "at": 0.06, "gain": 0.4, "params": {"freq": 460}},
+   {"type": "sfx", "kind": "cloth", "at": 0.17, "gain": 0.55, "params": {"dur": 0.38, "weight": 0, "seed": 9}, "fx": [{"type": "highpass", "cutoff": 900}, {"type": "tremolo", "rate": 11, "depth": 0.7}, {"type": "fade", "in": 0.02, "out": 0.3}]},
+   {"type": "sfx", "kind": "paper", "at": 0.19, "gain": 0.45, "params": {"action": "crumple", "dur": 0.3, "seed": 6}, "fx": [{"type": "lowpass", "cutoff": 4600}, {"type": "fade", "in": 0.01, "out": 0.25}]}
+  ]}
+ ]},
+
+{"id": "stroke", "title": "Погладить", "fade": 0.1, "loud": -23,
+ "base": {"duration": 0.75, "layers": [
+   {"type": "sfx", "kind": "cloth", "gain": "$ga", "params": {"dur": "$d1", "weight": 0.5, "seed": "$a"}},
+   {"type": "sfx", "kind": "cloth", "at": "$d1", "gain": "$gb", "params": {"dur": "$d2", "weight": 0.5, "seed": "$b"}}
+  ], "fx": [{"type": "lowpass", "cutoff": "$cut"}, {"type": "highpass", "cutoff": 180}]},
+ "variants": [{"a": 1, "b": 2, "ga": 1, "gb": 0.8, "d1": 0.36, "d2": 0.4, "cut": 2600}, {"a": 5, "b": 8, "ga": 0.75, "gb": 1, "d1": 0.24, "d2": 0.5, "cut": 2100}]},
+
+{"id": "place", "title": "Поставить", "fade": 0.05, "loud": -21,
+ "base": {"duration": 0.36, "layers": [
+   {"type": "drum", "kind": "woodblock", "gain": 0.4, "params": {"tune": "$tok"}, "fx": [{"type": "lowpass", "cutoff": 3000}]},
+   {"type": "sfx", "kind": "knock", "gain": 0.4, "params": {"count": 1, "surface": "wood", "force": 0.5, "seed": "$a"}},
+   {"type": "drum", "kind": "stomp", "gain": 0.25, "params": {"tune": "$low", "decay": 0.12}},
+   {"type": "sfx", "kind": "footfall", "at": 0.01, "gain": 0.6, "params": {"surface": "gravel", "weight": 0.6, "seed": "$b"}, "fx": [{"type": "lowpass", "cutoff": 3000}]}
+  ]},
+ "variants": [{"a": 2, "b": 3, "low": 105, "tok": 470}, {"a": 7, "b": 9, "low": 90, "tok": 380}]},
+
+{"id": "remove", "title": "Убрать", "fade": 0.05, "loud": -21, "variants": [
+  {"duration": 0.42, "layers": [
+   {"type": "sfx", "kind": "footfall", "gain": 0.6, "params": {"surface": "gravel", "weight": 0.6, "seed": 4}, "fx": [{"type": "lowpass", "cutoff": 3000}]},
+   {"type": "sfx", "kind": "whoosh", "at": 0.02, "gain": 0.45, "params": {"dur": 0.26, "low": 250, "high": 2200, "direction": "up"}},
+   {"type": "sfx", "kind": "pop", "at": 0.13, "gain": 0.6, "params": {"freq": 620}}
+  ]}
+ ]},
+
+{"id": "shoo", "title": "Прогнать птицу", "fade": 0.06, "variants": [
+  {"duration": 0.5, "layers": [
+   {"type": "drum", "kind": "clap", "gain": 0.7, "params": {"decay": 0.09}, "fx": [{"type": "lowpass", "cutoff": 4500}]},
+   {"type": "drum", "kind": "clap", "at": 0.19, "gain": 0.8, "params": {"decay": 0.1}, "fx": [{"type": "lowpass", "cutoff": 5000}]},
+   {"type": "sfx", "kind": "whoosh", "at": 0.14, "gain": 0.3, "params": {"dur": 0.35, "low": 300, "high": 2600, "direction": "down"}}
+  ]},
+  {"duration": 0.6, "layers": [
+   {"type": "speech", "phonemes": "K IH1 SH", "gain": 0.8, "params": {"voice": "whisper", "rate": 1.1}, "fx": [{"type": "lowpass", "cutoff": 5000}]},
+   {"type": "sfx", "kind": "whoosh", "at": 0.08, "gain": 0.6, "params": {"dur": 0.4, "low": 300, "high": 2600, "direction": "up"}}
+  ]}
+ ]}
+]}

@@ -1,0 +1,59 @@
+# Запуск:  docker compose up -d       Игра:  http://localhost:8080
+# Настройки необязательны, их список лежит в .env.example.
+name: ferma
+
+services:
+  db:                                    # здесь живут все фермы, том db переживает перезапуски и обновления
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ferma
+      POSTGRES_DB: ferma
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ferma}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ferma -d ferma"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  art:                                   # режет листы из папки «рисунки» и собирает из них картинки для игры
+    build:
+      context: .
+      dockerfile: art/Dockerfile
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ${PICTURES:-../рисунки}:/in:ro
+      - art:/out
+    healthcheck:
+      test: ["CMD", "test", "-s", "/out/manifest.json"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+      art: { condition: service_healthy }
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PGHOST: db
+      PGPASSWORD: ${DB_PASSWORD:-ferma}
+      HTTPS: ${HTTPS:-0}
+    volumes:
+      - art:/art:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
+  art:

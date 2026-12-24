@@ -1,0 +1,156 @@
+{
+"defaults": {"vol": 0.5, "loud": -22, "loop": true},
+"sounds": [
+
+{"id": "music_1", "title": "Утро на ферме", "variants": [{"song": {
+  "bpm": 92, "bar": 4,
+  "form": "I A A2 B A3",
+  "chords": {
+    "I": "G Cadd9 G D7s,D7",
+    "A": "G D/F# Em C G Bm Am7,D7 G",
+    "A2": "G D/F# Em C G Bm Am7,D7 G",
+    "B": "C G/B Am7 Em7 C Bm Am7 D7s,D7",
+    "A3": "G D/F# Em C G Bm Am7,D7 G"
+  },
+  "shapes": {
+    "guitar": {"G": "G3 B3 D4 G4", "D/F#": "F#3 A3 D4 F#4", "Em": "E3 B3 E4 G4", "C": "E3 G3 C4 E4", "Bm": "F#3 B3 D4 F#4", "Am7": "A3 C4 E4 G4",
+               "D7": "F#3 A3 C4 D4", "D7s": "G3 A3 C4 D4", "Cadd9": "G3 C4 D4 E4", "G/B": "G3 B3 D4 G4", "Em7": "G3 B3 D4 E4"},
+    "bass": {"G": "G2 D3", "D/F#": "F#2 D3", "Em": "E2 B2", "C": "C3 G2", "Bm": "B2 F#2", "Am7": "A2 E3", "D7": "D3 A2", "D7s": "D3 A2", "Cadd9": "C3 G2", "G/B": "B2 D3", "Em7": "E2 B2"}
+  },
+  "patterns": {
+    "pick": "0! 2 3 2 1 2 3 2? 0! 1 2 3 2 3 2 1?",
+    "chick": "0!:1 123?:1 0:1 321?:1",
+    "low": "0!:1.5 0?:0.5 1:1.5 -:0.5",
+    "low2": "0!:1.5 -:0.5 1:1.5 -:0.5"
+  },
+  "level": {"I": 0.8, "A": 0.95, "B": 0.95, "A3": 1.05},
+  "tracks": [
+    {"name": "гитара", "inst": "guitar", "from": "guitar", "gain": 0.38, "pan": -0.25, "long": "ring", "strum": 0.014, "fx": [{"type": "highshelf", "freq": 1800, "gain": 8}],
+     "play": {"I": "*pick", "A": "*pick", "A2": "*pick", "B": "*chick", "A3": "*pick"}},
+    {"name": "бас", "inst": "upright_bass", "from": "bass", "gain": 0.46, "fx": [{"type": "eq", "freq": 750, "gain": 5, "q": 0.8}],
+     "play": {"I": "*low2", "A": "*low2", "A2": "*low", "B": "*low2", "A3": "*low"}},
+    {"name": "флейта", "inst": "flute", "gain": 0.6, "pan": 0.1, "human": 0.01, "fx": [{"type": "lowpass", "cutoff": 4500}],
+     "play": {
+       "A": "B4:1 D5:.5 G5:1.5 E5:.5 D5:.5 | A4:1 B4:.5 D5:2 -:.5 | G4:.5 B4:.5 E5:1.5 D5:.5 B4:1 | C5:1 E5:.5 D5:.5 C5:.5 A4:1 -:.5 | B4:1 D5:.5 G5:1.5 A5:.5 G5:.5 | F#5:1 D5:.5 B4:1.5 D5:1 | C5:.5 D5:.5 E5:1 F#5:.5 E5:.5 D5:.5 A4:.5 | G4:2.5 -:1.5",
+       "A3": "B4:1 D5:.5 G5:1.5 E5:.5 D5:.5 | A4:1 B4:.5 D5:2 -:.5 | G4:.5 B4:.5 E5:1.5 D5:.5 B4:1 | C5:1 E5:.5 D5:.5 C5:.5 A4:1 -:.5 | B4:.5 C5:.5 D5:.5 G5:1.5 A5:.5 G5:.5 | F#5:1 D5:.5 B4:1.5 D5:1 | C5:.5 D5:.5 E5:1 F#5:.5 E5:.5 D5:.5 A4:.5 | G4:3 -:1"}},
+    {"name": "окарина", "inst": "ocarina", "gain": 0.52, "pan": 0.2, "human": 0.01,
+     "play": {
+       "A2": "B4:.5 C5:.5 D5:.5 G5:1.5 E5:.5 D5:.5 | A4:.5 B4:.5 D5:1.5 E5:.5 D5:1 | G4:.5 B4:.5 E5:1 F#5:.5 E5:.5 D5:.5 B4:.5 | C5:.5 D5:.5 E5:.5 G5:1 E5:.5 D5:.5 C5:.5 | B4:1 D5:.5 G5:1.5 A5:.5 B5:.5 | A5:.5 F#5:.5 D5:1 B4:.5 D5:.5 F#5:1 | E5:1 C5:.5 A4:.5 D5:.5 F#5:.5 A5:.5 F#5:.5 | G5:2 -:2",
+       "A3": "G4:1@0.7 B4:.5@0.7 D5:1.5@0.7 C5:.5@0.7 B4:.5@0.7 | F#4:1@0.7 G4:.5@0.7 A4:2@0.7 -:.5 | E4:.5@0.7 G4:.5@0.7 B4:1.5@0.7 B4:.5@0.7 G4:1@0.7 | E4:1@0.7 C5:.5@0.7 B4:.5@0.7 A4:.5@0.7 E4:1@0.7 -:.5 | G4:.5@0.7 A4:.5@0.7 B4:.5@0.7 D5:1.5@0.7 F#5:.5@0.7 D5:.5@0.7 | D5:1@0.7 B4:.5@0.7 F#4:1.5@0.7 B4:1@0.7 | A4:.5@0.7 B4:.5@0.7 C5:1@0.7 D5:.5@0.7 C5:.5@0.7 A4:.5@0.7 F#4:.5@0.7 | D4:3@0.7 -:1"}},
+    {"name": "укулеле", "inst": "ukulele", "gain": 0.78, "pan": 0.12, "long": 1.3, "human": 0.008, "fx": [{"type": "highshelf", "freq": 2000, "gain": 7}],
+     "play": {
+       "B": "E5:.5 G5:.5 E5:.5 C5:.5 E5:1 D5:.5 C5:.5 | D5:.5 E5:.5 D5:.5 B4:.5 G4:1.5 -:.5 | C5:.5 E5:.5 C5:.5 A4:.5 C5:1 B4:.5 A4:.5 | B4:.5 D5:.5 B4:.5 G4:.5 E4:1.5 -:.5 | E4:.5 G4:.5 C5:.5 D5:.5 E5:1.5 G5:.5 | F#5:1 E5:.5 D5:.5 B4:1 D5:1 | C5:.5 E5:.5 A5:1.5 G5:.5 E5:1 | G5:.5 E5:.5 D5:1 A4:.5 B4:.5 C5:1"}},
+    {"name": "калимба", "inst": "kalimba", "gain": 0.36, "pan": 0.35, "human": 0.008,
+     "play": {
+       "I": "-:2 D5:.5 G5:.5 B5:1 | -:2 E5:.5 G5:.5 D6:1@0.7 | -:2 D5:.5 G5:.5 B5:1 | -:2 A5:.5 F#5:.5 D5:1",
+       "A2": "-:4 | -:3 A5:.5@0.8 F#5:.5@0.7 | -:4 | -:3 G5:.5@0.8 E5:.5@0.7 | -:4 | -:4 | -:4 | -:2 G5:.5@0.8 B5:.5@0.8 D6:.5@0.7 B5:.5@0.7",
+       "B": "-:4 | -:3 B5:.5@0.7 D6:.5@0.6 | -:4 | -:3 G5:.5@0.7 B5:.5@0.6 | -:4 | -:4 | -:4 | -:4"}},
+    {"name": "скрипки", "inst": "strings", "from": "guitar", "gain": 0.16, "pan": -0.1, "human": 0, "params": {"attack": 0.5, "release": 0.8}, "fx": [{"type": "lowpass", "cutoff": 2200}],
+     "play": {"B": "0123:4", "A3": "0123:4"}},
+    {"name": "шейкер", "drum": "shaker", "gain": 0.45, "pan": 0.3, "params": [{"decay": 0.09}, {"decay": 0.11}, {"decay": 0.13}], "fx": [{"type": "lowpass", "cutoff": 6000}],
+     "play": {"A": "..x...x.", "A2": "oxXxoxXx", "B": "x.X.x.X.", "A3": "oxXxoxXx"}},
+    {"name": "коробка", "drum": "cajon", "gain": 0.24, "params": {"stroke": "bass"}, "play": {"A2": "X...x...", "A3": "X...x..."}}
+  ],
+  "fx": [{"type": "reverb", "mix": 0.16, "size": 0.5, "damp": 0.5}, {"type": "highpass", "cutoff": 45}, {"type": "compressor", "threshold": -20, "ratio": 2, "attack": 0.02, "release": 0.25}]
+}}]},
+
+{"id": "music_2", "title": "Вальс у пруда", "variants": [{"song": {
+  "bpm": 100, "bar": 3,
+  "form": "I A B A2",
+  "chords": {
+    "I": "F Bb F C7",
+    "A": "F Dm Gm C7 F Dm C7 F F Am Bb F Gm C7 F F",
+    "B": "Bb Bb F F Gm C7 F F7 Bb C7 Am Dm Gm C7 F C7",
+    "A2": "F Dm Gm C7 F Dm C7 F F Am Bb F Gm C7 F F"
+  },
+  "shapes": {
+    "ukulele": {"F": "C4 F4 A4", "Dm": "D4 F4 A4", "Gm": "D4 G4 Bb4", "C7": "C4 E4 Bb4", "Am": "C4 E4 A4", "Bb": "D4 F4 Bb4", "F7": "C4 Eb4 A4"},
+    "guitar": {"F": "A3 C4 F4 A4", "Dm": "A3 D4 F4 A4", "Gm": "G3 D4 G4 Bb4", "C7": "G3 C4 E4 Bb4", "Am": "A3 C4 E4 A4", "Bb": "F3 D4 F4 Bb4", "F7": "A3 C4 Eb4 F4"},
+    "bass": {"F": "F2 C3", "Dm": "D3 A2", "Gm": "G2 D3", "C7": "C3 G2", "Am": "A2 E3", "Bb": "Bb2 F2", "F7": "F2 C3"}
+  },
+  "patterns": {
+    "pah": "-:1 012:1@0.62 012:1@0.5 -:1 012:1@0.62 012:0.5@0.5 210:0.5@0.4",
+    "run": "0 1 2 3 2 1?",
+    "low": "0!:2 -:1 1:2 -:1",
+    "hold": "012:2.9 -:0.1"
+  },
+  "level": {"I": 0.8, "A": 0.95, "B": 0.95},
+  "tracks": [
+    {"name": "укулеле", "inst": "ukulele", "from": "ukulele", "gain": 0.95, "pan": -0.25, "strum": 0.016, "long": 0.9, "fx": [{"type": "highshelf", "freq": 2000, "gain": 7}],
+     "play": {"I": "*pah", "A": "*pah", "B": "*pah", "A2": "*pah"}},
+    {"name": "гитара", "inst": "guitar", "from": "guitar", "gain": 0.3, "pan": -0.4, "long": "ring", "fx": [{"type": "highshelf", "freq": 1800, "gain": 8}],
+     "play": {"B": "*run", "A2": "*run"}},
+    {"name": "бас", "inst": "upright_bass", "from": "bass", "gain": 0.46, "fx": [{"type": "eq", "freq": 750, "gain": 5, "q": 0.8}], "play": {"I": "*low", "A": "*low", "B": "*low", "A2": "*low"}},
+    {"name": "гармошка", "inst": "accordion", "from": "guitar", "gain": 0.2, "pan": 0.35, "params": {"musette": 6}, "fx": [{"type": "lowpass", "cutoff": 1800}],
+     "play": {"B": "*hold"}},
+    {"name": "дудочка", "inst": "recorder", "gain": 0.5, "pan": 0.1, "human": 0.01, "fx": [{"type": "lowpass", "cutoff": 4500}],
+     "play": {
+       "A": "C5:1 D5:.5 F5:.5 A5:1 | G5:1.5 F5:.5 D5:1 | D5:1 F5:.5 G5:.5 Bb5:1 | A5:.5 G5:1.5 E5:1 | C5:1 D5:.5 F5:.5 A5:1 | C6:1.5 A5:.5 F5:1 | G5:1 E5:.5 G5:.5 Bb5:1 | A5:2 -:1 | A5:1 C6:1 A5:1 | G5:1.5 E5:.5 C5:1 | D5:1 F5:.5 D5:.5 Bb4:1 | C5:2 -:1 | Bb4:1 D5:.5 G5:.5 F5:1 | E5:1 G5:.5 E5:.5 C5:1 | F5:2.5 -:.5 | -:3",
+       "A2": "C5:1 D5:.5 F5:.5 A5:1 | F5:1 A5:.5 G5:.5 D5:1 | D5:1 F5:.5 G5:.5 Bb5:1 | A5:.5 G5:1.5 E5:1 | C5:.5 D5:.5 F5:.5 A5:.5 C6:1 | A5:1.5 F5:.5 D5:1 | G5:1 E5:.5 G5:.5 Bb5:1 | A5:2 -:1 | A5:1 C6:1 A5:1 | G5:1.5 E5:.5 C5:1 | D5:1 F5:.5 D5:.5 Bb4:1 | C5:1 A4:1 C5:1 | Bb4:1 D5:.5 G5:.5 F5:1 | E5:1 G5:.5 E5:.5 C5:1 | F5:2.5 -:.5 | -:3"}},
+    {"name": "кларнет", "inst": "clarinet", "gain": 0.5, "pan": 0.22, "human": 0.01,
+     "play": {
+       "B": "D5:1 Bb4:.5 D5:.5 F5:1 | D5:2 Bb4:1 | C5:1 A4:.5 C5:.5 F5:1 | C5:2 A4:1 | Bb4:1 G4:.5 Bb4:.5 D5:1 | C5:1 Bb4:1 G4:1 | A4:2 F4:1 | A4:1 C5:1 Eb5:1 | D5:1 F5:.5 D5:.5 Bb4:1 | C5:1 E5:.5 C5:.5 Bb4:1 | A4:1 C5:.5 E5:.5 C5:1 | D5:1 A4:1 F4:1 | G4:1 Bb4:1 D5:1 | C5:1 E5:.5 D5:.5 Bb4:1 | A4:2 -:1 | -:1 G4:1 Bb4:1",
+       "A2": "A4:3@0.6 | A4:2@0.6 F4:1@0.6 | G4:2@0.6 Bb4:1@0.6 | G4:2@0.6 Bb4:1@0.6 | A4:3@0.6 | F4:2@0.6 A4:1@0.6 | Bb4:2@0.6 G4:1@0.6 | F4:2@0.6 -:1 | F4:2@0.6 A4:1@0.6 | E4:2@0.6 A4:1@0.6 | F4:2@0.6 D4:1@0.6 | F4:3@0.6 | G4:2@0.6 D4:1@0.6 | G4:2@0.6 E4:1@0.6 | A4:2.5@0.6 -:.5 | -:3"}},
+    {"name": "колокольчики", "inst": "celesta", "gain": 0.28, "pan": -0.1, "human": 0.008,
+     "play": {
+       "I": "-:1 A5:.5 C6:.5 F5:1 | -:1 Bb5:.5 D6:.5 F5:1 | -:1 A5:.5 C6:.5 F5:1 | -:1 G5:.5 Bb5:.5 E5:1",
+       "A": "-:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:1 F5:.5 A5:.5 C6:1 | -:3 | -:3 | -:3 | -:1 F5:.5 A5:.5 C6:1 | -:3 | -:3 | -:3 | -:1 A5:.5 G5:.5 F5:1",
+       "A2": "-:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:1 F5:.5 A5:.5 C6:1 | -:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:3 | -:1 C6:.5 A5:.5 F5:1"}},
+    {"name": "шейкер", "drum": "shaker", "gain": 0.45, "pan": 0.3, "params": [{"decay": 0.09}, {"decay": 0.11}, {"decay": 0.13}], "fx": [{"type": "lowpass", "cutoff": 6000}],
+     "play": {"A": "..x.x.", "B": "..x.xo", "A2": "o.x.xo"}}
+  ],
+  "fx": [{"type": "reverb", "mix": 0.17, "size": 0.55, "damp": 0.5}, {"type": "highpass", "cutoff": 45}, {"type": "compressor", "threshold": -20, "ratio": 2, "attack": 0.02, "release": 0.25}]
+}}]},
+
+{"id": "music_3", "title": "Тропинка через поле", "variants": [{"song": {
+  "bpm": 100, "bar": 4, "swing": 0.07,
+  "form": "I A A2 B A3 O",
+  "chords": {
+    "I": "C F C G7",
+    "A": "C F C G C F C,G7 C",
+    "A2": "C F C G Am F C,G7 C",
+    "B": "Am Em F C Am Em Dm7 G7",
+    "A3": "C F C G Am F C,G7 C",
+    "O": "F C G7 C"
+  },
+  "shapes": {
+    "ukulele": {"C": "C4 E4 G4 C5", "F": "C4 F4 A4 C5", "G": "D4 G4 B4 D5", "G7": "D4 F4 G4 B4", "Am": "C4 E4 A4 C5", "Em": "E4 G4 B4 E5", "Dm7": "D4 F4 A4 C5"},
+    "guitar": {"C": "E3 G3 C4 E4", "F": "F3 A3 C4 F4", "G": "G3 B3 D4 G4", "G7": "F3 B3 D4 G4", "Am": "E3 A3 C4 E4", "Em": "G3 B3 E4 G4", "Dm7": "F3 A3 C4 D4"},
+    "bass": {"C": "C3 G2", "F": "F2 C3", "G": "G2 D3", "G7": "G2 D3", "Am": "A2 E3", "Em": "E2 B2", "Dm7": "D3 A2"}
+  },
+  "patterns": {
+    "strum": "0123!:1 0123?:.5 3210?:.5 -:.5 3210:.5 0123?:.5 3210?:.5",
+    "soft": "0123:2 3210?:1 0123?:1",
+    "pick": "0! 1 2 3 2 1 2 1?",
+    "low": "0!:1.5 0?:.5 1:1.5 1?:.5",
+    "low2": "0!:2 1:1.5 -:.5"
+  },
+  "level": {"I": 0.85, "A": 0.95, "B": 0.95, "O": 0.8},
+  "tracks": [
+    {"name": "укулеле", "inst": "ukulele", "from": "ukulele", "gain": 0.5, "pan": -0.22, "strum": 0.011, "long": 0.95, "fx": [{"type": "highshelf", "freq": 2000, "gain": 7}],
+     "play": {"I": "*strum", "A": "*strum", "A2": "*strum", "B": "*soft", "A3": "*strum", "O": "*soft"}},
+    {"name": "гитара", "inst": "steel_guitar", "from": "guitar", "gain": 0.3, "pan": 0.35, "long": "ring", "fx": [{"type": "highshelf", "freq": 1800, "gain": 4}], "play": {"B": "*pick", "A3": "*pick", "O": "*pick"}},
+    {"name": "бас", "inst": "upright_bass", "from": "bass", "gain": 0.46, "fx": [{"type": "eq", "freq": 750, "gain": 5, "q": 0.8}], "play": {"I": "*low2", "A": "*low", "A2": "*low", "B": "*low2", "A3": "*low", "O": "*low2"}},
+    {"name": "свист", "inst": "whistle", "gain": 0.5, "pan": 0.08, "human": 0.01,
+     "play": {
+       "A": "E5:.5 G5:.5 -:.5 G5:.5 A5:.5 G5:.5 E5:1 | F5:.5 A5:.5 -:.5 A5:.5 C6:.5 A5:.5 F5:1 | E5:.5 G5:.5 -:.5 E5:.5 D5:.5 E5:.5 C5:1 | D5:2.5 -:.5 D5:.5 E5:.5 | E5:.5 G5:.5 -:.5 G5:.5 A5:.5 G5:.5 E5:1 | F5:.5 E5:.5 F5:.5 A5:.5 G5:.5 F5:.5 D5:1 | E5:.5 C5:.5 E5:.5 G5:.5 F5:.5 D5:.5 B4:1 | C5:2.5 -:1.5",
+       "A2": "E5:.5 G5:.5 -:.5 G5:.5 A5:.5 G5:.5 E5:1 | F5:.5 A5:.5 -:.5 A5:.5 C6:.5 A5:.5 F5:1 | G5:.5 E5:.5 -:.5 C5:.5 D5:.5 E5:.5 G5:1 | D5:2 -:1 G5:.5 F5:.5 | E5:1 C5:.5 E5:.5 A5:1 G5:.5 E5:.5 | F5:1 A5:.5 G5:.5 F5:.5 E5:.5 D5:1 | E5:.5 G5:.5 E5:.5 C5:.5 D5:.5 F5:.5 E5:.5 D5:.5 | C5:2.5 -:1.5",
+       "A3": "E5:.5 G5:.5 -:.5 G5:.5 A5:.5 G5:.5 E5:1 | F5:.5 A5:.5 -:.5 A5:.5 C6:.5 A5:.5 F5:1 | E5:.5 G5:.5 -:.5 E5:.5 D5:.5 E5:.5 C5:1 | D5:2.5 -:.5 G5:.5 F5:.5 | E5:1 C5:.5 E5:.5 A5:1 G5:.5 E5:.5 | F5:.5 E5:.5 F5:.5 A5:.5 G5:.5 F5:.5 D5:1 | E5:.5 C5:.5 E5:.5 G5:.5 F5:.5 D5:.5 B4:1 | C5:3 -:1"}},
+    {"name": "губная гармошка", "inst": "harmonica", "gain": 0.5, "pan": 0.12, "human": 0.01, "fx": [{"type": "lowpass", "cutoff": 3200}],
+     "play": {
+       "B": "E5:1 A5:1.5 G5:.5 E5:1 | G5:1 E5:.5 D5:.5 B4:2 | C5:1 F5:1.5 E5:.5 C5:1 | E5:1 D5:.5 C5:.5 G4:2 | A4:.5 C5:.5 E5:1 A5:1.5 G5:.5 | G5:1 E5:1 B4:1 D5:1 | F5:1 E5:.5 D5:.5 A4:1 C5:1 | B4:1 D5:1 F5:.5 E5:.5 D5:1"}},
+    {"name": "колокольчики", "inst": "kalimba", "gain": 0.34, "pan": 0.4, "human": 0.008,
+     "play": {
+       "I": "-:2 E5:.5 G5:.5 C6:1 | -:2 F5:.5 A5:.5 C6:1 | -:2 G5:.5 E5:.5 C5:1 | -:2 B4:.5 D5:.5 G5:1",
+       "A": "-:4 | -:4 | -:4 | -:1 B4:.5@0.8 D5:.5@0.8 G5:1@0.8 -:1 | -:4 | -:4 | -:4 | -:1 E5:.5@0.8 G5:.5@0.8 C6:1@0.8 G5:1@0.7",
+       "A2": "-:4 | -:4 | -:4 | -:1 G5:.5@0.8 B5:.5@0.8 D6:1@0.6 -:1 | -:4 | -:4 | -:4 | -:2 E5:.5@0.8 G5:.5@0.8 C6:1@0.7",
+       "A3": "-:4 | -:4 | -:4 | -:1 B4:.5@0.8 D5:.5@0.8 G5:1@0.8 -:1 | -:4 | -:4 | -:4 | -:4",
+       "O": "A5:.5 C6:.5 A5:.5 F5:.5 A5:1 G5:.5 F5:.5 | G5:.5 E5:.5 C5:.5 E5:.5 G5:2 | F5:.5 D5:.5 B4:.5 D5:.5 F5:1 E5:.5 D5:.5 | C5:2 -:2"}},
+    {"name": "шейкер", "drum": "shaker", "gain": 0.42, "pan": 0.3, "params": [{"decay": 0.09}, {"decay": 0.11}, {"decay": 0.13}], "fx": [{"type": "lowpass", "cutoff": 6000}],
+     "play": {"A": "oxXxoxXx", "A2": "oxXxoxXx", "B": "..x...x.", "A3": "oxXxoxXx"}},
+    {"name": "щелчки", "drum": "snap", "gain": 0.35, "pan": -0.3, "fx": [{"type": "lowpass", "cutoff": 5000}], "play": {"A2": "..x...x.", "A3": "..x...x."}},
+    {"name": "коробка", "drum": "cajon", "gain": 0.25, "params": {"stroke": "bass"}, "play": {"A": "X...x...", "A2": "X...x.o.", "A3": "X...x.o."}}
+  ],
+  "fx": [{"type": "reverb", "mix": 0.14, "size": 0.45, "damp": 0.5}, {"type": "highpass", "cutoff": 45}, {"type": "compressor", "threshold": -20, "ratio": 2, "attack": 0.02, "release": 0.25}]
+}}]}
+]}

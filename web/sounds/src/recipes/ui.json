@@ -1,0 +1,151 @@
+{
+"defaults": {"vol": 0.8, "loud": -26, "fade": 0.06},
+"sounds": [
+
+{"id": "click", "title": "Кнопка", "loud": -30, "fade": 0.03, "variants": [
+  {"duration": 0.12, "layers": [
+    {"type": "synth", "inst": "marimba", "notes": "G5", "dur": 0.04, "vel": 0.6, "params": {"decay": 0.12}},
+    {"type": "sfx", "kind": "pop", "gain": 0.35, "params": {"freq": 780}}
+  ]}
+]},
+
+{"id": "open", "title": "Окно открылось", "loud": -28, "fade": 0.15, "variants": [
+  {"duration": 0.55, "layers": [
+    {"type": "seq", "inst": "kalimba", "steps": "G4:0.07@0.6 C5:0.07@0.7 E5:0.2@0.8"},
+    {"type": "sfx", "kind": "whoosh", "gain": 0.07, "params": {"dur": 0.25, "low": 300, "high": 2500, "direction": "up"}}
+  ]}
+]},
+
+{"id": "close", "title": "Окно закрылось", "loud": -29, "fade": 0.15, "variants": [
+  {"duration": 0.5, "layers": [
+    {"type": "seq", "inst": "kalimba", "steps": "E5:0.07@0.7 C5:0.07@0.6 G4:0.2@0.6"},
+    {"type": "sfx", "kind": "whoosh", "gain": 0.06, "params": {"dur": 0.25, "low": 300, "high": 2000, "direction": "down"}}
+  ]}
+]},
+
+{"id": "tab", "title": "Вкладка", "loud": -30, "fade": 0.05, "variants": [
+  {"duration": 0.2, "layers": [
+    {"type": "synth", "inst": "marimba", "notes": "D5", "dur": 0.05, "vel": 0.6, "params": {"decay": 0.15}},
+    {"type": "sfx", "kind": "paper", "gain": 0.12, "params": {"action": "turn", "dur": 0.14, "seed": 5}, "fx": [{"type": "lowpass", "cutoff": 4000}]}
+  ]}
+]},
+
+{"id": "coin", "title": "Монетка", "fade": 0.12,
+ "base": {"duration": 0.55, "layers": [
+   {"type": "seq", "inst": "glockenspiel", "steps": "$n", "gain": 0.7},
+   {"type": "seq", "inst": "celesta", "steps": "$n", "gain": 0.6},
+   {"type": "sfx", "kind": "steel_ball", "gain": 0.12, "params": {"surface": "metal", "force": 0.3, "seed": "$a"}, "fx": [{"type": "lowpass", "cutoff": 7000}]},
+   {"type": "sfx", "kind": "steel_ball", "at": 0.075, "gain": 0.15, "params": {"surface": "metal", "force": 0.3, "seed": "$b"}, "fx": [{"type": "lowpass", "cutoff": 7000}]}
+  ]},
+ "variants": [{"n": "G5:0.075@0.5 E6:0.25@0.6", "a": 1, "b": 2}, {"n": "A5:0.075@0.5 E6:0.25@0.6", "a": 3, "b": 4}, {"n": "C6:0.075@0.5 G6:0.25@0.5", "a": 5, "b": 6}]},
+
+{"id": "buy", "title": "Покупка", "loud": -25, "fade": 0.15, "variants": [
+  {"duration": 0.7, "layers": [
+    {"type": "seq", "inst": "marimba", "steps": "C5:0.09@0.7 G5:0.3@0.8", "params": {"decay": 0.35}},
+    {"type": "sfx", "kind": "steel_ball", "gain": 0.16, "params": {"surface": "metal", "force": 0.3, "seed": 7}, "fx": [{"type": "lowpass", "cutoff": 7000}]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.09, "gain": 0.2, "params": {"surface": "metal", "force": 0.3, "seed": 8}, "fx": [{"type": "lowpass", "cutoff": 7000}]},
+    {"type": "sfx", "kind": "pop", "at": 0.09, "gain": 0.3, "params": {"freq": 520}}
+  ]}
+]},
+
+{"id": "sell", "title": "Продажа", "loud": -25, "fade": 0.2, "variants": [
+  {"duration": 0.95, "layers": [
+    {"type": "seq", "inst": "celesta", "steps": "G5:0.07@0.6 A5:0.07@0.6 C6:0.07@0.65 E6:0.35@0.65"},
+    {"type": "seq", "inst": "marimba", "steps": "C5:0.21@0.6 G5:0.3@0.6", "gain": 0.5, "params": {"decay": 0.3}},
+    {"type": "sfx", "kind": "chips", "gain": 0.22, "params": {"action": "stack", "count": 5, "seed": 3}, "fx": [{"type": "speed", "factor": 1.8}, {"type": "lowpass", "cutoff": 7500}]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.21, "gain": 0.18, "params": {"surface": "metal", "force": 0.3, "seed": 9}, "fx": [{"type": "lowpass", "cutoff": 7000}]}
+  ]}
+]},
+
+{"id": "error", "title": "Нельзя", "loud": -27, "fade": 0.08, "variants": [
+  {"duration": 0.42, "layers": [
+    {"type": "seq", "inst": "marimba", "steps": "A4:0.11@0.65 E4:0.2@0.65", "params": {"decay": 0.22}},
+    {"type": "seq", "inst": "pizzicato", "steps": "A3:0.11@0.5 E3:0.2@0.5", "gain": 0.4}
+  ], "fx": [{"type": "lowpass", "cutoff": 2600}]}
+]},
+
+{"id": "level", "title": "Новый уровень", "loud": -21, "fade": 0.5, "vol": 0.9, "variants": [
+  {"duration": 2.5, "layers": [
+    {"type": "seq", "inst": "flugelhorn", "steps": "G4:0.15@0.75 A4:0.15@0.75 B4:0.15@0.8 D5:0.3@0.85 E5:0.15@0.8 F#5:0.15@0.85 G5:1.0@0.95", "legato": 0.93, "gain": 0.7},
+    {"type": "seq", "inst": "flugelhorn", "steps": "B3:0.15@0.7 C4:0.15@0.7 D4:0.15@0.7 B4:0.3@0.75 C5:0.15@0.7 D5:0.15@0.75 [B4,D5]:1.0@0.8", "legato": 0.93, "gain": 0.45},
+    {"type": "synth", "inst": "ukulele", "notes": "D4 G4 B4", "dur": 0.4, "at": 0, "strum": 0.015, "gain": 0.6},
+    {"type": "synth", "inst": "ukulele", "notes": "D4 G4 B4", "dur": 0.28, "at": 0.45, "strum": 0.015, "gain": 0.6},
+    {"type": "synth", "inst": "ukulele", "notes": "C4 E4 G4", "dur": 0.15, "at": 0.75, "strum": 0.01, "gain": 0.6},
+    {"type": "synth", "inst": "ukulele", "notes": "D4 F#4 A4", "dur": 0.15, "at": 0.9, "strum": 0.01, "gain": 0.6},
+    {"type": "synth", "inst": "ukulele", "notes": "D4 G4 B4 D5 G5", "dur": 1.2, "at": 1.05, "strum": 0.03, "gain": 0.9},
+    {"type": "synth", "inst": "strings", "notes": "G3 D4 B4", "dur": 0.9, "at": 1.05, "gain": 0.35, "params": {"attack": 0.08, "release": 0.5}},
+    {"type": "seq", "inst": "glockenspiel", "at": 1.12, "steps": "G5:0.09@0.5 B5:0.09@0.5 D6:0.09@0.5 G6:0.6@0.5", "gain": 0.4},
+    {"type": "drum", "kind": "tambourine", "at": 0, "gain": 0.1},
+    {"type": "drum", "kind": "tambourine", "at": 0.45, "gain": 0.1},
+    {"type": "drum", "kind": "tambourine", "at": 1.05, "gain": 0.16, "params": {"decay": 0.4}},
+    {"type": "drum", "kind": "frame_drum", "at": 0, "gain": 0.3, "params": {"tune": 95}},
+    {"type": "drum", "kind": "frame_drum", "at": 0.45, "gain": 0.3, "params": {"tune": 95}},
+    {"type": "drum", "kind": "frame_drum", "at": 1.05, "gain": 0.45, "params": {"tune": 95}}
+  ], "fx": [{"type": "reverb", "mix": 0.16, "size": 0.45, "width": 0}]}
+]},
+
+{"id": "award", "title": "Награда", "loud": -22, "fade": 0.4, "vol": 0.9, "variants": [
+  {"duration": 1.7, "layers": [
+    {"type": "seq", "inst": "celesta", "steps": "E5:0.11@0.7 G5:0.11@0.7 D6:0.24@0.8 C6:0.7@0.8", "gain": 0.85},
+    {"type": "seq", "inst": "harp", "steps": "C4:0.055 G4:0.055 C5:0.055 D5:0.055 E5:0.055 G5:0.055 C6:0.4", "gain": 0.4},
+    {"type": "synth", "inst": "ukulele", "notes": "D4 G4 B4", "dur": 0.22, "at": 0.22, "strum": 0.012, "gain": 0.45},
+    {"type": "synth", "inst": "ukulele", "notes": "C4 E4 G4 C5", "dur": 0.8, "at": 0.46, "strum": 0.03, "gain": 0.6},
+    {"type": "seq", "inst": "glockenspiel", "at": 0.6, "steps": "E6:0.11@0.45 G6:0.5@0.45", "gain": 0.35}
+  ], "fx": [{"type": "reverb", "mix": 0.18, "size": 0.5, "width": 0}]}
+]},
+
+{"id": "gift", "title": "Подарок", "loud": -22, "fade": 0.4, "vol": 0.9, "variants": [
+  {"duration": 1.8, "layers": [
+    {"type": "sfx", "kind": "paper", "gain": 0.55, "params": {"action": "crumple", "dur": 0.32, "seed": 6}, "fx": [{"type": "lowpass", "cutoff": 5500}]},
+    {"type": "seq", "inst": "harp", "at": 0.22, "steps": "F4:0.04 A4:0.04 C5:0.04 D5:0.04 F5:0.04 A5:0.04 C6:0.5", "gain": 0.6},
+    {"type": "seq", "inst": "music_box", "at": 0.46, "steps": "A5:0.12@0.7 C6:0.12@0.7 F6:0.5@0.7", "gain": 0.7},
+    {"type": "synth", "inst": "celesta", "at": 0.7, "notes": "F4 A4 C5", "dur": 0.7, "vel": 0.6, "strum": 0.02, "gain": 0.6}
+  ], "fx": [{"type": "reverb", "mix": 0.2, "size": 0.5, "width": 0}]}
+]},
+
+{"id": "quest", "title": "Новое задание", "loud": -23, "fade": 0.3, "variants": [
+  {"duration": 1.2, "layers": [
+    {"type": "seq", "inst": "ocarina", "steps": "D5:0.13@0.7 G5:0.13@0.75 A5:0.42@0.8", "gain": 0.6},
+    {"type": "seq", "inst": "marimba", "steps": "D4:0.13@0.6 G4:0.13@0.6 D5:0.4@0.7", "gain": 0.7},
+    {"type": "synth", "inst": "ukulele", "at": 0.26, "notes": "D4 G4 B4 D5", "dur": 0.5, "strum": 0.025, "gain": 0.5}
+  ], "fx": [{"type": "reverb", "mix": 0.14, "size": 0.4, "width": 0}]}
+]},
+
+{"id": "helper_on", "title": "Помощник включён", "fade": 0.15, "variants": [
+  {"duration": 0.65, "layers": [
+    {"type": "voice", "gain": 0.35, "dur": 0.2, "seed": 1, "harm": 2, "tilt": 2.4, "rough": 0.03, "noise": 0.06, "pitch": [[0, 780], [0.08, 950], [0.2, 1560]], "formants": [[1200, 2500, 1]],
+     "amp": [[0, 0], [0.03, 0.8], [0.15, 1], [0.2, 0]]},
+    {"type": "seq", "inst": "marimba", "at": 0.14, "steps": "G5:0.09@0.7 C6:0.25@0.75", "params": {"decay": 0.3}},
+    {"type": "seq", "inst": "kalimba", "at": 0.14, "steps": "G4:0.09@0.6 C5:0.25@0.6", "gain": 0.6}
+  ]}
+]},
+
+{"id": "helper_off", "title": "Помощник выключен", "loud": -27, "fade": 0.15, "variants": [
+  {"duration": 0.6, "layers": [
+    {"type": "voice", "gain": 0.3, "dur": 0.2, "seed": 2, "harm": 2, "tilt": 2.4, "rough": 0.03, "noise": 0.06, "pitch": [[0, 1400], [0.1, 1050], [0.2, 760]], "formants": [[1200, 2500, 1]],
+     "amp": [[0, 0], [0.03, 1], [0.13, 0.7], [0.2, 0]]},
+    {"type": "seq", "inst": "marimba", "at": 0.13, "steps": "G5:0.09@0.6 C5:0.25@0.6", "params": {"decay": 0.28}},
+    {"type": "seq", "inst": "kalimba", "at": 0.13, "steps": "G4:0.09@0.5 C4:0.25@0.5", "gain": 0.6}
+  ]}
+]},
+
+{"id": "queue", "title": "Добавлено в очередь", "loud": -36, "fade": 0.03, "variants": [
+  {"duration": 0.09, "layers": [
+    {"type": "synth", "inst": "marimba", "notes": "C6", "dur": 0.03, "vel": 0.5, "params": {"decay": 0.08}}
+  ]}
+]},
+
+{"id": "cancel", "title": "Отмена", "loud": -28, "fade": 0.1, "variants": [
+  {"duration": 0.4, "layers": [
+    {"type": "seq", "inst": "marimba", "steps": "D5:0.09@0.65 A4:0.2@0.6", "params": {"decay": 0.22}},
+    {"type": "seq", "inst": "pizzicato", "steps": "D4:0.09@0.5 A3:0.2@0.5", "gain": 0.5}
+  ]}
+]},
+
+{"id": "notify", "title": "Уведомление", "loud": -25, "fade": 0.3, "variants": [
+  {"duration": 1.1, "layers": [
+    {"type": "seq", "inst": "celesta", "steps": "G5:0.14@0.6 D6:0.4@0.65", "gain": 0.9},
+    {"type": "seq", "inst": "steel_tongue", "steps": "G4:0.14@0.6 D5:0.4@0.6", "gain": 0.5}
+  ], "fx": [{"type": "reverb", "mix": 0.15, "size": 0.4, "width": 0}]}
+]}
+]}

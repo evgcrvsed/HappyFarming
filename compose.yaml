@@ -1,0 +1,5 @@
+# Запуск игры:  docker compose up -d       Адрес:  http://localhost:8080
+# Всё устройство описано в web/compose.yaml.
+name: ferma
+include:
+  - web/compose.yaml

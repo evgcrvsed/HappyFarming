@@ -1,0 +1,13 @@
+# личное
+save.json
+.env
+
+# собирается само
+node_modules/
+dist/
+__pycache__/
+*.pyc
+cache/
+
+# архив первых листов
+старые картинки/

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru" data-app="%app.js%">
+<head>
+<meta charset="utf-8">
+<title>Любимая ферма</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="description" content="Уютная ферма: сажай, поливай, собирай и помогай соседям.">
+<meta name="theme-color" content="#dbe3c4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="{{ICON48}}">
+<link rel="apple-touch-icon" href="{{ICON180}}">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="preload" href="%font%" as="font" type="font/woff2" crossorigin>
+<script type="application/json" id="boot">{{BOOT}}</script>
+<script src="%boot.js%"></script>
+<link rel="stylesheet" href="%style.css%">
+<script type="module" src="%main.js%"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="splash" style="background-color:{{GRASS}}">
+  <div id="cover"><div class="blur day" style="background-image:url({{COVER}})"></div><div class="blur eve" style="background-image:url({{COVER_EVE}})"></div></div>
+  <div class="wake"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="soil" d="M6 34q14-7 28 0z"/><path class="stem" d="M20 33V14"/><path class="l1" d="M20 22q-11 0-12-9 11-1 12 9z"/><path class="l2" d="M20 17q1-10 12-10 0 10-12 10z"/></svg><p></p></div>
+</div>
+<main id="login">
+  <form class="panel" novalidate>
+    <h1>Любимая ферма</h1>
+    <div class="tabs" role="tablist"><button type="button" role="tab" data-new="0" aria-selected="true">Вход</button><button type="button" role="tab" data-new="1" aria-selected="false">Новая ферма</button></div>
+    <p class="hint">С возвращением! Ферма ждёт.</p>
+    <label for="name">Логин</label>
+    <input id="name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" enterkeyhint="next">
+    <label for="pass">Пароль</label>
+    <div class="pass"><input id="pass" name="password" type="password" autocomplete="current-password" maxlength="100" enterkeyhint="go"><button type="button" class="eye" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <p class="err" role="alert"></p>
+    <button class="btn go" type="submit">Войти</button>
+  </form>
+</main>
+<noscript>Для игры нужен включённый JavaScript.</noscript>
+</body>
+</html>

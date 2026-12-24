@@ -1,0 +1,7 @@
+node_modules
+dist
+art
+tests
+.env
+**/__pycache__
+sounds/src

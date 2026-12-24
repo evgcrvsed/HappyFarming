@@ -1,0 +1,27 @@
+// Маленький помощник для разметки: h('div', { class: 'x' }, 'текст', другой элемент)
+export type Kid = Node | string | number | null | undefined | false | Kid[];
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: Kid[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = String(v);
+    else if (k === 'style' && typeof v === 'object') Object.entries(v as Record<string, string>).forEach(([a, b]) => el.style.setProperty(a, b));
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, String(v));
+  }
+  add(el, kids);
+  return el;
+}
+export function add(el: Element, kids: Kid[]) {
+  for (const k of kids) {
+    if (Array.isArray(k)) add(el, k);
+    else if (k !== null && k !== undefined && k !== false) el.append(k instanceof Node ? k : String(k));
+  }
+}
+export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
+export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const css = (c: number[]) => `rgb(${c.join(',')})`;
+export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
