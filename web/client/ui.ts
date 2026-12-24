@@ -89,7 +89,7 @@ export class Ui implements Face {
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
     e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
     e.menuV = this.badge('all', this.round(svg(BARS, 34, 40), 'Меню', () => this.flip(this.more), 'big menu-v'));             // в гостях нижней панели нет, а окна нужны и там
-    e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small eye', 24)));
+    e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small hider', 24)));
 
     // снизу: Иван, рамка, инструменты, тракторы
     e.ivan = h('button', { class: 'ivan', type: 'button', 'aria-label': 'Иван помогает', 'data-tip': 'Иван: помогать или отдыхать', onclick: () => this.toggleIvan() }, icon(a, 'ivan_face_smile', 58, 58), h('i', { class: 'heart' }), h('i', { class: 'dot' }));
@@ -127,14 +127,14 @@ export class Ui implements Face {
     this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
       .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
     e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP); e.top = h('div', { class: 'top' }, e.card);
-    this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'right')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
+    this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'up')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
     add(this.root, [
       e.top, e.menu, e.guest, e.tut, e.level,
       h('div', { class: 'corner' }, e.people, e.chat, e.menuV, e.sprout), e.nav,
       e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock)]);
   }
   /** Ручка на краю панели: прячет её за край экрана и достаёт обратно. Что спрятано, помнит само устройство. */
-  private tuck(key: string, el: HTMLElement, name: string, side: 'up' | 'down' | 'right') {
+  private tuck(key: string, el: HTMLElement, name: string, side: 'up' | 'down') {
     const b = h('button', { class: 'tuck ' + side, type: 'button', onclick: () => { this.app.snd.play('click'); this.stow(key, !el.classList.contains('away')); } }, svg('<path d="M9 14.5l11 11 11-11" fill="none" stroke="#a9683a" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>', 17, 40));
     this.tucks.set(key, { el, b, name }); el.append(b);
     this.stow(key, this.app.local.away.includes(key));

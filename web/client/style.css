@@ -193,19 +193,17 @@ body:has(.seeds:not([hidden])) .tut { visibility: hidden; }
 .tuck.up { left: calc(50% - 27px); top: 100%; border-top: 0; border-radius: 0 0 13px 13px; }
 .tuck.up svg, .away > .tuck.down svg { rotate: 180deg; }
 .away > .tuck.up svg { rotate: 0deg; }
-.tuck.right { right: calc(100% + 5px); top: calc(50% - 27px); width: 19px; height: 54px; border-right: 0; border-radius: 13px 0 0 13px; }
-.tuck.right svg { rotate: -90deg; }
-.away > .tuck.right { right: 100%; }
-.away > .tuck.right svg { rotate: 90deg; }
 .away > .tuck .badge:not([hidden]) { display: block; }
-.away > .tuck.right .badge { right: auto; left: -9px; }
+.menu > .tuck { left: auto; right: 0; top: calc(100% + 5px); border-top: 1.5px solid var(--line); border-radius: 13px; }
+.menu.away > .tuck { top: 100%; border-top: 0; border-radius: 0 0 13px 13px; }
+.menu > .tuck .badge { top: 2px; right: auto; left: -13px; }
 .top > .tuck { left: 126px; }
 .dock, .visit { position: relative; }
 .bottom > .dock, .bottom > .visit { margin-top: 13px; }
 .top, .menu, .dock, .visit, #hud .guest { transition: transform .26s cubic-bezier(.4, 0, .2, 1); }
 .away > :not(.tuck) { visibility: hidden; transition: visibility 0s .24s; }
 .top.away { transform: translateY(calc(-100% - 10px)); }
-.menu.away { transform: translateX(calc(100% + 10px)); }
+.menu.away { transform: translateY(calc(-100% - 10px)); }
 .bottom > .away { position: absolute; bottom: 0; width: max-content; transform: translateY(calc(100% + 10px)); }
 .bottom:has(> .away:not([hidden])) { padding-bottom: 20px; }
 #hud .guest.away { transform: translate(max(-50%, 358px + var(--l) - 50vw), calc(-100% - 10px)); }
@@ -513,10 +511,10 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 .phone:has(.chat:not([hidden])) .corner, .phone:has(.box.open, .more:not([hidden]), .seeds:not([hidden])) .corner { visibility: hidden; }
 .phone { font-size: 14.5px; }
 .phone .phone-only { display: grid; }
-.phone .menu, .phone .zoom > :not(.eye), .phone .corner .people { display: none; }
+.phone .menu, .phone .zoom > :not(.hider), .phone .corner .people { display: none; }
 .phone .nav { top: calc(6px + var(--t)); right: calc(6px + var(--r)); bottom: auto; }
-.phone .eye::before { content: ''; position: absolute; inset: -5px; }
-.bare .eye { opacity: .6; }
+.phone .hider::before { content: ''; position: absolute; inset: -5px; }
+.bare .hider { opacity: .6; }
 .phone .top { top: calc(6px + var(--t)); left: calc(6px + var(--l)); }
 .phone .card { grid-template-columns: 48px 38px minmax(150px, 1fr); padding: 5px 12px 5px 5px; row-gap: 1px; column-gap: 6px; border-radius: 18px; }
 .phone .card .face { width: 48px; height: 48px; border-radius: 14px; }
