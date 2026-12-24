@@ -9,7 +9,7 @@ import type { Say } from '../shared/live.ts';
 import { Keeper, post, type Opened } from './net.ts';
 import { Play } from './play.ts';
 import { Sim } from './sim.ts';
-import { Sound } from './sound.ts';
+import { Sound, type Levels } from './sound.ts';
 import { Ui } from './ui.ts';
 import { iso } from './views.ts';
 import { World, type Quality } from './world.ts';
@@ -19,7 +19,7 @@ export class App {
   keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests;
   snd = new Sound();
   login: string;
-  local: { quality: Quality } = { quality: 'auto' };
+  local: { quality: Quality; away: string[]; vol: Levels } = { quality: 'auto', away: [], vol: { sound: 1, music: 1, nature: 1 } };
   private stopped = false;
   private last = 0;
   private veil = h('div', { class: 'veil' });
@@ -53,7 +53,7 @@ export class App {
     if (this.g.s.tut < D.TUTORIAL.length && document.body.matches('.phone:not(.tall)')) w.pan(Math.min(165, innerWidth * .22), 0);      // на лежащем телефоне грядки не должны прятаться под словами Ивана
     this.play.bind(w.r.canvas);
     document.body.append(this.veil);
-    this.snd.opts = this.g.s.opts;
+    this.snd.opts = this.g.s.opts; this.snd.loud(this.local.vol);
     keeper.onTalk = (ev, d) => {
       if (ev === 'say') { this.ui.chat.hear(d as Say); return; }
       if (ev === 'renamed') { this.renamed(d as { from: string; to: string }); return; }

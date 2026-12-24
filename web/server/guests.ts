@@ -81,7 +81,7 @@ const pace = (s: Save) => D.SPEEDS.some(([v]) => v === s.opts?.speed) ? s.opts.s
 /** Время года на ферме: гости видят его таким же, как хозяин. */
 const sky = (s: Save) => ({ season: String(s.opts?.season ?? 'summer'), hours: Number(s.hours) || 0 });
 export async function visit(who: Who, b: { lease?: unknown; to?: unknown }) {
-  const l = await known(who, b.lease), to = typeof b.to === 'string' ? b.to.slice(0, 300) : '';
+  const l = await known(who, b.lease), to = typeof b.to === 'string' ? b.to.slice(0, 400) : '';
   if (!l) return { taken: true };
   if (!to || to === AWAY) { go(who.id, l, to ? -who.id : who.id); return { home: !to }; }
   if (!calm(l)) return { no: 'Слишком быстро. Подожди немного' };

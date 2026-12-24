@@ -271,9 +271,21 @@ function back(el: HTMLElement, url: string, W: number, H: number, f: Rect, k: nu
   el.style.backgroundPosition = `${-f[0] * k}px ${-f[1] * k}px`;
   el.className = cls;
 }
+/** Значки, которых нет ни на одном листе: нарисованы здесь. Появится такой же в атласе, возьмём его. */
+const DRAWN: Record<string, string> = {
+  ui_sickle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 1 52 52"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8f8"/><stop offset=".5" stop-color="#c3d2d6"/><stop offset="1" stop-color="#8fa6ad"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d79a5c"/><stop offset="1" stop-color="#a5642f"/></linearGradient></defs>
+    <path d="M27.5 35.5C40.6 33.7 49 24.9 47.2 14.9 45.6 6.2 35.4 1.9 25.2 5.3 16.6 8.2 10.4 15.6 8.6 24.6 13 15.9 20.8 11 28.4 11.5 35.9 12 40.6 17.3 38.9 23.4 37.5 28.3 32.4 31.3 25.6 31.4Z" fill="url(#b)" stroke="#5f7177" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M17.6 14.4C22.4 9.6 28.2 7.7 33.6 8.6 39.4 9.6 43.4 13.4 43.6 18.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
+    <path d="M26.9 30.4 30.6 36.4 13.4 50.2C11.4 51.8 8.7 51.6 7.2 49.8 5.7 48 6 45.3 8 43.8Z" fill="url(#w)" stroke="#7a4520" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.6 45.4 26.2 33.6" stroke="#f1c188" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+    <path d="M24.6 30.6 29.6 38" stroke="#7a4520" stroke-width="3.6" stroke-linecap="round"/><path d="M24.9 31 29.3 37.6" stroke="#e8c46a" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+};
 function paint(art: Art, el: HTMLElement) {
   const r = art.rec(el.dataset.ic!), size = +el.dataset.size!, inner = el.firstElementChild as HTMLElement;
-  if (!r) return;
+  if (!r) {
+    const own = DRAWN[el.dataset.ic!];
+    if (own) { inner.className = 'real'; Object.assign(inner.style, { width: size + 'px', height: size + 'px', backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(own)}")`, backgroundSize: 'contain', backgroundPosition: '0 0' }); }
+    return;
+  }
   const tall = el.dataset.tall ? +el.dataset.tall : size;
   const s = Math.min(size / r.s[0], tall / r.s[1]), w = r.s[0] * s, hh = r.s[1] * s;
   inner.style.width = w + 'px'; inner.style.height = hh + 'px';

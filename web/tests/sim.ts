@@ -1,6 +1,6 @@
 // Проверка очереди, ходьбы, Помощника и трактора без графики:  node tests/sim.ts
 import { Far, moveOf, Sim } from '../client/sim.ts';
-import { D, realTime } from '../shared/data.ts';
+import { D, realTime, xpNeed } from '../shared/data.ts';
 import { Farm } from '../shared/farm.ts';
 import { catchUp, Game, helperStuck, helpSaved, newSave, nextChore, upgrade } from '../shared/game.ts';
 import { cleanWord, type Move } from '../shared/live.ts';
@@ -233,6 +233,25 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
   const c = make().g; c.s.opts.speed = 60; for (const o of [...c.home.objs]) c.home.remove(o); const bed = c.home.plot(0, 0, 'crop', 'tomato'); bed.age = bed.hours * .88; bed.pest = 'crow'; c.home.place('animal', 'bee', 6, 6);
   const shut = JSON.parse(JSON.stringify(c.dump())); catchUp(shut, shut.time + 180); const [r] = Farm.load(shut.farm).objs.filter(o => o.kind === 'plot'); ok('пчела дозрела грядку, и ворона улетела', r.fert && r.ready && !r.pest, [r.fert, r.ready, r.pest]);
   for (let i = 0; i < 4000 && !bed.fert; i++) c.update(1 / 20); ok('и в открытой игре тоже', bed.fert && !bed.pest, [bed.fert, bed.pest]);
+}
+{ // серп: срезанное освобождает грядку, созревшее идёт на склад, и Иван не сажает обратно то, что срезали
+  const { g, sim } = make(); for (const o of [...g.home.objs]) g.home.remove(o);
+  const young = g.home.plot(0, 0, 'crop', 'radish'), ripe = g.home.plot(2, 0, 'crop', 'radish'), dry = g.home.plot(4, 0, 'crop', 'radish'), empty = g.home.plot(6, 0, 'dug'), gold = g.s.gold, xp = g.s.xp;
+  young.pest = 'crow'; young.wet = 5; ripe.age = ripe.hours + .1; dry.age = dry.hours * 2;
+  ok('созревшее, пустое и чужое серп не режет', !g.can('cut', ripe, 2, 0) && !g.can('cut', empty, 6, 0) && !g.perform('cut', 6, 0) && !g.perform('cut', 20, 20));
+  sim.add('cut', 0, 0); run(sim, () => !sim.jobs.length, 60);
+  ok('срезанная грядка снова готова под семена', young.state === 'dug' && !young.id && !young.prev && !young.pest && !young.wet && !young.age, young);
+  ok('засохшее срезано, но землю нужно копать', g.perform('cut', 4, 0) && dry.state === 'used' && g.can('dig', dry, 4, 0), dry.state);
+  ok('серп бесплатный и опыта не даёт', g.s.gold === gold && g.s.xp === xp);
+  Object.assign(g.s.helper, { on: true, crop: 'same', harvest: false }); run(sim, () => false, 25);
+  ok('Иван не сажает срезанное обратно', young.state === 'dug' && !young.id, [young.state, young.id]);
+}
+{ // до 10 уровня час проходит за минуту, с 10 время настоящее
+  const g = new Game(newSave(0)), hours = () => { const a = g.s.hours; g.update(60); return g.s.hours - a; }, near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  ok('новая ферма растёт быстро', near(hours(), 1), g.s.opts.speed);
+  g.s.level = 8; g.s.xp = 0; g.addXp(xpNeed(8)); ok('на девятом уровне ещё быстро', g.s.level === 9 && near(hours(), 1), g.s.opts.speed);
+  g.addXp(xpNeed(9)); ok('с десятого время настоящее', g.s.level === 10 && near(hours(), 1 / 60), [g.s.level, g.s.opts.speed]);
+  g.graduate(); ok('обучение закрыто, говорить второй раз не нужно', g.s.seen.includes('real') && g.s.tut >= D.TUTORIAL.length, g.s.seen);
 }
 ok('время без лишних нулей', realTime(48, 1) === '2 д' && realTime(40, 1) === '1 д 16 ч' && realTime(4, 1) === '4 ч' && realTime(24, 1000) === '1 мин 27 с' && realTime(0, 60) === '0 с', [realTime(48, 1), realTime(40, 1), realTime(4, 1), realTime(24, 1000)]);
 { // монеты кончились: Иван останавливается и ничего не продаёт сам, а игрок узнаёт, что овощи можно продать

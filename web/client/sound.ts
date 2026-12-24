@@ -2,6 +2,8 @@
 interface Snd { id: string; title: string; group: string; files: string[]; loop?: boolean; vol: number }
 declare const SOUNDS: Snd[];                 // список с адресами вписывает сборка (tools/build.ts)
 export interface SoundOpts { sound: boolean; music: boolean; nature: boolean }
+/** Громкость трёх видов звука, от 0 до 1. */
+export type Levels = Record<keyof SoundOpts, number>;
 
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -69,6 +71,14 @@ export class Sound {
   private music: Stream | null = null;
   private track = 0; private rest = 6; private order: string[] = [];
   opts: SoundOpts = { sound: true, music: true, nature: true };
+  private level: Levels = { sound: 1, music: 1, nature: 1 };
+  private bus: Record<keyof SoundOpts, GainNode> | null = null;
+
+  /** Ползунки громкости. Ухо слышит половину громкости не там, где половина числа, отсюда степень. */
+  loud(v: Levels) {
+    this.level = { ...v };
+    if (this.ctx && this.bus) for (const k of ['sound', 'music', 'nature'] as const) this.bus[k].gain.setTargetAtTime(v[k] ** 1.7, this.ctx.currentTime, .04);
+  }
 
   /** Браузер разрешает звук только после первого касания, поэтому зовём это из каждого нажатия. */
   unlock() {
@@ -78,9 +88,11 @@ export class Sound {
     soft.threshold.value = -14; soft.ratio.value = 5;
     this.main = ctx.createGain(); this.main.gain.value = .9;
     this.main.connect(soft).connect(ctx.destination);
+    const bus = (k: keyof SoundOpts) => { const g = ctx.createGain(); g.gain.value = this.level[k] ** 1.7; g.connect(this.main); return g; };
+    this.bus = { sound: bus('sound'), music: bus('music'), nature: bus('nature') };
     ctx.resume();
     for (const s of this.list.values()) if (s.group === 'ui' || s.group === 'farmer') s.files.forEach(f => this.load(f));
-    this.amb = new Stream(ctx, this.main); this.music = new Stream(ctx, this.main); this.air = new Air(ctx, this.main);
+    this.amb = new Stream(ctx, this.bus.nature); this.music = new Stream(ctx, this.bus.music); this.air = new Air(ctx, this.bus.nature);
     this.begin();
   }
   private begin() {
@@ -96,7 +108,7 @@ export class Sound {
   /** pan: -1 слева, 1 справа. */
   async play(id: string, vol = 1, pan = 0, kind: 'sound' | 'nature' = 'sound') {
     const s = this.list.get(id), ctx = this.ctx, now = performance.now();
-    if (!s || !ctx || !this.opts[kind] || ctx.state !== 'running' || vol < .02 || this.voices > 16) return;
+    if (!s || !ctx || !this.bus || !this.opts[kind] || ctx.state !== 'running' || vol < .02 || this.voices > 16) return;
     if (now - (this.last.get(id) ?? -1e9) < (id === 'step' ? 130 : id === 'coin' ? 70 : 45)) return;
     this.last.set(id, now);
     let file = pick(s.files);
@@ -108,7 +120,7 @@ export class Sound {
     src.buffer = b;
     if (s.group !== 'ui') src.playbackRate.value = .95 + Math.random() * .1;
     g.gain.value = s.vol * vol;
-    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); src.connect(g).connect(p).connect(this.main); } else src.connect(g).connect(this.main);
+    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); src.connect(g).connect(p).connect(this.bus[kind]); } else src.connect(g).connect(this.bus[kind]);
     this.voices++;
     src.onended = () => { this.voices--; };
     src.start();

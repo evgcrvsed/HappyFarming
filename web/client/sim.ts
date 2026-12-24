@@ -11,7 +11,7 @@ export interface Job { id: number; act: Act; x: number; y: number; arg: string |
 export type SimEv = { t: 'step'; who: Walker; x: number; y: number } | { t: 'queue' } | { t: 'arrive' } | { t: 'empty' };
 
 const poseOf = (act: Act, o?: Obj): Pose => act === 'collect' ? (o?.kind === 'tree' ? 'reach' : o?.kind === 'animal' ? 'pet' : 'pick') : act === 'care' ? (o?.kind === 'tree' ? 'water' : 'pet')
-  : ({ dig: 'dig', sow: 'sow', water: 'water', fert: 'sow', harvest: 'pick', shoo: 'stand' } as const)[act];
+  : ({ dig: 'dig', sow: 'sow', water: 'water', fert: 'sow', harvest: 'pick', cut: 'pick', shoo: 'stand' } as const)[act];
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 /** Как быстро бегает питомец. */
 const PET = 2.1;

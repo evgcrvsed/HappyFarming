@@ -59,7 +59,7 @@ export function cleanWord(b: any): Word {
   if (m) out.m = m;
   if (ivan) out.ivan = ivan;
   if (pet && MOODS.includes(b.pet.mood)) out.pet = { ...pet, mood: b.pet.mood };
-  if (typeof b?.hi === 'string' && b.hi.length <= 300) out.hi = b.hi;
+  if (typeof b?.hi === 'string' && b.hi.length <= 400) out.hi = b.hi;
   const rows = list(b?.rows, 1400).map(r => cleanRow(r, 36)).filter(r => r !== null), gone = list(b?.gone, 1400).filter(p => Array.isArray(p) && int(p[0], 0, 35) && int(p[1], 0, 35)).map(p => [p[0], p[1]] as [number, number]);
   const fx = list(b?.fx, 60).filter(f => place(f) && (f.t === 'fx' && name(f.kind) || f.t === 'sound' && name(f.id))).map(f => f.t === 'fx' ? { t: 'fx', kind: f.kind, x: f.x, y: f.y, ...(name(f.id) ? { id: f.id } : {}) } : { t: 'sound', id: f.id, x: f.x, y: f.y }) as Fx[];
   if (rows.length) out.rows = rows;

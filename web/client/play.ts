@@ -8,10 +8,10 @@ import type { Rig, Sim } from './sim.ts';
 import { cropPic, iso, thingPic } from './views.ts';
 import type { GhostSpec, Mark, World } from './world.ts';
 
-export type Tool = 'hand' | 'shovel' | 'water' | 'sow' | 'fert' | 'move' | 'remove' | 'tractor' | 'place' | 'area';
-export const TOOLS: [Tool, string, string][] = [['hand', 'Рука', 'Собирает, поливает, гладит'], ['shovel', 'Лопата', 'Вскопать грядку'], ['water', 'Лейка', 'Полить'], ['sow', 'Семена', 'Выбрать и посадить'], ['fert', 'Удобрение', `Ускорить рост, ${D.FERT_COST} монеты`], ['move', 'Переставить', 'Перенести предмет'], ['remove', 'Убрать', 'Убрать на склад']];
-const ACT: Partial<Record<Tool, Act>> = { shovel: 'dig', water: 'water', sow: 'sow', fert: 'fert' };
-const VERB: Record<string, string> = { dig: 'Вскопать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', hand: 'Дел', area: 'Отдать Ивану' };
+export type Tool = 'hand' | 'shovel' | 'water' | 'sow' | 'fert' | 'cut' | 'move' | 'remove' | 'tractor' | 'place' | 'area';
+export const TOOLS: [Tool, string, string][] = [['hand', 'Рука', 'Собирает, поливает, гладит'], ['shovel', 'Лопата', 'Вскопать грядку'], ['water', 'Лейка', 'Полить'], ['sow', 'Семена', 'Выбрать и посадить'], ['fert', 'Удобрение', `Ускорить рост, ${D.FERT_COST} монеты`], ['cut', 'Серп', 'Срезать растения'], ['move', 'Переставить', 'Перенести предмет'], ['remove', 'Убрать', 'Убрать на склад']];
+const ACT: Partial<Record<Tool, Act>> = { shovel: 'dig', water: 'water', sow: 'sow', fert: 'fert', cut: 'cut' };
+const VERB: Record<string, string> = { dig: 'Вскопать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', cut: 'Срезать', hand: 'Дел', area: 'Отдать Ивану' };
 
 /** То, что нужно от интерфейса. */
 export interface Face {
@@ -19,6 +19,7 @@ export interface Face {
   tip(lines: string[] | null, x?: number, y?: number, stay?: boolean): void;
   open(win: string, arg?: unknown): void;
   seeds(then?: { x: number; y: number }): void;
+  cuts(): void;
   label(text: string | null, x?: number, y?: number): void;
   busy(): boolean;
   petted(): void;
@@ -31,6 +32,7 @@ export class Play {
   w: World; g: Game; sim: Sim; ui: Face;
   tool: Tool = 'hand';
   crop: string | null = null;
+  only: string | null = null;                                // серпом срезаем только этот вид, null - всё подряд
   rig: Rig['kind'] = 'dig';
   thing: { kind: Thing; id: string; from: 'shop' | 'store' } | null = null;
   moving: Obj | null = null;
@@ -53,10 +55,11 @@ export class Play {
   constructor(w: World, g: Game, sim: Sim, ui: Face) { this.w = w; this.g = g; this.sim = sim; this.ui = ui; }
 
   // ------------------------------------------------------------ инструменты
-  set(tool: Tool, o: { crop?: string; rig?: Rig['kind']; thing?: Play['thing'] } = {}) {
+  set(tool: Tool, o: { crop?: string; only?: string | null; rig?: Rig['kind']; thing?: Play['thing'] } = {}) {
     if (this.moving) this.putBack();
     this.tool = tool; this.thing = o.thing ?? null; this.rot = 0; this.ghostAt = null; this.eye = null;
     if (o.crop) this.crop = o.crop;
+    this.only = tool === 'cut' ? o.only ?? null : null;
     if (o.rig) this.rig = o.rig;
     if (tool === 'place' || tool === 'move' || tool === 'remove' || tool === 'tractor') this.frameOn = false;
     if (tool === 'area') this.frameOn = true;
@@ -64,7 +67,7 @@ export class Play {
     this.refresh(); this.ui.toolChanged();
   }
   cancel() { if (this.tool === 'hand' && !this.frameOn) return false; const area = this.tool === 'area'; this.frameOn = false; this.set('hand'); if (area) this.frameOn = false; this.ui.toolChanged(); return true; }
-  toggleFrame() { if (this.g.visit) return; if (!['hand', 'shovel', 'water', 'sow', 'fert', 'area'].includes(this.tool)) this.set('hand'); this.frameOn = !this.frameOn; this.sound('click'); this.ui.toolChanged(); this.refresh(); }
+  toggleFrame() { if (this.g.visit) return; if (!['hand', 'shovel', 'water', 'sow', 'fert', 'cut', 'area'].includes(this.tool)) this.set('hand'); this.frameOn = !this.frameOn; this.sound('click'); this.ui.toolChanged(); this.refresh(); }
   private putBack() { const o = this.moving; this.moving = null; if (o) this.w.event({ t: 'obj', o, how: 'change' }); }
   rotate() {
     if (!this.turnable) return;
@@ -83,6 +86,7 @@ export class Play {
     const g = this.g;
     if (g.visit) { const a = g.visitAct(o); return a && o ? [a, o.x, o.y] : null; }
     if (this.tool === 'hand') { const a = g.smart(o); return a && o ? [a, o.x, o.y] : null; }
+    if (this.tool === 'cut') return o?.kind === 'plot' && o.state === 'crop' && (!this.only || o.id === this.only) ? [o.ready ? 'harvest' : 'cut', o.x, o.y] : null;      // созревшее идёт на склад, а не пропадает
     const act = ACT[this.tool];
     if (!act || act === 'sow' && !this.crop) return null;
     const cx = o ? o.x : Math.floor(x / 2) * 2, cy = o ? o.y : Math.floor(y / 2) * 2;
@@ -95,14 +99,29 @@ export class Play {
     const { g, sim, w } = this, v = g.visit;
     if (!v) return;
     if (act === 'pet') { if (!v.st.pet) return; const { x, y } = sim.pet; g.clickPet(x, y); sim.pleased(true); w.sparks.love(...iso(x, y), 5); return; }
-    const last = sim.jobs.at(-1); let at = last ? { x: last.x + 1, y: last.y + 1 } : { x: sim.me.x, y: sim.me.y }, n = 0;
-    const far = (o: Obj) => Math.hypot(o.cx - at.x, o.cy - at.y), left = new Set(g.farm.objs.filter(q => g.can(act, q, q.x, q.y)));
+    let n = 0;
+    const left = new Set(g.farm.objs.filter(q => g.can(act, q, q.x, q.y)));
     for (const o of left) {                                                                              // на грядку уже идут с другим делом: сделает оба сразу
       const j = sim.jobs[sim.find(o.x, o.y)];
       if (j) { left.delete(o); if (j.act !== act && !j.then) { j.then = { act, arg: null }; n++; } else n += Number(j.act === act || j.then?.act === act); }
     }
-    while (left.size) { const o = [...left].reduce((a, b) => far(b) < far(a) ? b : a); left.delete(o); if (this.put([act, o.x, o.y])) { n++; at = { x: o.cx, y: o.cy }; } }
+    n += this.rounds(left, () => act);
     if (n) this.sound('queue'); else g.toast(sim.jobs.length ? 'Сначала закончу то, что уже начал' : 'Здесь это сейчас никому не нужно');
+  }
+  /** Ставит в очередь дело на каждой из этих грядок, от ближней к ближней. */
+  private rounds(left: Set<Obj>, act: (o: Obj) => Act): number {
+    const { me, jobs } = this.sim, last = jobs.at(-1); let at = last ? { x: last.x + 1, y: last.y + 1 } : { x: me.x, y: me.y }, n = 0;
+    const far = (o: Obj) => Math.hypot(o.cx - at.x, o.cy - at.y);
+    while (left.size) { const o = [...left].reduce((a, b) => far(b) < far(a) ? b : a); left.delete(o); if (this.put([act(o), o.x, o.y])) { n++; at = { x: o.cx, y: o.cy }; } }
+    return n;
+  }
+  /** Свои грядки, на которых растёт этот вид. null - любые, где что-то растёт. */
+  grown(id: string | null) { return this.g.home.objs.filter(o => o.kind === 'plot' && o.state === 'crop' && (!id || o.id === id)); }
+  /** Срезать разом весь выбранный вид. Другие дела на этих грядках уже не нужны. */
+  cutAll() {
+    const left = new Set(this.grown(this.only));
+    for (const o of left) this.sim.drop(o.x, o.y);
+    if (this.rounds(left, o => o.ready ? 'harvest' : 'cut')) this.sound('queue');
   }
   /** Инструменту на этом предмете делать нечего: тогда тап делает то же, что рукой, а на вскопанной грядке предлагает семена. */
   private instead(o?: Obj): Act | 'seeds' | null {
@@ -133,6 +152,7 @@ export class Play {
     if (!o && this.tool === 'shovel' && sim.drop(x, y)) return this.sound('cancel');
     const j = this.job(c.x, c.y, o);
     if (j) { this.queue(j); return; }
+    if (this.tool === 'cut' && this.only && o?.kind === 'plot' && o.state === 'crop') { g.toast(`Сейчас срезаем только один вид: ${D.CROPS[this.only].name}`, true); return this.sound('error'); }
     const other = this.instead(o);
     if (other === 'seeds') return this.ui.seeds({ x: o!.x, y: o!.y });
     if (other) { if (sim.add(other, o!.x, o!.y)) this.sound('queue'); return; }
@@ -325,6 +345,7 @@ export class Play {
         else { const o = over = w.pick(m.x, m.y).o; if (o) marks.push({ x: o.x, y: o.y, w: o.w, h: o.h, ok: this.tool === 'remove' ? false : 'soft' }); }
       }
     }
+    if (this.tool === 'cut' && this.only) for (const o of this.grown(this.only)) if (this.sim.find(o.x, o.y) < 0 && !marks.some(q => q.x === o.x && q.y === o.y)) marks.push({ x: o.x, y: o.y, w: o.w, h: o.h, ok: 'soft' });      // весь выбранный вид на виду
     this.guard(marks, over);
     w.hover(marks);
   }
@@ -452,7 +473,7 @@ export class Play {
     if (this.ui.busy()) return;
     if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); return; }
     const n = Number(e.key);
-    if (n >= 1 && n <= TOOLS.length && !this.g.visit) { const t = TOOLS[n - 1][0]; if (t === 'sow') this.ui.seeds(); else this.set(t); this.sound('click'); }
+    if (n >= 1 && n <= TOOLS.length && !this.g.visit) { const t = TOOLS[n - 1][0]; if (t === 'sow') this.ui.seeds(); else if (t === 'cut') this.ui.cuts(); else this.set(t); this.sound('click'); }
     else if (e.code === 'KeyR') this.rotate(); else if (e.code === 'KeyF') this.toggleFrame(); else if (e.code === 'KeyB') this.ui.open('shop');
     else if (e.code === 'KeyH') this.ui.open('helper'); else if (e.key === 'Enter' && (this.moving || this.tool === 'place')) this.confirm();
     else if ((e.key === 'Enter' || e.code === 'KeyT') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.ui.chat.open(); }
@@ -466,9 +487,12 @@ export class Play {
       this.w.pan((k('ArrowLeft', 'KeyA') - k('ArrowRight', 'KeyD')) * v, (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * v);
     }
   }
+  /** Палец или кнопка мыши сейчас на ферме. */
+  get held() { return this.pts.size > 0; }
   /** Подпись над панелью: что сейчас в руках. */
   get holding(): { pic: string; text: string } | null {
     if (this.tool === 'sow' && this.crop) return { pic: 'item_' + this.crop, text: `Сажаем: ${D.CROPS[this.crop].name}` };
+    if (this.tool === 'cut') return this.only ? { pic: 'item_' + this.only, text: `Срезаем: ${D.CROPS[this.only].name}` } : { pic: 'ui_sickle', text: 'Срезаем: нажимай на грядки или веди по ним' };
     if (this.tool === 'tractor') return { pic: `pic_tractor_${this.rig}`, text: `${D.TRACTORS[this.rig].name}${this.rig === 'sow' && this.crop ? ': ' + D.CROPS[this.crop].name.toLowerCase() : ''}` };
     if (this.tool === 'place' && this.thing) return { pic: thingPic(this.w.art, this.thing.kind, this.thing.id), text: `Ставим: ${info(this.thing.kind, this.thing.id).name}` };
     if (this.moving) return { pic: this.moving.kind === 'plot' ? 'ui_move' : thingPic(this.w.art, this.moving.kind, this.moving.id), text: `Переносим: ${this.moving.kind === 'plot' ? 'грядка' : info(this.moving.kind, this.moving.id).name.toLowerCase()}` };

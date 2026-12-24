@@ -1,6 +1,6 @@
 // Панели поверх фермы: карточка игрока, меню, инструменты, очередь, подсказки и Иван с обучением.
 import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
-import { helperStuck, type Ev } from '../shared/game.ts';
+import { helperStuck, REAL_LEVEL, type Ev } from '../shared/game.ts';
 import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { icon, portrait, setIcon } from './assets.ts';
@@ -11,9 +11,9 @@ import { thingPic } from './views.ts';
 import { Windows } from './windows.ts';
 
 const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Стилист', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award']];
-const TOOL_PIC: Partial<Record<Tool, string>> = { hand: 'ui_hand', shovel: 'ui_shovel', water: 'ui_water', sow: 'item_basket', fert: 'ui_fert', move: 'ui_move', remove: 'ui_remove' };
+const TOOL_PIC: Partial<Record<Tool, string>> = { hand: 'ui_hand', shovel: 'ui_shovel', water: 'ui_water', sow: 'item_basket', fert: 'ui_fert', cut: 'ui_sickle', move: 'ui_move', remove: 'ui_remove' };
 /** Подписи инструментов на телефоне. */
-const VERBS: Partial<Record<Tool, string>> = { hand: 'Рука', shovel: 'Копать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', move: 'Двигать', remove: 'Убрать' };
+const VERBS: Partial<Record<Tool, string>> = { hand: 'Рука', shovel: 'Копать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', cut: 'Срезать', move: 'Двигать', remove: 'Убрать' };
 /** Что делать с инструментом, который сейчас в руках: на телефоне это написано над нижней панелью. */
 const HINTS: Partial<Record<Tool, string>> = {
   shovel: 'Копаем: нажимай на траву и пустые грядки', water: 'Поливаем: нажимай на грядки или веди по ним', sow: 'Сажаем: нажимай на грядки или веди по ним', fert: 'Удобряем: нажимай на ростки',
@@ -51,6 +51,8 @@ export class Ui implements Face {
   private seedBox = h('div', { class: 'seeds panel', hidden: true });
   private more = h('div', { class: 'more panel', hidden: true });
   private stuckAt = -99;
+  private left = -1;                            // сколько грядок осталось серпу
+  private calm = 1.2;                           // раньше этого времени окно Ивана не показываем
   private advice = '';                          // разовая подсказка Ивана, которая сейчас на экране
   private greeted = '';
 
@@ -83,13 +85,11 @@ export class Ui implements Face {
       h('div', { class: 'bar xp' }, e.xp = h('i'), e.xpT = h('span')),
       h('button', { class: 'cash', type: 'button', 'aria-label': 'Монеты и бриллианты: открыть банк', onclick: go('bank') }, e.goldBox = h('span', { class: 'gold' }, icon(a, 'ui_coin', 20), e.gold = h('b')), e.gemBox = h('span', { class: 'gems' }, icon(a, 'ui_gem', 20), e.gems = h('b'))),
       e.fuelBox = h('div', { class: 'fuel', 'data-tip': 'Топливо для трактора' }, icon(a, 'ui_fuel', 20), h('div', { class: 'bar' }, e.fuel = h('i'), e.fuelT = h('span'))));
-    e.want = h('button', { class: 'want panel', type: 'button', 'data-tip': 'Соседи видят, какой подарок ты хочешь', onclick: go('gift') }, h('span', {}, 'Я хочу:'), e.wantPic = icon(a, 'ui_gift', 46));
-    e.side = h('div', { class: 'extras' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_quest', 'Как играть', go('help'), 'small', 24));
     e.menu = h('nav', { class: 'menu' }, MENU.map(([w, label, pic]) => { const b = this.round(pic, label, go(w), 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, h('span', {}, label), b); }));
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
     e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
     e.menuV = this.badge('all', this.round(svg(BARS, 34, 40), 'Меню', () => this.flip(this.more), 'big menu-v'));             // в гостях нижней панели нет, а окна нужны и там
-    e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small', 24)));
+    e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small eye', 24)));
 
     // снизу: Иван, рамка, инструменты, тракторы
     e.ivan = h('button', { class: 'ivan', type: 'button', 'aria-label': 'Иван помогает', 'data-tip': 'Иван: помогать или отдыхать', onclick: () => this.toggleIvan() }, icon(a, 'ivan_face_smile', 58, 58), h('i', { class: 'heart' }), h('i', { class: 'dot' }));
@@ -98,7 +98,7 @@ export class Ui implements Face {
     e.frame = this.round('ui_frame', 'Рамка: выделить много грядок', () => this.app.play.toggleFrame(), 'tool', 30);
     const quick = h('div', { class: 'quick panel' }, h('div', { class: 'duo' }, e.ivan, e.ivanSet), e.frame), cap = (t: string) => h('span', { class: 'cap' }, t);
     e.tools = h('div', { class: 'tools panel' }, TOOLS.map(([t, name, hint], i) => {
-      const b = this.round(TOOL_PIC[t]!, `${name}. ${hint} [${i + 1}]`, () => { if (t === 'sow') this.seeds(); else { this.shut(); this.app.play.set(t); } }, 'tool', 32);
+      const b = this.round(TOOL_PIC[t]!, `${name}. ${hint} [${i + 1}]`, () => { if (t === 'sow') this.seeds(); else if (t === 'cut') this.cuts(); else { this.shut(); this.app.play.set(t); } }, 'tool', 32);
       b.append(cap(VERBS[t]!)); this.toolBtn.set(t, b); return b;
     }));
     e.frameP = this.round('ui_frame', 'Рамка: выделить много грядок', () => { this.shut(); this.app.play.toggleFrame(); }, 'tool phone-only frame', 32); e.frameP.append(cap('Обвести'));
@@ -114,8 +114,8 @@ export class Ui implements Face {
     e.dockP = h('nav', { class: 'tabbar panel phone-only' }, this.badge('ivan', tab('', 'Иван', e.face2, go('helper'))), e.storeP = this.badge('store', tab('', 'Склад', icon(a, 'ui_store', 36), go('store'))),
       e.toolP = tab('main', 'Инструменты', icon(a, 'ui_hand', 38), () => this.flip(e.box)), this.badge('shop', tab('', 'Магазин', icon(a, 'ui_shop', 36), go('shop'))), e.moreB = this.badge('all', tab('menu-btn', 'Меню', svg(BARS, 36, 40), () => this.flip(this.more))));
     // в гостях
-    e.visit = h('div', { class: 'visit panel', hidden: true });
-    e.guest = h('div', { class: 'guest panel', hidden: true });
+    e.visit = h('div', { class: 'visit panel', hidden: true }); this.tuck('visit', e.visit, 'помощь', 'down');
+    e.guest = h('div', { class: 'guest panel', hidden: true }); this.tuck('guest', e.guest, 'карточку хозяина', 'up');
     e.hold = h('div', { class: 'hold panel', hidden: true });
     e.queue = h('div', { class: 'queue panel', hidden: true }, e.queueT = h('span'), h('button', { class: 'btn small red', type: 'button', onclick: () => { this.app.sim.stopAll(); this.app.snd.play('cancel'); } }, icon(a, 'ui_cancel', 20), 'Отменить всё'));
     e.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
@@ -126,10 +126,26 @@ export class Ui implements Face {
     e.net = h('div', { class: 'net panel', hidden: true });
     this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
       .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
+    e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP); e.top = h('div', { class: 'top' }, e.card);
+    this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'right')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
     add(this.root, [
-      h('div', { class: 'top' }, e.card, e.want, e.side), e.menu, e.guest, e.tut, e.level,
+      e.top, e.menu, e.guest, e.tut, e.level,
       h('div', { class: 'corner' }, e.people, e.chat, e.menuV, e.sprout), e.nav,
-      e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP))]);
+      e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock)]);
+  }
+  /** Ручка на краю панели: прячет её за край экрана и достаёт обратно. Что спрятано, помнит само устройство. */
+  private tuck(key: string, el: HTMLElement, name: string, side: 'up' | 'down' | 'right') {
+    const b = h('button', { class: 'tuck ' + side, type: 'button', onclick: () => { this.app.snd.play('click'); this.stow(key, !el.classList.contains('away')); } }, svg('<path d="M9 14.5l11 11 11-11" fill="none" stroke="#a9683a" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>', 17, 40));
+    this.tucks.set(key, { el, b, name }); el.append(b);
+    this.stow(key, this.app.local.away.includes(key));
+    return b;
+  }
+  private tucks = new Map<string, { el: HTMLElement; b: HTMLElement; name: string }>();
+  private stow(key: string, away: boolean) {
+    const { el, b, name } = this.tucks.get(key)!, { local } = this.app, say = (away ? 'Показать ' : 'Спрятать ') + name;
+    el.classList.toggle('away', away); b.setAttribute('aria-label', say); b.title = say;
+    if (away) this.shut();
+    if (local.away.includes(key) !== away) { local.away = away ? [...local.away, key] : local.away.filter(k => k !== key); this.app.store(); }
   }
   /** Меню закрывается, если нажать мимо него. */
   private aside = (e: Event) => { const t = e.target as Element; if (!this.more.hidden && !this.more.contains(t) && !t.closest?.('.menu-btn')) this.more.hidden = true; };
@@ -167,13 +183,14 @@ export class Ui implements Face {
     setIcon(this.art, e.toolP.querySelector<HTMLElement>('.ic')!, held && !['place', 'area'].includes(tool) ? held.pic : 'ui_hand'); e.toolP.classList.toggle('on', !!held);
     e.hold.hidden = !held;
     if (held) {
-      const key = held.pic + held.text + play.turnable + play.touchy;
+      const key = held.pic + held.text + play.turnable + play.touchy + this.left;
       if (e.hold.dataset.key !== key) {
         e.hold.dataset.key = key;
         const small = (text: string, fn: () => void, cls = '') => h('button', { class: 'btn small ' + cls, type: 'button', onclick: fn }, text);
         e.hold.replaceChildren(icon(this.art, held.pic, 34), h('span', { class: 'what' }, held.text));
         if (play.turnable) e.hold.append(h('button', { class: 'btn small blue', type: 'button', 'aria-label': 'Повернуть', onclick: () => play.rotate() }, icon(this.art, 'ui_rotate', 20), h('span', { class: 'wide' }, 'Повернуть')));
         if (play.touchy && (play.moving || play.tool === 'place')) e.hold.append(small('Поставить', () => play.confirm()));
+        if (play.tool === 'cut' && play.only) e.hold.append(small(`Срезать все: ${this.left}`, () => play.cutAll(), 'red'));
         if (play.tool === 'area' && g.s.helper.area) e.hold.append(small('Вся ферма', () => { g.s.helper.area = null; g.dirty++; this.toolChanged(); play.refresh(); }, 'gray'));
         e.hold.append(small(play.moving ? 'Отмена' : play.tool === 'place' ? 'Хватит' : 'Готово', () => { const area = play.tool === 'area'; play.cancel(); if (area) this.open('helper'); }, 'orange'));
       }
@@ -183,8 +200,8 @@ export class Ui implements Face {
   /** Выбор семян. then - грядка, на которую их сразу посадить. */
   seeds(then?: { x: number; y: number }) {
     if (this.g.visit) return;
-    if (!this.seedBox.hidden && !then) { this.seedBox.hidden = true; return; }
-    this.shut();
+    if (!this.seedBox.hidden && !then && this.seedBox.dataset.of === 'seeds') { this.seedBox.hidden = true; return; }
+    this.shut(); this.seedBox.dataset.of = 'seeds';
     const { play } = this.app, s = this.g.s, ids = this.win.byLevel(D.CROPS).filter(([, c]) => c.lvl <= s.level).map(([k]) => k);      // всегда в том же порядке, что в магазине
     if (s.tut < D.TUTORIAL.length) ids.reverse();              // новичку сначала то, что растёт быстрее
     const next = Object.values(D.CROPS).find(c => c.lvl > s.level);
@@ -196,6 +213,21 @@ export class Ui implements Face {
         next && h('div', { class: 'seed soon' }, icon(this.art, 'ui_lock', 30), h('small', {}, `${next.name} с ${next.lvl} уровня`))));
     this.seedBox.hidden = false;
     this.seedBox.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });      // выбранное видно, даже если оно в конце
+  }
+  /** Выбор для серпа: срезать грядки по одной или весь вид, который растёт. */
+  cuts() {
+    if (this.g.visit) return;
+    if (!this.seedBox.hidden && this.seedBox.dataset.of === 'cuts') { this.seedBox.hidden = true; return; }
+    this.shut();
+    const { play } = this.app, n = new Map<string, number>();
+    for (const o of play.grown(null)) n.set(o.id, (n.get(o.id) ?? 0) + 1);
+    if (!n.size) { this.toast('На грядках пока ничего не растёт'); return; }
+    const pick = (only: string | null, pic: string, name: string, about: string) => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(play.tool === 'cut' && play.only === only), onclick: () => { this.app.snd.play('click'); this.seedBox.hidden = true; play.set('cut', { only }); } }, icon(this.art, pic, 46), h('b', {}, name), h('small', {}, about));
+    this.seedBox.dataset.of = 'cuts';
+    this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что срежем?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
+      h('div', { class: 'row' }, pick(null, 'ui_sickle', 'По клеткам', 'любые грядки'), this.win.byLevel(D.CROPS).filter(([k]) => n.has(k)).map(([k, c]) => pick(k, 'item_' + k, c.name, `${n.get(k)} ${plural(n.get(k)!, 'грядка', 'грядки', 'грядок')}`))),
+      h('p', { class: 'note' }, 'Грядка освободится под новые семена. Монеты за срезанное не вернутся, а созревшее попадёт на склад.'));
+    this.seedBox.hidden = false;
   }
   tip(lines: string[] | null, x = 0, y = 0, stay = false) {
     const t = this.tipEl;
@@ -267,6 +299,7 @@ export class Ui implements Face {
     if (e.t === 'money' || e.t === 'level') this.refresh();
   }
   private levelUp(lvl: number) {
+    this.calm = this.t + 1.8;                                                  // сначала праздник, потом окно Ивана
     const el = this.e.level, news = this.win.unlocked(lvl).slice(0, 5);
     el.replaceChildren(h('div', { class: 'big' }, icon(this.art, 'ui_heart', 92), h('b', {}, lvl)),
       h('div', { class: 'txt' }, h('strong', {}, 'Новый уровень!'), h('span', { class: 'gifts' }, this.win.price(50 * lvl), this.win.price(1, true)), news.length ? h('div', { class: 'news' }, news.map(([pic, name]) => h('figure', {}, icon(this.art, pic, 40), h('figcaption', {}, name)))) : null));
@@ -309,7 +342,7 @@ export class Ui implements Face {
   // ------------------------------------------------------------ обучение
   private talk: { el: HTMLElement; rest: string; from: number; till: number } | null = null;
   /** Лицо Ивана живое: пока фраза новая, он говорит, потом слушает и моргает. */
-  private speak(face: HTMLElement, rest: string, text: string) { this.talk = { el: face, rest, from: this.t, till: this.t + Math.min(5, .7 + text.length * .045) }; return face; }
+  speak(face: HTMLElement, rest: string, text: string) { this.talk = { el: face, rest, from: this.t, till: this.t + Math.min(5, .7 + text.length * .045) }; return face; }
   private mimic() {
     const k = this.talk, t = this.t;
     if (!k || !k.el.isConnected) return;
@@ -378,7 +411,6 @@ export class Ui implements Face {
     const { g, sim, keeper, guests } = this.app, s = g.s, e = this.e, need = xpNeed(s.level), v = g.visit;
     this.put(e.lvl, s.level); this.put(e.xpT, `Опыт ${num(s.xp)} / ${num(need)}`); e.xp.style.width = `${Math.min(100, s.xp / need * 100)}%`;
     this.put(e.gems, dia(s.gems)); this.put(e.fuelT, `${s.fuel} / ${D.FUEL_MAX}`); e.fuel.style.width = `${s.fuel / D.FUEL_MAX * 100}%`;
-    const [k, i] = s.wish.split('/'); setIcon(this.art, e.wantPic, thingPic(this.art, k, i));
     const ready = s.orders.filter(o => (s.items[o.item] || 0) >= o.n).length, set = (key: string, n: number | '!') => { for (const b of this.badges.get(key) ?? []) { b.hidden = !n; this.put(b, n !== '!' && n > 9 ? '9+' : n); } };
     const bonus = s.bonus_day !== this.app.today() ? 1 : 0;
     set('gift', s.inbox.length); set('quests', ready); set('bank', bonus); set('people', v ? 0 : guests.home); set('all', s.inbox.length + ready + bonus);
@@ -388,6 +420,9 @@ export class Ui implements Face {
     const woe = sim.resting > 0 ? this.ivanWoe : '';
     for (const el of [e.ivan, e.face2]) { el.style.setProperty('--love', s.helper.love.toFixed(2)); el.classList.toggle('on', s.helper.on); el.classList.toggle('work', s.helper.on && !!sim.chore); }
     e.ivan.setAttribute('aria-pressed', String(s.helper.on)); set('ivan', woe ? '!' : 0); this.app.w.woe = !!woe;
+    // серп: сколько ещё осталось. Весь вид срезан, и серп больше не нужен
+    const { play } = this.app, left = play.tool === 'cut' ? play.grown(play.only).length : -1;
+    if (left !== this.left) { this.left = left; if (left === 0) play.cancel(); else this.toolChanged(); }
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;
@@ -399,8 +434,8 @@ export class Ui implements Face {
       if (e.visit.dataset.sig !== sig) {
         e.visit.dataset.sig = sig;
         const rows: [string, string, keyof typeof todo][] = [['crow_sit_f1', 'Прогнать', 'shoo'], ['ui_water', 'Полить', 'water'], ['ui_fert', 'Удобрить', 'fert'], ['pet_sit_f1', 'Покормить', 'pet']];
-        e.visit.replaceChildren(...rows.map(([pic, name, act]) => h('button', { class: 'deed' + (todo[act] ? '' : ' done'), type: 'button', disabled: !todo[act], onclick: () => this.app.play.deed(act) }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, todo[act] || '✓')))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
-        e.guest.replaceChildren(h('div', { class: 'heart' }, icon(this.art, 'ui_heart', 40), h('b', {}, v.level)), h('div', {}, h('small', {}, 'Ты в гостях:'), h('b', {}, v.name), host && h('small', { class: 'state ' + host.state }, { here: 'сейчас на ферме', away: 'ненадолго отходит', off: 'сейчас не в игре', out: 'сейчас в гостях' }[host.state])));
+        e.visit.replaceChildren(this.tucks.get('visit')!.b, ...rows.map(([pic, name, act]) => h('button', { class: 'deed' + (todo[act] ? '' : ' done'), type: 'button', disabled: !todo[act], onclick: () => this.app.play.deed(act) }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, todo[act] || '✓')))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
+        e.guest.replaceChildren(this.tucks.get('guest')!.b, h('div', { class: 'heart' }, icon(this.art, 'ui_heart', 40), h('b', {}, v.level)), h('div', {}, h('small', {}, 'Ты в гостях:'), h('b', {}, v.name), host && h('small', { class: 'state ' + host.state }, { here: 'сейчас на ферме', away: 'ненадолго отходит', off: 'сейчас не в игре', out: 'сейчас в гостях' }[host.state])));
       }
     }
     const st = keeper.status;
@@ -425,9 +460,12 @@ export class Ui implements Face {
       const { needed, done } = this.art, left = needed - done, el = this.e.sprout;
       el.hidden = left <= 0; el.style.setProperty('--p', String(needed ? done / needed : 1));
     }
+    // десятый уровень: обучение позади, время становится настоящим. Пока игрок не закрыл это окно, оно вернётся и после перезагрузки
+    if (s.level >= REAL_LEVEL && !s.seen.includes('real') && this.t > this.calm && !this.win.isOpen && !this.app.play.held) this.open('real');
     // стрелка обучения появляется, если игрок задумался
     this.idle = this.app.sim.jobs.length || this.win.isOpen ? 0 : this.idle + dt;
-    const to = this.idle > 1.6 && s.tut < D.TUTORIAL.length ? this.target() : null;
+    const to = this.idle > 1.6 && s.tut < D.TUTORIAL.length ? this.target() : null, shy = to instanceof HTMLElement && to.closest('.away');
+    if (shy) for (const [k, q] of this.tucks) if (q.el === shy) this.stow(k, false);                                                    // кнопка нужна для обучения, а её панель спрятана
     this.finger.hidden = !to;
     if (to) { const r = to instanceof HTMLElement ? to.getBoundingClientRect() : null, x = r ? r.x + r.width / 2 : (to as { x: number }).x, up = !!r && r.y < innerHeight / 2, y = r ? up ? r.bottom + 6 : r.y - 4 : (to as { y: number }).y; this.finger.style.transform = `translate(${x}px,${y}px)`; this.finger.classList.toggle('up', up); }
   }

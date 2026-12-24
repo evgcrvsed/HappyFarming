@@ -113,10 +113,12 @@ const sb = { ...g.dump(), farm: big.dump() }, text = JSON.stringify(sb);
 r = await a.post('save', { lease: o5.lease, seq: 1, state: sb });
 ok('поле 18x18 сохраняется', r.code === 200, r);
 ok('влезает в прощальный запрос', text.length < 60000, text.length);
-// ферма, где время раньше шло быстрее: прошлое дорастает по-старому, дальше 1 час = 1 час
+// скорость зависит только от уровня: до 10 час проходит за минуту, дальше 1 час = 1 час. Прошлое дорастает так, как шло
 {
-  const o6 = (await a.post('open')).d, old = o6.state; old.opts.speed = 60; await a.post('save', { lease: o6.lease, seq: 1, state: old, grown: o6.now }); await wait(1100);
-  const o7 = (await a.post('open')).d, h = o7.state.hours - old.hours; ok('прежнее быстрое время доросло и стало обычным', o7.state.opts.speed === 1 && Math.abs(h - (o7.now - o6.now) / 60) < 1e-3, [o7.state.opts.speed, h, (o7.now - o6.now) / 60]);
+  const o6 = (await a.post('open')).d, old = o6.state; old.opts.speed = 60; old.level = 10; await a.post('save', { lease: o6.lease, seq: 1, state: old, grown: o6.now }); await wait(1100);
+  const o7 = (await a.post('open')).d, h = o7.state.hours - old.hours; ok('с десятого уровня быстрое время доросло и стало обычным', o7.state.opts.speed === 1 && Math.abs(h - (o7.now - o6.now) / 60) < 1e-3, [o7.state.opts.speed, h, (o7.now - o6.now) / 60]);
+  const back = o7.state; back.level = 9; back.opts.speed = 600; await a.post('save', { lease: o7.lease, seq: 1, state: back, grown: o7.now });
+  ok('на девятом час за минуту, что бы страница ни прислала', (await a.post('open')).d.state.opts.speed === 60);
 }
 ok('выход', (await a.post('logout')).code === 200 && (await a.get('me')).d.login === undefined);
 
@@ -150,7 +152,7 @@ ev.stop();
   ok('хозяйку просят сохраниться', await until(() => el.has('handover')));
   await lena.post('save', { lease: ol.lease, seq: 1, state: gl.dump(), final: true, n: 7 });
   const v = (await go).d, bed = (v.farm?.objs ?? []).find((q: any[]) => q[2] === 4 && q[3] === 6);
-  ok('ферма хозяйки пришла свежей, без лишнего', v.login === nl && bed?.[7] === 'used' && v.n === 7 && v.speed === 1 && v.gold === undefined && v.farm.objs.length === gl.home.objs.length, [v.login, bed, v.n]);
+  ok('ферма хозяйки пришла свежей, без лишнего', v.login === nl && bed?.[7] === 'used' && v.n === 7 && v.speed === 60 && v.gold === undefined && v.farm.objs.length === gl.home.objs.length, [v.login, bed, v.n]);
   ok('хозяйка узнала о госте', await until(() => last(el, 'people')?.list.some((q: any) => q.login === np && !q.host && q.state === 'here')) && last(el, 'people').home === 1, last(el, 'people'));
   ok('гость видит хозяйку', v.list.some((q: any) => q.login === nl && q.host && q.state === 'here') && v.room === nl, v.list);
   ok('в списке видно, кто где', (await third.get('players')).d.find((q: any) => q.login === np)?.at === nl);
@@ -187,7 +189,7 @@ ev.stop();
     await aid(dry[0], 'fert'); await aid(dry[1], 'fert');
     await lena.post('save', { lease: own.lease, seq: 2, state: h.dump(), grown: own.now, bye: true });
     const go = lena.post('open'); await until(() => e.has('handover'));
-    const s = (await lena.post('save', { lease: own.lease, seq: 3, state: h.dump(), grown: own.now, final: true })).d, two = (await go).d, grew = (two.now - own.now) / 3600;
+    const s = (await lena.post('save', { lease: own.lease, seq: 3, state: h.dump(), grown: own.now, final: true })).d, two = (await go).d, grew = (two.now - own.now) / 3600 * own.state.opts.speed;
     ok('прощальное сохранение помощь не забыло', s.aids?.length === 2, s);
     ok('на другом устройстве помощь на месте', bedOf(two, dry[0])[9] === true && bedOf(two, dry[1])[9] === true && two.news.length === 1 && two.news[0].helped === 2, [bedOf(two, dry[1]), two.news]);
     ok('и рост не потерялся', Math.abs(two.state.hours - own.state.hours - grew) < 1e-4, [two.state.hours - own.state.hours, grew]);
@@ -244,7 +246,7 @@ ev.stop();
     const [a, b, c] = await Promise.all([make('Старый'), make('Сосед'), make('Тихий')]), fresh = name('Новый'), ev = (w: typeof x, e: string) => w.e.list.filter(q => q.ev === e).map(q => q.data);
     const quiet = (await c.c.post('open')).d; quiet.state.opts.mute = [a.login, 'Кто-то']; await c.c.post('save', { lease: quiet.lease, seq: 1, state: quiet.state, final: true }); c.e.stop();
     await b.c.post('visit', { lease: b.lease, to: a.login }); await say(a, 'я ещё старый');
-    ok('плохое имя не пройдёт', (await a.c.post('rename', { login: 'двадцать один символ!' })).code === 400 && (await a.c.post('rename', { login: '\u2800' })).code === 400 && (await a.c.post('rename', {})).code === 400); ok('занятое имя не пройдёт, даже другими буквами', (await a.c.post('rename', { login: b.login.toUpperCase() })).code === 409);
+    ok('плохое имя не пройдёт', (await a.c.post('rename', { login: 'я'.repeat(31) })).code === 400 && (await a.c.post('rename', { login: '\u2800' })).code === 400 && (await a.c.post('rename', {})).code === 400); ok('занятое имя не пройдёт, даже другими буквами', (await a.c.post('rename', { login: b.login.toUpperCase() })).code === 409);
     const r = await a.c.post('rename', { login: ` ${fresh} ` }); ok('имя сменилось', r.code === 200 && r.d.login === fresh, r); ok('все об этом узнали', await until(() => ev(b, 'renamed').some(q => q.from === a.login && q.to === fresh)));
     ok('гость видит новое имя хозяина', await until(() => ev(b, 'people').at(-1).room === fresh && ev(b, 'people').at(-1).list.some((s: any) => s.login === fresh)), ev(b, 'people').at(-1)); ok('сессия цела, имя новое', (await a.c.get('me')).d.login === fresh);
     ok('слова на ферме идут под новым именем', (await a.c.post('say', { lease: a.lease, text: 'я уже новый', here: fresh })).d.who === fresh); const old = await b.c.events(b.lease); await until(() => old.has('hello')); ok('прежние слова подписаны новым', old.list.find(q => q.ev === 'hello')!.data.chat.some((m: any) => m.text === 'я ещё старый' && m.who === fresh)); old.stop();
@@ -254,6 +256,7 @@ ev.stop();
     const odd = `😀 <b>"${fresh.slice(-6)}'&\\ 👨‍👩‍👧!`, o = await a.c.post('rename', { login: odd.replace(' ', '   ') }); ok('имя из любых символов, лишние пробелы убраны', o.d.login === odd, o); ok('в гости к такому имени', (await b.c.post('visit', { lease: b.lease, to: odd })).d.login === odd);
     ok('вход с таким именем', (await inn.post('login', { login: ` ${odd} `, password: 'secret8' })).d.login === odd); ok('имя вернулось', (await a.c.post('rename', { login: fresh })).d.login === fresh);
     ok('чужой пароль не подойдёт', (await a.c.post('password', { old: 'nope', password: 'secret9' })).code === 403); ok('короткий не пройдёт', (await a.c.post('password', { old: 'secret8', password: '12' })).code === 400);
+    ok('тридцать символов можно', (await b.c.post('rename', { login: '🦊'.repeat(20) + fresh.slice(-10) })).code === 200 && (await b.c.post('rename', { login: b.login })).code === 200);
     ok('пароль сменился', (await a.c.post('password', { old: 'secret8', password: 'secret9' })).code === 200); ok('здесь вход остался, на другом устройстве нужен заново', (await a.c.get('me')).d.login === fresh && !(await inn.get('me')).d.login);
     ok('старый пароль больше не подходит', (await inn.post('login', { login: fresh, password: 'secret8' })).code === 401); ok('новый подходит', (await inn.post('login', { login: fresh, password: 'secret9' })).code === 200);
     for (const w of [a, b]) w.e.stop();

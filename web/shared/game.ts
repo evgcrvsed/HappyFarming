@@ -3,7 +3,7 @@
 import { D, dia, info, itemName, itemPrice, neighbourCount, plural, xpNeed, type Thing } from './data.ts';
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 
-export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo';
+export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
 /** Что сделано у соседа за игровые сутки. shoo - сколько вредителей осталось, water и fert - какие грядки уже политы и удобрены: ферма соседа каждый раз рисуется заново. left - сколько всего дел ещё есть. */
 export interface NbState { t: number; shoo: number; water: number[]; fert: number[]; pet: number; left: number }
@@ -46,6 +46,10 @@ const LOVE_SEC = 3600;
 
 /** С этого уровня на грядки прилетают вороны и жабы: новичку хватает других забот. */
 export const PEST_LEVEL = 5;
+/** До этого уровня идёт обучение, и время бежит быстро: час роста проходит за минуту. С него время настоящее, 1 час = 1 час. */
+export const REAL_LEVEL = 10;
+const QUICK = 60;
+export const speedAt = (level: number) => level < REAL_LEVEL ? QUICK : 1;
 /** На сколько полуклеток вокруг себя пугало прогоняет ворон и жаб: три грядки. */
 export const SCARE = 6;
 type Spot = { cx: number; cy: number };
@@ -68,7 +72,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: 1, sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [],
   };
 }
 
@@ -176,6 +180,7 @@ export class Game {
     while (s.xp >= xpNeed(s.level)) {
       s.xp -= xpNeed(s.level);
       s.level++;
+      s.opts.speed = speedAt(s.level);
       s.gems += 1;
       s.gold += 50 * s.level;
       this.emit({ t: 'level', level: s.level });
@@ -221,6 +226,7 @@ export class Game {
       case 'water': return o.growing && o.wet <= 0;
       case 'fert': return o.growing && !o.fert;
       case 'harvest': return o.kind === 'plot' && o.ready;
+      case 'cut': return o.kind === 'plot' && o.state === 'crop' && !o.ready;
       case 'collect': return (o.kind === 'tree' || o.kind === 'animal' || o.kind === 'build') && o.ready;
       case 'care': return (o.kind === 'tree' || o.kind === 'animal') && !o.ready && !o.cared;
       case 'shoo': return !!o.pest;
@@ -285,6 +291,11 @@ export class Game {
       this.changed(o!);
       this.sound('pick', cx, cy);
       this.addXp(c.xp);
+    } else if (act === 'cut') {                                                // срезали: земля снова готова под семена, только засохшее оставляет старую
+      Object.assign(o!, { state: o!.withered ? 'used' : 'dug', id: '', prev: '', age: 0, wet: 0, fert: false, pest: '' });      // prev пуст, чтобы Иван не посадил тут же то, что срезали
+      this.emit({ t: 'fx', kind: 'harvest', x: cx, y: cy });
+      this.changed(o!);
+      this.sound('pick', cx, cy);
     } else if (act === 'collect') {
       let item: string, xp: number;
       if (o!.kind === 'build') {
@@ -440,6 +451,9 @@ export class Game {
   ivanBusy = false;
   /** С какой скоростью Иван работает: при полной любви в полную силу, на нуле в десять раз медленнее. */
   get ivanPace() { return .1 + .9 * this.s.helper.love; }
+
+  /** Иван сказал, что обучение позади: больше ему об этом говорить не нужно, и задания новичка закрыты. */
+  graduate() { this.s.seen.push('real'); this.s.tut = Math.max(this.s.tut, D.TUTORIAL.length); this.touch(); }
 
   // ------------------------------------------------------------ время
   /** Прошло dt настоящих секунд при открытой игре. */

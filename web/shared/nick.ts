@@ -1,5 +1,5 @@
-// Имя игрока: до двадцати любых символов. Нельзя только то, чего не видно: по такому имени игрока не отличить от другого.
-export const NICK = 20;
+// Имя игрока: до тридцати любых символов. Нельзя только то, чего не видно: по такому имени игрока не отличить от другого.
+export const NICK = 30;
 /** Метки, которыми никого не могут звать: в имени не бывает перевода строки. IVAN - помощник, AWAY - ферма соседа, которого придумала игра. */
 export const IVAN = '\nivan', AWAY = '\n';
 
@@ -14,6 +14,6 @@ const GLUED = /\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*(?:\u200D\p{
 export function badNick(s: string): string {
   if (!s) return 'Впиши имя';
   if (letters(s).length > NICK) return `Имя: не длиннее ${NICK} символов`;
-  if (s.length > 260 || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(s) || /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\u2800\u3164\u115F\u1160\uFFA0]|\p{M}{4}/u.test(s.replace(GLUED, ''))) return 'В имени есть символы, которых не видно. Попробуй другое';
+  if (s.length > 400 || !/[\p{L}\p{N}\p{P}\p{S}]/u.test(s) || /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\u2800\u3164\u115F\u1160\uFFA0]|\p{M}{4}/u.test(s.replace(GLUED, ''))) return 'В имени есть символы, которых не видно. Попробуй другое';
   return '';
 }
