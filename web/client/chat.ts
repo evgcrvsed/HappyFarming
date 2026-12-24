@@ -165,6 +165,16 @@ export class Chat {
     const { all, near } = this.talks;
     try { localStorage.setItem('chat', String(all.seen)); sessionStorage.setItem('near', JSON.stringify({ place: this.place, list: near.list.slice(-60), seen: near.seen })); } catch { /* приватный режим */ }
   }
+  /** Кто-то сменил имя: прежние слова подписаны новым. */
+  renamed(from: string, to: string) {
+    for (const m of [...this.talks.all.list, ...this.talks.near.list, ...this.early]) { if (m.who === from) m.who = to; if (m.here === from) m.here = to; }
+    for (const p of this.talks.near.mine) if (p.here === from) p.here = to;
+    if (this.tag === from) this.tag = to;
+    if (this.place === from) this.place = to;
+    this.clouds.get(from)?.el.remove(); this.clouds.delete(from);
+    if (this.isOpen) this.draw();
+    this.store();
+  }
   /** Перешли на другую ферму: разговор на прошлой остаётся там, здесь он начинается с чистого листа. Общий чат никуда не девается. */
   private move(place: string, tag: string) {
     const t = this.talks.near, { keeper } = this.app, old = this.kept?.place === place && performance.now() - this.t0 < 15000 ? this.kept : null, soon = this.early.filter(m => m.here === tag);

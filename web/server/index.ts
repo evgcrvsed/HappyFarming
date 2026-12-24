@@ -144,6 +144,30 @@ async function enter(req: IncomingMessage, res: ServerResponse, isNew: boolean) 
   await json(req, res, { login: user.login });
 }
 let DUMMY = '';
+/** Новое имя, оно же логин. Ферма, монеты и переписка остаются, другие игроки сразу видят новое. */
+async function rename(who: auth.Who, b: { login?: unknown }) {
+  const login = typeof b.login === 'string' ? b.login.trim().normalize('NFC') : '', from = who.login, key = 'n:' + who.id, wait = auth.mustWait(key), bad = auth.badLogin(login);
+  if (bad) throw new Refuse(400, bad.replace('Логин', 'Имя'));
+  if (login === from) return { login };
+  if (wait) throw new Refuse(429, `Имя только что менялось. Подожди ${human(wait)}`);
+  if (!await db.rename(who.id, from, login)) throw new Refuse(409, 'Такое имя уже занято');
+  auth.failed(key, 4); auth.renamed(who.id, login); chat.renamed(from, login);
+  farms.broadcast('renamed', { from, to: login }); guests.renamed(who.id, login);
+  console.log(`новое имя: ${from} теперь ${login}`);
+  return { login };
+}
+async function repass(who: auth.Who, b: { old?: unknown; password?: unknown }) {
+  const key = 'p:' + who.id, wait = auth.mustWait(key), bad = auth.badPassword(b.password);
+  if (wait) throw new Refuse(429, `Слишком много попыток. Подожди ${human(wait)}`);
+  if (bad) throw new Refuse(400, bad);
+  auth.failed(key, 6);
+  const user = await db.userByLogin(who.login);
+  if (!user || !await auth.checkPassword(String(b.old ?? '').slice(0, 200), user.pass_hash)) throw new Refuse(403, 'Нынешний пароль не подходит');
+  auth.succeeded(key);
+  await db.setPassword(who.id, await auth.hashPassword(b.password as string), Buffer.from(who.key, 'hex'));
+  auth.forget(who.id, who.key);
+  return {};
+}
 /** Какая игра сейчас на сервере. Открытая страница по этому имени узнаёт, что вышло обновление. */
 let BUILD = '';
 
@@ -169,6 +193,8 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     if (name === 'word') return json(req, res, guests.word(who.id, b));
     if (name === 'help') return json(req, res, await guests.help(who, b));
     if (name === 'say') return json(req, res, await chat.say(who, b));
+    if (name === 'rename') return json(req, res, await rename(who, b));
+    if (name === 'password') return json(req, res, await repass(who, b));
     if (name === 'away') { guests.away(who.id, b.lease, !!b.on); return json(req, res, {}); }
     if (name === 'sound-mark') {
       const id = String(b.id || '').slice(0, 60);

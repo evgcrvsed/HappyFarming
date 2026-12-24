@@ -111,7 +111,7 @@ export class Keeper {
     es.addEventListener('error', () => { if (es.readyState === EventSource.CLOSED) setTimeout(() => { if (es === this.es && this.status !== 'taken') this.listen(); }, 3000); });      // на ответ 502 браузер закрывает связь навсегда, открываем заново сами
     on('hello', d => { if (document.hidden) this.away(true); if (d.art) this.onArt(d.art); if (d.build) this.onFresh(d.build); });      // сервер могли перезапустить, пока игра свёрнута
     on('art', d => this.onArt(d.v));
-    for (const t of ['hello', 'people', 'word', 'farm', 'help', 'say']) on(t, d => this.onTalk(t, d));
+    for (const t of ['hello', 'people', 'word', 'farm', 'help', 'say', 'renamed']) on(t, d => this.onTalk(t, d));
   }
   private lost() { this.es?.close(); this.set('taken'); this.onTaken(); }
 

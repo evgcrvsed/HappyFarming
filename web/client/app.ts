@@ -56,6 +56,7 @@ export class App {
     this.snd.opts = this.g.s.opts;
     keeper.onTalk = (ev, d) => {
       if (ev === 'say') { this.ui.chat.hear(d as Say); return; }
+      if (ev === 'renamed') { this.renamed(d as { from: string; to: string }); return; }
       if (ev === 'hello') { const { chat, near } = d as { chat?: Say[]; near?: Say[] }; this.ui.chat.hello(chat ?? [], near); }
       this.guests.hear(ev, d);
     };
@@ -129,9 +130,24 @@ export class App {
     await wait(3000);
     const busy = () => !document.hidden && (this.sim.jobs.length > 0 || this.sim.rigLeft > 0 || this.ui.busy() || this.play.tool === 'place' || document.activeElement instanceof HTMLInputElement);
     for (let i = 0; i < 180 && busy(); i++) await wait(1000);
+    await this.again();
+  }
+  /** Сохраняемся и открываем страницу заново там же, где игрок был. */
+  private async again() {
     try { await this.keeper.save(true); } catch { /* последнее останется в браузере и уедет со следующей страницы */ }
     try { if (this.g.visit?.real) sessionStorage.setItem('visit', this.g.visit.name); } catch { /* приватный режим */ }
     location.reload();
+  }
+  /** Игрок взял себе новое имя: оно должно стать новым везде сразу. */
+  async rename(login: string) { this.login = login; try { localStorage.setItem('login', login); } catch { /* приватный режим */ } await this.again(); }
+  /** Кто-то сменил имя: переписка, заглушённые и тот, кто рядом, переходят на новое. */
+  private renamed({ from, to }: { from: string; to: string }) {
+    const { g } = this, { mute } = g.s.opts, { nb } = g.s, i = mute.indexOf(from);
+    if (i >= 0) { mute[i] = to; g.dirty++; }
+    if (nb['@' + from]) { nb['@' + to] = nb['@' + from]; delete nb['@' + from]; g.dirty++; }
+    if (from === this.login) this.login = to;
+    if (g.visit?.real && g.visit.name === from) g.visit.name = to;
+    this.guests.renamed(from, to); this.ui.chat.renamed(from, to); this.ui.refresh();
   }
   private renewing = false;
   private async back() {

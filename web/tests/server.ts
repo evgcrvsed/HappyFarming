@@ -233,6 +233,23 @@ ev.stop();
     const hello = await far.c.events(far.lease, 0, 1); await until(() => hello.has('hello')); ok('в общую переписку слова с ферм не попали', !hello.list.find(q => q.ev === 'hello')!.data.chat.some((m: any) => m.here !== undefined || /гость|спасибо/.test(m.text)));
     for (const w of [h, g, far]) w.e.stop(); hello.stop();
   }
+  // новое имя и новый пароль
+  {
+    const [a, b, c] = await Promise.all([make('Старый'), make('Сосед'), make('Тихий')]), fresh = name('Новый'), ev = (w: typeof x, e: string) => w.e.list.filter(q => q.ev === e).map(q => q.data);
+    const quiet = (await c.c.post('open')).d; quiet.state.opts.mute = [a.login, 'Кто-то']; await c.c.post('save', { lease: quiet.lease, seq: 1, state: quiet.state, final: true }); c.e.stop();
+    await b.c.post('visit', { lease: b.lease, to: a.login }); await say(a, 'я ещё старый');
+    ok('плохое имя не пройдёт', (await a.c.post('rename', { login: 'a b' })).code === 400 && (await a.c.post('rename', {})).code === 400); ok('занятое имя не пройдёт, даже другими буквами', (await a.c.post('rename', { login: b.login.toUpperCase() })).code === 409);
+    const r = await a.c.post('rename', { login: ` ${fresh} ` }); ok('имя сменилось', r.code === 200 && r.d.login === fresh, r); ok('все об этом узнали', await until(() => ev(b, 'renamed').some(q => q.from === a.login && q.to === fresh)));
+    ok('гость видит новое имя хозяина', await until(() => ev(b, 'people').at(-1).room === fresh && ev(b, 'people').at(-1).list.some((s: any) => s.login === fresh)), ev(b, 'people').at(-1)); ok('сессия цела, имя новое', (await a.c.get('me')).d.login === fresh);
+    ok('слова на ферме идут под новым именем', (await a.c.post('say', { lease: a.lease, text: 'я уже новый', here: fresh })).d.who === fresh); const old = await b.c.events(b.lease); await until(() => old.has('hello')); ok('прежние слова подписаны новым', old.list.find(q => q.ev === 'hello')!.data.chat.some((m: any) => m.text === 'я ещё старый' && m.who === fresh)); old.stop();
+    const inn = new Client(); ok('старое имя для входа не годится', (await inn.post('login', { login: a.login, password: 'secret8' })).code === 401); ok('а новое годится', (await inn.post('login', { login: fresh, password: 'secret8' })).d.login === fresh);
+    const mute = (await c.c.post('open')).d.state.opts.mute; ok('у кого он заглушён, у того и остался', mute.includes(fresh) && !mute.includes(a.login) && mute.includes('Кто-то'), mute);
+    const free = new Client(); ok('старое имя свободно', (await free.post('register', { login: a.login, password: 'secret8' })).code === 200); ok('в гости ходят по новому имени', (await b.c.post('visit', { lease: b.lease, to: fresh })).d.login === fresh);
+    ok('чужой пароль не подойдёт', (await a.c.post('password', { old: 'nope', password: 'secret9' })).code === 403); ok('короткий не пройдёт', (await a.c.post('password', { old: 'secret8', password: '12' })).code === 400);
+    ok('пароль сменился', (await a.c.post('password', { old: 'secret8', password: 'secret9' })).code === 200); ok('здесь вход остался, на другом устройстве нужен заново', (await a.c.get('me')).d.login === fresh && !(await inn.get('me')).d.login);
+    ok('старый пароль больше не подходит', (await inn.post('login', { login: fresh, password: 'secret8' })).code === 401); ok('новый подходит', (await inn.post('login', { login: fresh, password: 'secret9' })).code === 200);
+    for (const w of [a, b]) w.e.stop();
+  }
   // архив: только когда у проверки есть доступ к базе
   if (process.env.PGHOST) {
     const db = await import('../server/db.ts'), seen = async () => { const v = (await x.c.post('visit', { lease: x.lease, to: y.login })).d; if (!v.no) await x.c.post('visit', { lease: x.lease, to: '' }); return !v.no; }, age = (days: number) => db.pool.query(`update farms set saved_at = now() - make_interval(secs => $2) where user_id = (select id from users where login = $1)`, [y.login, days * 86400]);

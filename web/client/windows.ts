@@ -9,7 +9,7 @@ import { get, post, type ApiError } from './net.ts';
 import { thingPic } from './views.ts';
 import type { Quality } from './world.ts';
 
-const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Стилист', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', people: 'Соседи и друзья', settings: 'Настройки', help: 'Как играть', level: 'Новый уровень!', helper: 'Иван помогает' };
+const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Стилист', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', people: 'Соседи и друзья', settings: 'Настройки', account: 'Имя и пароль', help: 'Как играть', level: 'Новый уровень!', helper: 'Иван помогает' };
 const PALETTE: Record<'hair' | 'shirt' | 'pants', [string, number[][]]> = {
   hair: ['Волосы', [[240, 200, 80], [120, 70, 36], [44, 36, 40], [206, 90, 40], [220, 220, 226]]],
   shirt: ['Рубашка', [[60, 150, 160], [206, 60, 60], [240, 190, 60], [130, 90, 190], [90, 170, 60], [240, 240, 240]]],
@@ -47,7 +47,7 @@ export class Windows {
     this.draw();
   }
   /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. */
-  private state() { const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
+  private state() { if (this.name === 'account') return this.name; const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
   tick() {
     if (!this.isOpen) return;
     for (const f of this.timers) f();
@@ -82,6 +82,7 @@ export class Windows {
       case 'people': return this.people();
       case 'build': return this.build(this.arg as Obj);
       case 'settings': return this.settings();
+      case 'account': return this.account();
       case 'help': return this.help();
       case 'level': return this.level(this.arg as number);
       default: return this.helper();
@@ -265,7 +266,21 @@ export class Windows {
       h('h3', {}, 'Гости'), chips([[true, 'Пускать'], [false, 'Не пускать']], o.guests, v => { o.guests = v; }), h('p', { class: 'note left' }, 'Другие игроки видят твой логин и уровень и могут прийти посмотреть ферму, полить грядки и помахать тебе. Взять или сломать ничего не могут.'),
       h('h3', {}, 'Графика на этом устройстве'), chips<Quality>([['auto', 'Сама решит'], ['high', 'Красивее'], ['low', 'Быстрее']], local.quality, v => { local.quality = v; app.store(); app.w.setQuality(v); }),
       h('p', { class: 'links' }, h('a', { href: '/art', target: '_blank' }, 'Какие картинки приняты'), h('a', { href: '/sounds', target: '_blank' }, 'Послушать звуки'))], null,
-      [h('span', { class: 'grow' }, 'Ты вошёл как ', h('b', {}, app.login)), this.btn('Выйти', () => { this.leave(); }, 'gray small')]];
+      [h('span', { class: 'grow' }, 'Ты вошёл как ', h('b', {}, app.login)), this.btn('Имя и пароль', () => app.ui.open('account'), 'small'), this.btn('Выйти', () => { this.leave(); }, 'gray small')]];
+  }
+  /** Имя это и логин для входа, и табличка над головой, и название фермы для гостей. */
+  private account(): [Kid, Kid?, Kid?] {
+    const { app } = this, field = (type: string, label: string, auto: string, value = '') => h('input', { type, value, 'aria-label': label, placeholder: label, autocomplete: auto, maxlength: type === 'text' ? 20 : 200, autocapitalize: 'none', spellcheck: 'false' });
+    const form = (kids: Kid, text: string, send: () => Promise<void>) => {
+      const err = h('p', { class: 'err', role: 'alert' }), go = h('button', { class: 'btn', type: 'submit' }, text);
+      return h('form', { class: 'change', onsubmit: (e: Event) => { e.preventDefault(); err.textContent = ''; go.disabled = true; send().catch(x => { err.textContent = (x as Error).message; app.snd.play('error'); }).finally(() => { go.disabled = false; }); } }, kids, err, go);
+    };
+    const name = field('text', 'Новое имя', 'username', app.login), old = field('password', 'Нынешний пароль', 'current-password'), next = field('password', 'Новый пароль', 'new-password'), both = [old, next];
+    const show = h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', onclick: () => { const on = old.type === 'password'; for (const f of both) f.type = on ? 'text' : 'password'; show.setAttribute('aria-pressed', String(on)); } }, 'Показать пароли');
+    return [[h('h3', {}, 'Имя'), h('p', { class: 'note left' }, 'Его видят другие игроки, и с ним ты входишь в игру. Ферма, монеты и друзья останутся.'),
+      form(name, 'Сменить имя', async () => { const to = name.value.trim(); if (to === app.login) throw new Error('Это имя у тебя уже есть'); const r = await post('rename', { login: to }); await app.rename(r.login); }),
+      h('h3', {}, 'Пароль'), h('p', { class: 'note left' }, 'На других устройствах после этого нужно будет войти заново.'),
+      form([...both, show], 'Сменить пароль', async () => { await post('password', { old: old.value, password: next.value }); this.close(); app.ui.toast('Пароль изменён'); })], null, null];
   }
   /** Выходим, только когда сервер принял последнее сохранение и закрыл вход: иначе несохранённое пропало бы молча. */
   private async leave() {

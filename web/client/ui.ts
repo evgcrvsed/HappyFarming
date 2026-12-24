@@ -149,7 +149,7 @@ export class Ui implements Face {
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
     if (name === 'store' && this.advice === 'sell') this.heeded();
-    if (this.g.visit && !['people', 'settings', 'help', 'stylist', 'level'].includes(name)) this.app.goHome();
+    if (this.g.visit && !['people', 'settings', 'account', 'help', 'stylist', 'level'].includes(name)) this.app.goHome();
     this.win.open(name, arg);
   }
   toolChanged() {

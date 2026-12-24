@@ -20,16 +20,20 @@ interface Full { who: string; farm: FarmDump; n: number; level: number; speed: n
 
 /** Человек с другого экрана и табличка с его именем. */
 export class Folk {
-  k = new Far(); person: Person; name: string; asleep = false;
+  k = new Far(); person: Person; name = ''; asleep = false;
   private w: World; private tag = new Container(); private z = 0;
   constructor(w: World, name: string, who: 'me' | 'ivan', look: Soul['look'] | null) {
-    this.w = w; this.name = name; this.person = new Person(w, this.k, who, look);
-    if (!name) return;
+    this.w = w; this.person = new Person(w, this.k, who, look); w.signs.addChild(this.tag);
+    if (name) this.call(name);
+  }
+  /** Пишет имя на табличке. */
+  call(name: string) {
+    this.name = name; for (const c of this.tag.removeChildren()) c.destroy();
     const tx = new BitmapText({ text: name, style: { fontFamily: 'Nunito Variable', fontSize: 28, fontWeight: '800', fill: 0x6b4522 } }), g = new Graphics();
     tx.anchor.set(.5); tx.scale.set(.5);
     const wide = tx.width / 2 + 9;
     g.roundRect(-wide, -11, wide * 2, 22, 11).fill({ color: 0xfffaf0, alpha: .94 }).stroke({ width: 1.6, color: 0xb98a58 });
-    this.tag.addChild(g, tx); w.signs.addChild(this.tag);
+    this.tag.addChild(g, tx);
   }
   tick(dt: number) {
     const { k, w, person: p } = this, [x, y] = iso(k.x, k.y);
@@ -67,6 +71,15 @@ export class Guests {
     keeper.more = () => ({ n: this.n });
     keeper.onAids = list => { for (const a of list) this.aided(a); };
     w.crew = () => this.show();
+  }
+  /** Кто-то сменил имя: он остаётся где был, меняется только табличка. */
+  renamed(from: string, to: string) {
+    const { folk } = this.app.w, q = folk.get(from), m = this.at.get(from);
+    if (this.room === from) this.room = to;
+    if (this.entering === from) this.entering = to;
+    for (const s of [...this.souls, ...this.last?.list ?? []]) if (s.login === from) s.login = to;
+    if (m) { this.at.delete(from); this.at.set(to, m); }
+    if (q) { folk.delete(from); folk.set(to, q); q.call(to); }
   }
   private get near() { return this.souls.some(s => s.state === 'here' || s.state === 'away'); }
   /** Хозяин фермы, на которой я в гостях. */

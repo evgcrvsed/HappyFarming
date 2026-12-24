@@ -77,6 +77,10 @@ export async function whoIs(header: string | undefined): Promise<Who | null> {
   if (known.size > 2000) known.delete(known.keys().next().value!);
   return who;
 }
+/** Игрок сменил имя. */
+export function renamed(user: number, login: string) { for (const c of known.values()) if (c.who.id === user) c.who.login = login; }
+/** Игрок сменил пароль: остальные его устройства должны войти заново. */
+export function forget(user: number, keep: string) { for (const [k, c] of known) if (c.who.id === user && k !== keep) known.delete(k); }
 export async function endSession(header: string | undefined) {
   const token = tokenOf(header);
   if (!token) return;

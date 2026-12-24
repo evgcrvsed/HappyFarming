@@ -43,6 +43,13 @@ function go(user: number, l: Live, room: number) {
   crowd(room);
 }
 
+/** Игрок сменил имя: его карточка новая и у тех, кто рядом, и у его гостей. */
+export function renamed(user: number, login: string) {
+  const l = live.get(user), h = hosts.get(user); list = null;
+  if (h) hosts.set(user, { ...h, login });
+  if (l) { l.card = { ...l.card, login }; crowd(l.room); }
+  if (!l || l.room !== user) crowd(user);
+}
 /** Вкладка на связи. Если она только моргнула, её владелец остаётся там, где был. */
 export function arrived(user: number) { const l = live.get(user); if (l) { clearTimeout(l.bye); l.bye = undefined; crowd(l.room); if (l.room !== user) crowd(user); } }
 export function left(user: number, l: Live) {

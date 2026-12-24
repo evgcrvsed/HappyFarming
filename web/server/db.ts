@@ -48,7 +48,16 @@ export const loginKey = (l: string) => l.trim().normalize('NFC').toLowerCase();
 export const userByLogin = async (l: string) => l.includes('\0') ? undefined : (await q<User>(`select id, login, pass_hash, created_at > now() - interval '10 minutes' as fresh from users where login_key = $1`, [loginKey(l)]))[0];
 export const addUser = async (l: string, hash: string) =>
   (await q<User>('insert into users(login, login_key, pass_hash) values($1, $2, $3) on conflict do nothing returning id, login, pass_hash', [l.trim().normalize('NFC'), loginKey(l), hash]))[0];
-export const setPassword = async (id: number, hash: string) => { await q('update users set pass_hash = $2 where id = $1', [id, hash]); await q('delete from sessions where user_id = $1', [id]); };
+/** Новый пароль. Войти заново придётся везде, кроме сессии keep. */
+export const setPassword = async (id: number, hash: string, keep: Buffer | null = null) => { await q('update users set pass_hash = $2 where id = $1', [id, hash]); await q('delete from sessions where user_id = $1 and token_hash is distinct from $2', [id, keep]); };
+/** Новое имя. false - оно уже занято. Заглушённые и записки хозяевам хранятся по имени, поэтому переходят на новое. */
+export async function rename(id: number, from: string, to: string): Promise<boolean> {
+  try { await q('update users set login = $2, login_key = $3 where id = $1', [id, to, loginKey(to)]); } catch (e) { if ((e as { code?: string }).code === '23505') return false; throw e; }
+  await q(`update farms set state = jsonb_set(state, '{opts,mute}', (select jsonb_agg(case when m = to_jsonb($1::text) then to_jsonb($2::text) else m end) from jsonb_array_elements(state->'opts'->'mute') m))
+    where jsonb_typeof(state->'opts'->'mute') = 'array' and state->'opts'->'mute' ? $1::text`, [from, to]);
+  await q('update guest_notes set guest = $2 where guest = $1', [from, to]);
+  return true;
+}
 export const users = () => q<{ login: string; created_at: Date; saved_at: Date | null; archived_at: Date | null; level: number | null }>(
   `select login, created_at, saved_at, archived_at, (state->>'level')::int as level from users left join farms on user_id = id order by id`);
 

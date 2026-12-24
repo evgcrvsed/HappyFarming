@@ -23,6 +23,9 @@ function close(room: number, who: string, text: string, here: string): Say {
   return m;
 }
 
+/** Игрок сменил имя: прежние слова подписаны новым. */
+export function renamed(from: string, to: string) { for (const m of [...log, ...fresh.map(q => q.m)]) { if (m.who === from) m.who = to; if (m.here === from) m.here = to; } }
+
 /** Сколько сообщений у игрока в запасе: живой разговор идёт свободно, а поток притормаживает. key - что он прислал последним. */
 const breath = new Map<number, { n: number; t: number; key: string; said: Promise<Say> | null }>();
 export async function say(who: Who, b: { lease?: unknown; text?: unknown; key?: unknown; here?: unknown }): Promise<Say | { taken: true } | { no: string }> {
