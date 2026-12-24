@@ -215,7 +215,7 @@ export class Windows {
     if (!this.tab.people) this.tab.people = g.s.tut < D.TUTORIAL.length ? 'near' : 'players';
     const tabs = this.tabs([['players', 'Игроки', 'ui_people'], ['near', 'Соседи', 'face_0']]);
     if (this.tab.people === 'players') return [[h('p', { class: 'note' }, 'Настоящие люди на этом сервере. Приходи в гости, помогай на грядках, пиши им в чат.'), this.friends()], tabs];
-    return [[h('p', { class: 'note' }, 'Прогони вредителей, полей и удобри по 3 грядки, покорми питомца. За это дают монеты, опыт и топливо.'), h('div', { class: 'grid folk' }, D.NEIGHBOURS.slice(0, neighbourCount(g.s.level)).map((name, i) => {
+    return [[h('p', { class: 'note' }, 'Прогони вредителей, полей и удобри грядки, покорми питомца. За каждое дело дают монеты, опыт и топливо.'), h('div', { class: 'grid folk' }, D.NEIGHBOURS.slice(0, neighbourCount(g.s.level)).map((name, i) => {
       const left = g.nbDone(name), here = !g.visit?.real && g.visit?.name === name;
       return h('article', { class: 'item side' + (left ? ' done' : '') }, icon(this.art, 'face_' + i, 64), h('div', {}, h('h3', {}, name), h('div', { class: 'lines' }, `уровень ${neighbourLevel(name, g.s.level)}`), here ? h('div', { class: 'own' }, 'Ты здесь') : left ? h('div', { class: 'own' }, 'Спасибо! Через ', this.timer(() => this.time(g.nbDone(name)))) : this.btn('В гости', () => { this.close(); this.app.visit(name); }, 'small')));
     }))], tabs];

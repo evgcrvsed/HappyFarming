@@ -391,11 +391,11 @@ export class Ui implements Face {
     // гости
     e.dock.hidden = !!v; e.visit.hidden = e.guest.hidden = !v; document.body.classList.toggle('visiting', !!v);
     if (v) {
-      const host = guests.host, sig = JSON.stringify([v.name, v.st, v.level, host?.state]);
+      const host = guests.host, todo = g.todo(), sig = JSON.stringify([v.name, todo, v.level, host?.state]);
       if (e.visit.dataset.sig !== sig) {
         e.visit.dataset.sig = sig;
-        const rows: [string, string, number, number, 'shoo' | 'water' | 'fert' | 'pet'][] = [['crow_sit_f1', 'Прогнать', v.st.shoo, 3, 'shoo'], ['ui_water', 'Полить', v.st.water, 3, 'water'], ['ui_fert', 'Удобрить', v.st.fert, 3, 'fert'], ['pet_sit_f1', 'Покормить', v.st.pet, 1, 'pet']];
-        e.visit.replaceChildren(...rows.map(([pic, name, left, all, act]) => h('button', { class: 'deed' + (left ? '' : ' done'), type: 'button', disabled: !left, onclick: () => this.app.play.deed(act) }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, `${all - left} / ${all}`)))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
+        const rows: [string, string, keyof typeof todo][] = [['crow_sit_f1', 'Прогнать', 'shoo'], ['ui_water', 'Полить', 'water'], ['ui_fert', 'Удобрить', 'fert'], ['pet_sit_f1', 'Покормить', 'pet']];
+        e.visit.replaceChildren(...rows.map(([pic, name, act]) => h('button', { class: 'deed' + (todo[act] ? '' : ' done'), type: 'button', disabled: !todo[act], onclick: () => this.app.play.deed(act) }, icon(this.art, pic, 34), h('span', {}, name, h('b', {}, todo[act] || '✓')))), h('button', { class: 'btn', type: 'button', onclick: () => this.app.goHome() }, icon(this.art, 'ui_home', 24), 'Домой'));
         e.guest.replaceChildren(h('div', { class: 'heart' }, icon(this.art, 'ui_heart', 40), h('b', {}, v.level)), h('div', {}, h('small', {}, 'Ты в гостях:'), h('b', {}, v.name), host && h('small', { class: 'state ' + host.state }, { here: 'сейчас на ферме', away: 'ненадолго отходит', off: 'сейчас не в игре', out: 'сейчас в гостях' }[host.state])));
       }
     }

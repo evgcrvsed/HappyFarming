@@ -5,7 +5,8 @@ import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, ty
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
-export interface NbState { t: number; shoo: number; water: number; fert: number; pet: number }
+/** Что сделано у соседа за игровые сутки. shoo - сколько вредителей осталось, water и fert - какие грядки уже политы и удобрены: ферма соседа каждый раз рисуется заново. left - сколько всего дел ещё есть. */
+export interface NbState { t: number; shoo: number; water: number[]; fert: number[]; pet: number; left: number }
 export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean }
 /** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
 export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean; mute: string[] }
@@ -92,7 +93,9 @@ export interface Visit { name: string; farm: Farm; level: number; st: NbState; r
 export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean; season?: string; hours?: number }
 /** Чем гость помогает на грядке. */
 export type Aid = 'shoo' | 'water' | 'fert';
-export const isAid = (a: unknown): a is Aid => a === 'shoo' || a === 'water' || a === 'fert';
+const AIDS = ['shoo', 'water', 'fert'] as const;
+export const isAid = (a: unknown): a is Aid => AIDS.includes(a as Aid);
+const bed = (o: Obj) => o.x * 1000 + o.y;
 const needs = (o: Obj | undefined, act: Aid): o is Obj => !!o && (act === 'shoo' ? !!o.pest : o.growing && (act === 'water' ? o.wet <= 0 : !o.fert));
 function aid(f: Farm, o: Obj, act: Aid) { if (act === 'shoo') o.pest = ''; else if (act === 'water') f.water(o); else f.fertilize(o); }
 
@@ -332,17 +335,18 @@ export class Game {
 
   // ------------------------------------------------------------ соседи
   nbState(name: string): NbState {
-    const nb = this.s.nb;
-    if (!nb[name] || this.s.hours - nb[name].t >= 24) nb[name] = { t: this.s.hours, shoo: 3, water: 3, fert: 3, pet: 1 };
+    const { nb } = this.s, q = nb[name];
+    if (!q || this.s.hours - q.t >= 24 || !Array.isArray(q.water) || !Array.isArray(q.fert)) nb[name] = { t: this.s.hours, shoo: 3, water: [], fert: [], pet: 1, left: 1 };
     return nb[name];
   }
   /** Все ли дела у соседа сделаны, и через сколько игровых часов можно прийти снова. */
   nbDone(name: string): number {
     const s = this.s.nb[name];
-    return s && this.s.hours - s.t < 24 && !(s.shoo || s.water || s.fert || s.pet) ? 24 - this.s.hours + s.t : 0;
+    return s && this.s.hours - s.t < 24 && s.left === 0 ? 24 - this.s.hours + s.t : 0;
   }
   goVisit(name: string) {
     const farm = neighbourFarm(name, this.s.level), st = this.nbState(name);
+    for (const o of farm.objs) if (o.growing) { if (st.water.includes(bed(o))) farm.water(o); if (st.fert.includes(bed(o))) farm.fertilize(o); }
     const all = farm.objs.filter(o => o.kind === 'plot'), open = all.filter(o => !scarer(farm, o)), plots = open.length < st.shoo ? all : open;
     for (let i = 0; i < Math.min(st.shoo, plots.length); i++) {
       const j = i + Math.floor(this.rnd() * (plots.length - i));
@@ -372,21 +376,27 @@ export class Game {
   }
   goHome() { this.visit = null; }
   visitAct(o: Obj | undefined): Act | null {
-    const st = this.visit!.st;
-    for (const a of ['shoo', 'water', 'fert'] as const) if (o && st[a] && this.can(a, o, o.x, o.y)) return a;
+    for (const a of AIDS) if (o && this.can(a, o, o.x, o.y)) return a;
     return null;
   }
+  /** Сколько дел в гостях ещё есть. Помогать можно сколько угодно, лишь бы грядкам это было нужно. */
+  todo(): Record<Aid | 'pet', number> {
+    const n = { shoo: 0, water: 0, fert: 0, pet: this.visit?.st.pet ?? 0 };
+    for (const o of this.visit?.farm.objs ?? []) for (const a of AIDS) if (needs(o, a)) n[a]++;
+    return n;
+  }
+  private tally() { const v = this.visit; if (v && !v.real) v.st.left = Object.values(this.todo()).reduce((a, b) => a + b); }
   private helpNeighbour(act: Act, o: Obj, cx: number, cy: number): boolean {
     const v = this.visit!;
-    if (!isAid(act) || v.st[act] < 1) return false;
-    v.st[act]--;
+    if (!isAid(act)) return false;
+    if (!v.real) { if (act === 'shoo') v.st.shoo = Math.max(0, v.st.shoo - 1); else v.st[act].push(bed(o)); }
     this.emit({ t: 'fx', kind: act, x: cx, y: cy, id: o.pest });
     if (act === 'shoo') this.sound(o.pest, cx, cy);
     aid(v.farm, o, act);
     if (v.real) this.emit({ t: 'help', act, x: o.x, y: o.y });
     this.changed(o);
     this.sound({ shoo: 'shoo', water: 'water', fert: 'sow' }[act], cx, cy);
-    this.helpReward(cx, cy, 5);
+    this.helpReward(cx, cy, 5); this.tally();
     return true;
   }
   private helpReward(cx: number, cy: number, gold: number) {
@@ -403,7 +413,7 @@ export class Game {
   clickPet(x: number, y: number) {
     const s = this.s;
     if (this.visit) {
-      if (this.visit.st.pet) { this.visit.st.pet = 0; this.helpReward(x, y, 10); this.sound('pet_happy', x, y); }
+      if (this.visit.st.pet) { this.visit.st.pet = 0; this.helpReward(x, y, 10); this.tally(); this.sound('pet_happy', x, y); }
       this.float(x, y, 'Мур-р!', 'love');
     } else if (s.hours - s.pet_fed >= 24) {
       if (!this.pay(10)) return;

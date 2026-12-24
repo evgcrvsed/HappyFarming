@@ -90,15 +90,19 @@ export class Play {
     return act === 'sow' && o && g.can('dig', o, cx, cy) ? ['dig', cx, cy] : null;           // семенами по убранной грядке: вскопать и сразу посадить
   }
   private put(j: [Act, number, number]) { const seed = this.tool === 'sow' && !this.g.visit; return this.sim.add(j[0], j[1], j[2], j[0] === 'sow' ? this.crop : null, seed && j[0] === 'dig' ? { act: 'sow', arg: this.crop } : null); }
-  /** В гостях нажали на само дело: фермер помогает на ближайшей грядке, которой это нужно. */
+  /** В гостях нажали на само дело: фермер обойдёт все грядки, которым оно нужно, от ближней к ближней. */
   deed(act: Act | 'pet') {
     const { g, sim, w } = this, v = g.visit;
     if (!v) return;
     if (act === 'pet') { if (!v.st.pet) return; const { x, y } = sim.pet; g.clickPet(x, y); sim.pleased(true); w.sparks.love(...iso(x, y), 5); return; }
-    const left = v.st[act as 'shoo' | 'water' | 'fert'] - sim.jobs.filter(j => j.act === act).length, far = (o: Obj) => Math.hypot(o.cx - sim.me.x, o.cy - sim.me.y);
-    if (left < 1) return;
-    const o = g.farm.objs.filter(q => g.can(act, q, q.x, q.y) && sim.find(q.x, q.y) < 0).sort((a, b) => far(a) - far(b))[0];
-    if (o) this.queue([act, o.x, o.y]); else g.toast('Здесь это сейчас никому не нужно');
+    const last = sim.jobs.at(-1); let at = last ? { x: last.x + 1, y: last.y + 1 } : { x: sim.me.x, y: sim.me.y }, n = 0;
+    const far = (o: Obj) => Math.hypot(o.cx - at.x, o.cy - at.y), left = new Set(g.farm.objs.filter(q => g.can(act, q, q.x, q.y)));
+    for (const o of left) {                                                                              // на грядку уже идут с другим делом: сделает оба сразу
+      const j = sim.jobs[sim.find(o.x, o.y)];
+      if (j) { left.delete(o); if (j.act !== act && !j.then) { j.then = { act, arg: null }; n++; } else n += Number(j.act === act || j.then?.act === act); }
+    }
+    while (left.size) { const o = [...left].reduce((a, b) => far(b) < far(a) ? b : a); left.delete(o); if (this.put([act, o.x, o.y])) { n++; at = { x: o.cx, y: o.cy }; } }
+    if (n) this.sound('queue'); else g.toast(sim.jobs.length ? 'Сначала закончу то, что уже начал' : 'Здесь это сейчас никому не нужно');
   }
   /** Инструменту на этом предмете делать нечего: тогда тап делает то же, что рукой, а на вскопанной грядке предлагает семена. */
   private instead(o?: Obj): Act | 'seeds' | null {
