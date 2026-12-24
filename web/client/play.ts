@@ -13,6 +13,9 @@ export const TOOLS: [Tool, string, string][] = [['hand', 'Рука', 'Собир
 const ACT: Partial<Record<Tool, Act>> = { shovel: 'dig', water: 'water', sow: 'sow', fert: 'fert', cut: 'cut' };
 const VERB: Record<string, string> = { dig: 'Вскопать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', cut: 'Срезать', hand: 'Дел', area: 'Отдать Ивану' };
 
+/** Сколько монет стоит дело. */
+const fee = (act: Act, arg: string | null) => act === 'dig' ? D.DIG_COST : act === 'fert' ? D.FERT_COST : act === 'sow' ? D.CROPS[arg!]?.cost ?? 0 : 0;
+
 /** То, что нужно от интерфейса. */
 export interface Face {
   toolChanged(): void;
@@ -110,15 +113,41 @@ export class Play {
   }
   /** Ставит в очередь дело на каждой из этих грядок, от ближней к ближней. */
   private rounds(left: Set<Obj>, act: (o: Obj) => Act): number {
-    const { me, jobs } = this.sim, last = jobs.at(-1); let at = last ? { x: last.x + 1, y: last.y + 1 } : { x: me.x, y: me.y }, n = 0;
-    const far = (o: Obj) => Math.hypot(o.cx - at.x, o.cy - at.y);
-    while (left.size) { const o = [...left].reduce((a, b) => far(b) < far(a) ? b : a); left.delete(o); if (this.put([act(o), o.x, o.y])) { n++; at = { x: o.cx, y: o.cy }; } }
+    let n = 0;
+    for (const o of this.order(left)) if (this.put([act(o), o.x, o.y])) n++;
     return n;
+  }
+  /** Порядок обхода: от ближней к ближней, начиная там, где фермер закончит прежние дела. */
+  private order(list: Iterable<Obj>): Obj[] {
+    const { me, jobs } = this.sim, last = jobs.at(-1), left = new Set(list), out: Obj[] = []; let at = last ? { x: last.x + 1, y: last.y + 1 } : { x: me.x, y: me.y };
+    const far = (o: Obj) => Math.hypot(o.cx - at.x, o.cy - at.y);
+    while (left.size) { const o = [...left].reduce((a, b) => far(b) < far(a) ? b : a); left.delete(o); out.push(o); at = { x: o.cx, y: o.cy }; }
+    return out;
+  }
+  /** Что инструмент в руках может сделать сразу везде: list - грядки по порядку обхода, на которые хватит монет, all - сколько их ждёт всего, cost - цена. */
+  get todo(): { list: Obj[]; all: number; cost: number } {
+    const { g, sim, crop } = this, act = ACT[this.tool];
+    if (!act || g.visit || act === 'sow' && !crop) return { list: [], all: 0, cost: 0 };
+    if (act === 'cut') { const list = this.only ? this.grown(this.only) : []; return { list, all: list.length, cost: 0 }; }
+    // если на грядку уже идут с другим делом, фермер сделает оба сразу
+    const wait = g.home.objs.filter(o => { if (o.kind !== 'plot' || !this.job(o.x, o.y, o)) return false; const j = sim.jobs[sim.find(o.x, o.y)]; return !j || j.act !== act && !j.then; });
+    let purse = g.s.gold, cost = 0;
+    for (const j of sim.jobs) purse -= fee(j.act, j.arg) + (j.then ? fee(j.then.act, j.then.arg) : 0);
+    const list = this.order(wait).filter(o => { const c = fee(act, crop) + (act === 'sow' && o.state !== 'dug' && sim.find(o.x, o.y) < 0 ? D.DIG_COST : 0); if (c > purse) return false; purse -= c; cost += c; return true; });
+    return { list, all: wait.length, cost };
+  }
+  /** Сделать это на всех таких грядках разом. */
+  all() {
+    if (this.tool === 'cut') return this.cutAll();
+    const { sim } = this, { list } = this.todo, act = ACT[this.tool]!;
+    if (!list.length) { this.g.short(); return; }
+    for (const o of list) { const j = sim.jobs[sim.find(o.x, o.y)]; if (j) j.then = { act, arg: act === 'sow' ? this.crop : null }; else this.put(this.job(o.x, o.y, o)!); }
+    this.sound('queue');
   }
   /** Свои грядки, на которых растёт этот вид. null - любые, где что-то растёт. */
   grown(id: string | null) { return this.g.home.objs.filter(o => o.kind === 'plot' && o.state === 'crop' && (!id || o.id === id)); }
   /** Срезать разом весь выбранный вид. Другие дела на этих грядках уже не нужны. */
-  cutAll() {
+  private cutAll() {
     const left = new Set(this.grown(this.only));
     for (const o of left) this.sim.drop(o.x, o.y);
     if (this.rounds(left, o => o.ready ? 'harvest' : 'cut')) this.sound('queue');

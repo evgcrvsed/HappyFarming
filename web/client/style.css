@@ -107,6 +107,7 @@ small { font-size: .85em; font-weight: 600; color: var(--soft); }
 .rig.locked > .ic { opacity: .45; }
 .rig.locked .lock { display: block; }
 .hold, .queue { display: flex; align-items: center; gap: 9px; padding: 5px 7px 5px 12px; border-radius: 18px; font-weight: 700; }
+.hold .cost { display: inline-flex; align-items: center; gap: 3px; margin-right: -4px; padding: 1px 8px 1px 4px; border-radius: 9px; background: rgba(255, 252, 240, .92); color: var(--ink); font-size: 13.5px; }
 .toasts { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { display: flex; align-items: center; gap: 8px; padding: 7px 16px 8px; border-radius: 17px; font-weight: 700; text-align: center; animation: rise .22s ease-out; pointer-events: none !important; }
 .toast, .win footer .grow { overflow-wrap: anywhere; }
@@ -218,6 +219,7 @@ body:has(.seeds:not([hidden])) .tut { visibility: hidden; }
   .menu [data-tip]::after { display: none; }
   .nav [data-tip]::after { left: auto; right: 0; translate: 0; }
   .corner [data-tip]::after { left: 0; translate: 0; }
+  .tools [aria-pressed=true]::after { display: none; }
 }
 
 /* ---------------------------------------------------------------- окна */
@@ -563,7 +565,7 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 .phone .deed { flex-direction: column; gap: 0; padding: 0 6px; text-align: center; }
 .phone .deed span { font-size: 12px; }
 .phone .deed .ic { zoom: .85; }
-.phone .hold .wide { display: none; }
+.phone .hold .wide, .tall .hold .plain { display: none; }
 .phone .hold { gap: 6px; padding: 4px 5px 4px 9px; max-width: calc(100vw - 10px); }
 .phone .hold .what { font-size: 13.5px; line-height: 1.18; text-wrap: balance; }
 .phone .hold .btn { min-height: 44px; padding: 5px 12px 6px; }

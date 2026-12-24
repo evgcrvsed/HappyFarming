@@ -19,6 +19,8 @@ const HINTS: Partial<Record<Tool, string>> = {
   shovel: 'Копаем: нажимай на траву и пустые грядки', water: 'Поливаем: нажимай на грядки или веди по ним', sow: 'Сажаем: нажимай на грядки или веди по ним', fert: 'Удобряем: нажимай на ростки',
   move: 'Двигаем: нажми на предмет', remove: 'Убираем на склад: нажми на предмет',
 };
+/** Кнопка рядом с инструментом: что он делает сейчас и что сделает сразу на всех грядках. */
+const ALL: Partial<Record<Tool, [string, string]>> = { shovel: ['Копаем', 'Вскопать все'], water: ['Поливаем', 'Полить все'], sow: ['Сажаем', 'Засеять все'], fert: ['Удобряем', 'Удобрить все'], cut: ['Срезаем', 'Срезать все'] };
 const BARS = '<path d="M7 12h26M7 20h26M7 28h26" fill="none" stroke="#a9683a" stroke-width="4.6" stroke-linecap="round"/>';
 /** Слова Ивана к шагам обучения. Само задание и награда берутся из баланса. */
 const LINES: Record<string, string> = {
@@ -51,7 +53,7 @@ export class Ui implements Face {
   private seedBox = h('div', { class: 'seeds panel', hidden: true });
   private more = h('div', { class: 'more panel', hidden: true });
   private stuckAt = -99;
-  private left = -1;                            // сколько грядок осталось серпу
+  private left = '';                            // сколько грядок ждёт инструмента в руках
   private calm = 1.2;                           // раньше этого времени окно Ивана не показываем
   private advice = '';                          // разовая подсказка Ивана, которая сейчас на экране
   private greeted = '';
@@ -179,18 +181,22 @@ export class Ui implements Face {
     setIcon(this.art, seed, play.crop ? 'item_' + play.crop : 'item_basket');
     for (const [k, b] of this.rigBtn) { const own = g.s.tractors.includes(k); b.querySelector('.cap')!.textContent = own || D.TRACTORS[k].lvl <= g.s.level ? D.TRACTORS[k].name.replace('Трактор-п', 'П') : `с ${D.TRACTORS[k].lvl} уровня`; b.classList.toggle('locked', !own); b.setAttribute('aria-pressed', String(play.tool === 'tractor' && play.rig === k)); b.dataset.tip = own ? `${D.TRACTORS[k].name}: ${D.TRACTORS[k].hint.toLowerCase()}` : `${D.TRACTORS[k].name}: в магазине с ${D.TRACTORS[k].lvl} уровня`; }
     for (const b of [e.frame, e.frameP]) b.setAttribute('aria-pressed', String(play.frameOn));
-    const phone = document.body.classList.contains('phone'), { tool } = play, held = play.holding ?? (!phone || g.visit ? null : play.frameOn ? { pic: 'ui_frame', text: 'Обведи пальцем сразу много грядок' } : HINTS[tool] ? { pic: TOOL_PIC[tool]!, text: HINTS[tool]! } : null);
+    const phone = document.body.classList.contains('phone'), { tool } = play, todo = play.todo, frame = phone && play.frameOn, every = todo.all && !frame ? ALL[tool] : undefined;
+    const held = play.holding ?? (g.visit ? null : frame ? { pic: 'ui_frame', text: 'Обведи пальцем сразу много грядок' } : every ? { pic: TOOL_PIC[tool]!, text: every[0] } : phone && HINTS[tool] ? { pic: TOOL_PIC[tool]!, text: HINTS[tool]! } : null);
     setIcon(this.art, e.toolP.querySelector<HTMLElement>('.ic')!, held && !['place', 'area'].includes(tool) ? held.pic : 'ui_hand'); e.toolP.classList.toggle('on', !!held);
     e.hold.hidden = !held;
     if (held) {
-      const key = held.pic + held.text + play.turnable + play.touchy + this.left;
+      const key = [held.pic, held.text, play.turnable, play.touchy, tool, todo.list.length, todo.all, todo.cost].join();
       if (e.hold.dataset.key !== key) {
         e.hold.dataset.key = key;
         const small = (text: string, fn: () => void, cls = '') => h('button', { class: 'btn small ' + cls, type: 'button', onclick: fn }, text);
-        e.hold.replaceChildren(icon(this.art, held.pic, 34), h('span', { class: 'what' }, held.text));
+        e.hold.replaceChildren(icon(this.art, held.pic, 34), h('span', { class: 'what' + (every && tool !== 'cut' ? ' plain' : '') }, held.text));
         if (play.turnable) e.hold.append(h('button', { class: 'btn small blue', type: 'button', 'aria-label': 'Повернуть', onclick: () => play.rotate() }, icon(this.art, 'ui_rotate', 20), h('span', { class: 'wide' }, 'Повернуть')));
         if (play.touchy && (play.moving || play.tool === 'place')) e.hold.append(small('Поставить', () => play.confirm()));
-        if (play.tool === 'cut' && play.only) e.hold.append(small(`Срезать все: ${this.left}`, () => play.cutAll(), 'red'));
+        if (every) {
+          const n = todo.list.length, text = n && n < todo.all ? `${every[1].slice(0, -4)} ${n} из ${todo.all}` : `${every[1]}: ${todo.all}`;      // не на все хватает монет
+          e.hold.append(h('button', { class: 'btn small' + (tool === 'cut' ? ' red' : ''), type: 'button', onclick: () => play.all() }, text, todo.cost ? h('span', { class: 'cost' }, icon(this.art, 'ui_coin', 18), num(todo.cost)) : null));
+        }
         if (play.tool === 'area' && g.s.helper.area) e.hold.append(small('Вся ферма', () => { g.s.helper.area = null; g.dirty++; this.toolChanged(); play.refresh(); }, 'gray'));
         e.hold.append(small(play.moving ? 'Отмена' : play.tool === 'place' ? 'Хватит' : 'Готово', () => { const area = play.tool === 'area'; play.cancel(); if (area) this.open('helper'); }, 'orange'));
       }
@@ -420,9 +426,9 @@ export class Ui implements Face {
     const woe = sim.resting > 0 ? this.ivanWoe : '';
     for (const el of [e.ivan, e.face2]) { el.style.setProperty('--love', s.helper.love.toFixed(2)); el.classList.toggle('on', s.helper.on); el.classList.toggle('work', s.helper.on && !!sim.chore); }
     e.ivan.setAttribute('aria-pressed', String(s.helper.on)); set('ivan', woe ? '!' : 0); this.app.w.woe = !!woe;
-    // серп: сколько ещё осталось. Весь вид срезан, и серп больше не нужен
-    const { play } = this.app, left = play.tool === 'cut' ? play.grown(play.only).length : -1;
-    if (left !== this.left) { this.left = left; if (left === 0) play.cancel(); else this.toolChanged(); }
+    // сколько грядок ждёт инструмента. Весь вид срезан, и серп больше не нужен
+    const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost].join();
+    if (play.tool === 'cut' && !play.grown(play.only).length) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;
