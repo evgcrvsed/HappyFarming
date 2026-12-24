@@ -3,14 +3,15 @@ import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
 import { helperStuck, REAL_LEVEL, type Ev } from '../shared/game.ts';
 import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
-import { icon, portrait, setIcon } from './assets.ts';
+import { icon, setIcon } from './assets.ts';
 import { Chat, CHAT } from './chat.ts';
+import { face } from './doll.ts';
 import { add, clamp, h, svg, type Kid } from './dom.ts';
 import { TOOLS, type Face, type Tool } from './play.ts';
 import { thingPic } from './views.ts';
 import { Windows } from './windows.ts';
 
-const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Стилист', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1']];
+const MENU: [string, string, string][] = [['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['stylist', 'Гардероб', 'ui_stylist'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1']];
 const TOOL_PIC: Partial<Record<Tool, string>> = { hand: 'ui_hand', shovel: 'ui_shovel', water: 'ui_water', sow: 'item_basket', fert: 'ui_fert', cut: 'ui_sickle', move: 'ui_move', remove: 'ui_remove' };
 /** Подписи инструментов на телефоне. */
 const VERBS: Partial<Record<Tool, string>> = { hand: 'Рука', shovel: 'Копать', water: 'Полить', sow: 'Посадить', fert: 'Удобрить', cut: 'Срезать', move: 'Двигать', remove: 'Убрать' };
@@ -82,7 +83,7 @@ export class Ui implements Face {
     const face = h('canvas', { width: 120, height: 120 });
     e.face = face;
     e.card = h('div', { class: 'card panel' },
-      h('button', { class: 'face', type: 'button', 'aria-label': 'Стилист', onclick: go('stylist') }, face),
+      h('button', { class: 'face', type: 'button', 'aria-label': 'Гардероб', onclick: go('stylist') }, face),
       h('div', { class: 'heart', 'aria-label': 'Уровень' }, icon(a, 'ui_heart', 44), e.lvl = h('b')),
       h('div', { class: 'bar xp' }, e.xp = h('i'), e.xpT = h('span')),
       h('button', { class: 'cash', type: 'button', 'aria-label': 'Монеты и бриллианты: открыть банк', onclick: go('bank') }, e.goldBox = h('span', { class: 'gold' }, icon(a, 'ui_coin', 20), e.gold = h('b')), e.gemBox = h('span', { class: 'gems' }, icon(a, 'ui_gem', 20), e.gems = h('b'))),
@@ -126,7 +127,7 @@ export class Ui implements Face {
     e.sprout = h('div', { class: 'sprout', hidden: true, 'aria-hidden': true });
     e.sprout.innerHTML = '<svg viewBox="0 0 40 40"><path class="soil" d="M6 34q14-7 28 0z"/><path class="stem" d="M20 33V14"/><path class="l1" d="M20 22q-11 0-12-9 11-1 12 9z"/><path class="l2" d="M20 17q1-10 12-10 0 10-12 10z"/></svg>';
     e.net = h('div', { class: 'net panel', hidden: true });
-    this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
+    this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['birds', 'Птицы', 'bullfinch_sit_f1'], ['stylist', 'Гардероб', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
       .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
     e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP); e.top = h('div', { class: 'top' }, e.card);
     this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'up')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
@@ -412,10 +413,7 @@ export class Ui implements Face {
   }
 
   // ------------------------------------------------------------ обновление
-  look() {
-    const { look } = this.g.s;
-    portrait(this.art, this.e.face as HTMLCanvasElement, look.girl ? 'girl_stand_f1' : 'farmer_stand_f1', look, r => [r.s[0] / 2 - 19, -1, 38, 38]).catch(() => {});
-  }
+  look() { face(this.art.closet, this.art, this.e.face as HTMLCanvasElement, this.g.s.look).catch(() => {}); }
   private put(el: HTMLElement, v: string | number) { const t = String(v); if (el.textContent !== t) el.textContent = t; }
   refresh() {
     const { g, sim, keeper, guests } = this.app, s = g.s, e = this.e, need = xpNeed(s.level), v = g.visit;

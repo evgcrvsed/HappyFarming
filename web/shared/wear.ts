@@ -29,8 +29,8 @@ export const WEAR: Record<Slot, Wear[]> = Object.fromEntries(SLOTS.map(slot => [
 const BY = new Map<string, Wear>(SLOTS.flatMap(s => WEAR[s].map(w => [w.key, w] as const)));
 export const wear = (slot: string, id: string): Wear | undefined => BY.get(`${slot}/${id}`);
 
-/** Человек игрока. У вещи второй элемент - цвет, если игрок его менял; без него вещь заводского цвета. tall и wide от -1 до 1. */
-export interface Doll { skin: string; hair: string; eyes: string; tall: number; wide: number; wear: Partial<Record<Slot, [string, string?]>> }
+/** Человек игрока. У вещи второй элемент - цвет, если игрок его менял; без него вещь заводского цвета. lash - цвет ресниц, если игрок его выбрал. tall и wide от -1 до 1. */
+export interface Doll { skin: string; hair: string; eyes: string; lash?: string; tall: number; wide: number; wear: Partial<Record<Slot, [string, string?]>> }
 /** Без этого человека не бывает: если место пустое, берётся первая вещь. */
 export const MUST: Slot[] = ['skin', 'eyes', 'mouth', 'under'];
 
@@ -38,7 +38,7 @@ export const isHex = (v: unknown): v is string => typeof v === 'string' && /^[0-
 export function cleanDoll(v: any): Doll | undefined {
   if (!v || typeof v !== 'object' || !v.wear || typeof v.wear !== 'object') return undefined;
   const k = (n: unknown) => typeof n === 'number' && n >= -1 && n <= 1 ? Math.round(n * 100) / 100 : 0;
-  const d: Doll = { skin: isHex(v.skin) ? v.skin : SKINS[1], hair: isHex(v.hair) ? v.hair : HAIRS[1], eyes: isHex(v.eyes) ? v.eyes : EYES[0], tall: k(v.tall), wide: k(v.wide), wear: {} };
+  const d: Doll = { skin: isHex(v.skin) ? v.skin : SKINS[1], hair: isHex(v.hair) ? v.hair : HAIRS[1], eyes: isHex(v.eyes) ? v.eyes : EYES[0], ...(isHex(v.lash) ? { lash: v.lash } : {}), tall: k(v.tall), wide: k(v.wide), wear: {} };
   for (const s of SLOTS) {
     const w = Object.hasOwn(v.wear, s) && Array.isArray(v.wear[s]) ? v.wear[s] : null;
     if (w && typeof w[0] === 'string' && wear(s, w[0])) d.wear[s] = isHex(w[1]) ? [w[0], w[1]] : [w[0]];

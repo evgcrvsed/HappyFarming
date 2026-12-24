@@ -1,13 +1,16 @@
 // Правила игры без графики: деньги, опыт, действия, соседи. Перенос main.py один в один.
 // Игра сообщает интерфейсу о событиях через on(): всплывающие надписи, звуки, изменения на ферме.
 import { D, dia, info, itemName, itemPrice, neighbourCount, plural, xpNeed, type Thing } from './data.ts';
+import { cleanDoll, DYES, EYES, fromLook, HAIRS, isHex, LEVEL, MUST, PRICE, PRIZE, SKINS, SLOTS, WEAR, wear, type Doll, type Slot, type Wear } from './wear.ts';
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
+import { cleanLook } from './live.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
 /** Что сделано у соседа за игровые сутки. shoo - сколько вредителей осталось, water и fert - какие грядки уже политы и удобрены: ферма соседа каждый раз рисуется заново. left - сколько всего дел ещё есть. */
 export interface NbState { t: number; shoo: number; water: number[]; fert: number[]; pet: number; left: number }
-export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean }
+/** own - игрок собрал своего человека (doll); иначе показываем прежнего нарисованного фермера. */
+export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean; own?: boolean; doll?: Doll }
 /** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
 export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean; mute: string[] }
 export interface Helper {
@@ -23,6 +26,8 @@ export interface Save {
   helper: Helper; seed: string; seen: string[];
   /** Альбом птиц: сколько раз игрок с кем встречался. */
   birds: Record<string, number>;
+  /** Гардероб: купленные вещи (место/вещь), цвета, в которые игрок перекрасил свои вещи, и сохранённые наряды. */
+  wardrobe: string[]; dyes: Record<string, string>; outfits: Doll[];
 }
 export const SCHEMA = 2;
 
@@ -41,6 +46,22 @@ export type Ev =
   | { t: 'size' }
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
+
+/** Сколько нарядов можно сохранить. */
+export const OUTFITS = 6;
+const KEYS = new Set(SLOTS.flatMap(s => WEAR[s].map(w => w.key)));
+/** Что остаётся на человеке, когда снимают одежду: тело, лицо, волосы и домашнее. */
+const BARE: Slot[] = ['skin', 'eyes', 'brow', 'nose', 'mouth', 'ears', 'paint', 'mus', 'beard', 'hair', 'under'];
+/** Что сейчас надето на это место. */
+export const worn = (d: Doll, s: Slot): Wear | undefined => { const w = d.wear[s]; return w && wear(s, w[0]); };
+/** Кожа, причёска и глаза сами задают цвет человека: под него красятся уши, брови, усы и всё остальное этого цвета. */
+export const toneOf = (w: Wear): 'skin' | 'hair' | 'eyes' | null => w.slot === 'skin' && w.paint === 's' || w.slot === 'hair' && w.paint === 'h' || w.slot === 'eyes' && w.paint === 'i' ? w.slot : null;
+/** Тот же человек, но в вещи w. Без цвета вещь такая, как с завода. Сохранение не меняет, поэтому годится и для примерки. Штанов и юбки под комбинезоном или платьем не видно, поэтому он снимается. */
+export function dressed(d: Doll, w: Wear, color = ''): Doll {
+  const tone = toneOf(w), on: Doll['wear'] = { ...d.wear, [w.slot]: color && !tone ? [w.id, color] : [w.id] };
+  if (w.slot === 'bottom' && d.wear.bottom?.[0] !== w.id) delete on.full;
+  return { ...d, ...(tone && color ? { [tone]: color } : {}), wear: on };
+}
 
 export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100, love: 1 });
 /** За столько секунд работы без ласки любовь Ивана падает со 100% до нуля. */
@@ -74,7 +95,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {},
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [],
   };
 }
 
@@ -84,7 +105,12 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   const n = newSave(now), out = { ...n, ...d, schema: SCHEMA } as Save;
   out.opts = { ...n.opts, ...d.opts };
   if (!Array.isArray(out.opts.mute)) out.opts.mute = [];
-  out.look = { ...n.look, ...d.look };
+  const { own, doll, ...look } = cleanLook(d.look), self = cleanDoll(d.look?.doll), list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
+  out.look = self ? { ...look, own: own === true, doll: self } : look;
+  out.wardrobe = [...new Set(list(d.wardrobe))].filter((k): k is string => KEYS.has(k as string));       // вещи, которых в игре больше нет, из гардероба пропадают
+  if (!out.awards || typeof out.awards !== 'object') out.awards = {};
+  out.dyes = Object.fromEntries(Object.entries(d.dyes ?? {}).filter(([k, c]) => KEYS.has(k) && isHex(c)));
+  out.outfits = list(d.outfits).map(cleanDoll).filter(v => v !== undefined).slice(0, OUTFITS);
   out.helper = { ...n.helper, ...d.helper }; delete (out.helper as { sell?: boolean }).sell;
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   if (!out.birds || typeof out.birds !== 'object' || Array.isArray(out.birds)) out.birds = {};
@@ -173,6 +199,8 @@ export class Game {
         this.toast(`Награда «${name}»! +${dia(.5 * (got + 1))} ${got === 1 ? 'бриллиант' : 'бриллианта'}`);
         this.sound('award');
         this.emit({ t: 'award', id, tier: got + 1 });
+        const gift = prizeOf(id, got + 1);
+        if (gift) this.toast(`В гардеробе новая вещь: «${gift.name}»`);
       }
     }
   }
@@ -723,6 +751,77 @@ export class Game {
     this.touch();
     this.emit({ t: 'money' });
   }
+  // ------------------------------------------------------------ гардероб: вещи только для красоты, на игру они не влияют
+  /** Есть ли вещь у игрока: бесплатная есть у всех, пятую ступень дают за награду, остальное покупают. */
+  owns(w: Wear): boolean { const p = PRIZE[w.key]; return !w.tier || (w.tier > 4 ? !!p && (this.s.awards[p[0]] || 0) >= p[1] : this.s.wardrobe.includes(w.key)); }
+  /** Продаётся ли вещь этому игроку: своей она ещё не стала, и уровня хватает. */
+  sells(w: Wear): boolean { return !this.owns(w) && w.tier < 5 && this.s.level >= LEVEL[w.tier]; }
+  /** Можно ли купить её прямо сейчас. */
+  canBuy(w: Wear): boolean { return this.sells(w) && this.s.gold >= PRICE[w.tier]; }
+  /** Покупает вещь и сразу надевает. color - цвет, который выбрали на примерке. */
+  buyWear(w: Wear, color = ''): boolean {
+    if (!this.sells(w) || !this.pay(PRICE[w.tier])) return false;
+    this.s.wardrobe.push(w.key);
+    this.sound('buy');
+    this.putOn(w, color);
+    return true;
+  }
+  /** Человек игрока. Пусто - игрок ходит прежним нарисованным фермером. */
+  get self(): Doll | undefined { return this.s.look.own ? this.s.look.doll : undefined; }
+  /** Ходить своим человеком или прежним фермером. Собранный человек не пропадает, к нему можно вернуться. */
+  setOwn(on: boolean) { const { look } = this.s; this.s.look = { ...look, own: on, doll: look.doll ?? fromLook(look) }; this.touch(); }
+  private dice: Doll['wear'] = {};             // что надел случайный облик: эти цвета выбрал не игрок
+  /** Меняет облик. Цвета снятых вещей запоминаем: наденет снова, и они будут такими же. whole - меняется весь облик сразу, тогда цвета от случайного не запоминаем, иначе они стёрли бы те, что игрок выбрал сам. Каждый раз это новый объект: по нему видно, что облик сменился. */
+  private restyle(d: Doll, whole = false): true {
+    const { look, dyes } = this.s;
+    for (const [s, was] of Object.entries(look.doll?.wear ?? {})) if (was && was[0] !== d.wear[s as Slot]?.[0] && !(whole && was === this.dice[s as Slot])) { const k = `${s}/${was[0]}`; if (was[1]) dyes[k] = was[1]; else delete dyes[k]; }
+    this.s.look = { ...look, doll: d };
+    this.touch();
+    return true;
+  }
+  /** Надевает свою вещь. Цвет, если его не назвали, такой, какой у неё был в прошлый раз. */
+  putOn(w: Wear, color = this.s.dyes[w.key] ?? ''): boolean { const d = this.self; return !!d && this.owns(w) && this.restyle(dressed(d, w, color)); }
+  takeOff(s: Slot): boolean {
+    const d = this.self;
+    if (!d?.wear[s] || MUST.includes(s)) return false;
+    const left = { ...d.wear }; delete left[s];
+    return this.restyle({ ...d, wear: left });
+  }
+  /** Снимает всю одежду, остаются лицо, волосы и домашнее. */
+  undress(): boolean { const d = this.self; return !!d && this.restyle({ ...d, wear: Object.fromEntries(BARE.filter(s => d.wear[s]).map(s => [s, d.wear[s]])) }, true); }
+  /** Заводской цвет вещи. У кожи, волос и глаз это тот, с которым человека собрали. */
+  factory(w: Wear): string { const t = toneOf(w); return t ? fromLook(this.s.look)[t] : ''; }
+  /** Красит то, что надето на это место. Без цвета - как было с завода. */
+  dye(s: Slot, color = ''): boolean {
+    const d = this.self, w = d && worn(d, s);
+    return !!w && (!color || isHex(color)) && this.restyle(dressed(d, w, color && (color !== w.color || w.paint !== '*') ? color : this.factory(w)));
+  }
+  /** Цвет ресниц. Без цвета - как нарисованы. */
+  lash(color = ''): boolean { const d = this.self; if (!d || color && !isHex(color)) return false; const { lash: _, ...rest } = d; return this.restyle(color ? { ...rest, lash: color } : rest); }
+  /** Рост и полнота, от -1 до 1. */
+  shape(k: 'tall' | 'wide', v: number): boolean { const d = this.self; return !!d && this.restyle({ ...d, [k]: Math.round(Math.max(-1, Math.min(1, v || 0)) * 100) / 100 }); }
+  /** Меняет облик целиком, например на сохранённый наряд. Чего у игрока нет, то не наденется. */
+  dress(v: Doll): boolean {
+    const d = this.self && cleanDoll(v);
+    if (!d) return false;
+    for (const s of SLOTS) { const w = worn(d, s); if (w && !this.owns(w)) delete d.wear[s]; }
+    return this.restyle(cleanDoll(d)!, true);
+  }
+  /** Надевает случайный облик. */
+  roll(): boolean { const ok = this.dress(this.randomLook()); if (ok) this.dice = this.self!.wear; return ok; }
+  keepOutfit(): boolean { const d = this.self, { outfits } = this.s; if (!d || outfits.length >= OUTFITS) return false; outfits.push(d); this.touch(); return true; }
+  dropOutfit(n: number) { this.s.outfits.splice(n, 1); this.touch(); }
+  /** Случайный облик из того, что у игрока есть. Одежда берёт цвета из трёх случайных красок, чтобы вещи подходили друг к другу. */
+  randomLook(): Doll {
+    const yes = (k: number) => this.rnd() < k, all = Object.values(DYES).map(c => c[1]), dyes = [this.pick(all), this.pick(all), this.pick(all)], step = () => Math.round((this.rnd() - .5) * 20) / 20;
+    const d: Doll = { skin: this.pick(yes(.9) ? SKINS.slice(0, 7) : SKINS), hair: this.pick(HAIRS), eyes: this.pick(EYES), tall: step(), wide: step(), wear: {} };
+    const some = (s: Slot, k = 1) => { const mine = yes(k) ? WEAR[s].filter(w => this.owns(w)) : []; if (!mine.length) return false; const w = this.pick(mine); d.wear[s] = w.paint === '*' && yes(.8) ? [w.id, this.pick(dyes)] : [w.id]; return true; };
+    for (const [s, k] of [['eyes', 1], ['brow', .95], ['nose', .95], ['mouth', 1], ['ears', .9], ['paint', .4], ['mus', .12], ['beard', .12], ['hair', .97], ['under', 1], ['top', .9], ['outer', .3], ['shoes', .95], ['socks', .6], ['hat', .5], ['glasses', .25], ['earring', .3], ['gloves', .2], ['neck', .3], ['belt', .25], ['wrist', .3], ['back', .25], ['tail', .12]] as [Slot, number][]) some(s, k);
+    if (yes(.7)) d.wear.skin = [WEAR.skin[0].id]; else some('skin');
+    if (!some('bottom', .55) || !d.wear.top) some('full');                          // без низа или без верха нужен комбинезон или платье
+    return d;
+  }
+
   learn(k: string): boolean {
     const r = D.RECIPES[k];
     if (this.s.recipes.includes(k) || this.s.level < r.lvl || !this.pay(r.cost)) return false;
@@ -756,6 +855,9 @@ export class Game {
     return out;
   }
 }
+
+/** Вещь, которую дают за эту ступень награды. */
+export const prizeOf = (award: string, step: number): Wear | undefined => { const k = Object.keys(PRIZE).find(q => PRIZE[q][0] === award && PRIZE[q][1] === step); return k ? wear(...k.split('/') as [string, string]) : undefined; };
 
 /** Прошло sec секунд без игры: ферма растёт, на ускоренном времени созревшее ждёт. Возвращает грядки, где побывали пчёлы или пугало прогнало вредителей. */
 function passed(s: Save, f: Farm, sec: number): Obj[] {

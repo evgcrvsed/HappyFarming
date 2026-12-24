@@ -1,4 +1,6 @@
-"""Служба картинок: следит за папкой «рисунки», режет новые листы и собирает атласы для игры.
+"""Служба картинок: следит за папкой «рисунки», режет новые листы, собирает атласы для игры и гардероб.
+
+Листы одежды (260 и дальше) режет dress.py: у них своя подпись, поэтому правка одежды не заставляет резать заново остальное, и наоборот.
 
 python service.py bake <куда> [номера]          нарезать временные листы заранее (делается при сборке образа)
 python service.py run <baked> <вход> <выход>    работать постоянно
@@ -13,19 +15,24 @@ import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
 
+import dress
 import flock
 from atlas import CODE, blocks, look
+from clothes import BLOCKS as WARDROBE, SHEETS as CLOTHES
 from pictures import SHEETS
 from slicer import process, restore, store, tone_ref
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = re.compile(r"(?:лист|sheet)?[\s_-]*0*(\d{1,3})\s*(?:\(\d+\))?", re.I)
 EXT = (".png", ".webp", ".jpg", ".jpeg")
+DOLLS = re.compile(r"(манекен|голова)\s*(?:\(\d+\))?", re.I)      # голубые куклы, поверх которых рисуют одежду: это не листы
 CORES = max(1, min(6, (os.cpu_count() or 2) - 1))
 
 
 def slice_one(job):
     """Режет один лист и сохраняет результат. Работает в отдельном процессе."""
+    if job[0] in dress.BY:                                     # лист одежды
+        return dress.cut(job)
     if job[0] in flock.BY:                                     # птицы
         return flock.cut(job)
     n, src, dst, ref, sig, out, marks = job
@@ -83,8 +90,9 @@ def scan(folder):
             continue
         m = NAME.fullmatch(stem.strip())
         n = int(m.group(1)) if m else 0
-        if not (1 <= n <= len(SHEETS) or n in flock.BY and n not in flock.FACES):
-            odd.append(fn)
+        if not (1 <= n <= len(SHEETS) or n in dress.BY or n in flock.BY and n not in flock.FACES):
+            if not DOLLS.fullmatch(stem.strip()):
+                odd.append(fn)
             continue
         p = os.path.join(folder, fn)
         try:
@@ -105,22 +113,24 @@ def run(baked, src, out, once=False):
             shutil.copy2(os.path.join(made, fn), os.path.join(out, fn))
     cells = os.path.join(out, "cells")
     os.makedirs(cells, exist_ok=True)
-    book = flock.Book(out)
+    book, rack = flock.Book(out), dress.Rack(out)
     book.temp, book.user = shelf(baked), shelf(cells)
     refs = {tone_ref(s) for s in SHEETS} - {0} | {*flock.REF.values()}
-    stamp = lambda n, f, like: [flock.mark(n) if n in flock.BY else CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
+    have = lambda n: (rack.got if n in dress.BY else book.user).get(n)
+    stamp = lambda n, f, like: [dress.mark(n) if n in dress.BY else flock.mark(n) if n in flock.BY else CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
     waiting, last, first = {}, None, True
     locked = {}                                                # занятые другой программой: {номер: (файл, сколько раз пробовали, когда снова)}
 
     def report(odd):
         book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
-                                              for s in SHEETS + flock.SHEETS for u in [book.user.get(s["n"])]], odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in flock.BLOCKS], total=len(SHEETS) + len(flock.SHEETS), at=int(time.time())))
+                                              for s in SHEETS + CLOTHES + flock.SHEETS for u in [have(s["n"])]],
+                                      odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in WARDROBE + flock.BLOCKS], total=len(SHEETS) + len(CLOTHES) + len(flock.SHEETS), at=int(time.time())))
 
     def want(found):
         """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""
         todo = []
         for n, f in found.items():
-            r, u = tone_ref(SHEETS[n - 1]) if n <= len(SHEETS) else flock.REF.get(n, 0), book.user.get(n)
+            r, u = tone_ref(SHEETS[n - 1]) if n <= len(SHEETS) else flock.REF.get(n, 0), have(n)
             if u and u.get("src") == stamp(n, f, like(r, found)):
                 continue
             if n in locked and locked[n][0] == f and time.monotonic() < locked[n][2]:
@@ -145,10 +155,14 @@ def run(baked, src, out, once=False):
 
     def cut(part, pool):
         # подпись ставим здесь, а не заранее: образец мог не открыться уже в этом проходе, и она обещала бы оттенок, которого нет
-        jobs = [(n, f[0], os.path.join(cells, f"{n:03d}"), (book.user.get(r) or {}).get("tone"), stamp(n, f, like(r, found)), out, None) for n, f, r in part]
+        jobs = [(n, f[0], out, stamp(n, f, 0)) if n in dress.BY else
+                (n, f[0], os.path.join(cells, f"{n:03d}"), (book.user.get(r) or {}).get("tone"), stamp(n, f, like(r, found)), out, None) for n, f, r in part]
         for n, state, msgs in pool.map(slice_one, jobs):
-            book.user[n] = restore(os.path.join(cells, f"{n:03d}"))
-            if book.user[n].get("src"):
+            if n in dress.BY:
+                rack.take(n)
+            else:
+                book.user[n] = restore(os.path.join(cells, f"{n:03d}"))
+            if (have(n) or {}).get("src"):
                 locked.pop(n, None)
             else:
                 k = locked[n][1] + 1 if n in locked and locked[n][0] == found[n] else 1
@@ -158,9 +172,9 @@ def run(baked, src, out, once=False):
     while True:
         found, odd = scan(src)
         found |= flock.faces(found)
-        gone = [n for n in book.user if n not in found]
+        gone = [n for n in (*book.user, *rack.got) if n not in found]
         for n in gone:
-            book.user.pop(n)
+            (rack.got if n in dress.BY else book.user).pop(n)
             for ext in (".json", ".npz"):
                 try:
                     os.remove(os.path.join(cells, f"{n:03d}{ext}"))
@@ -171,10 +185,11 @@ def run(baked, src, out, once=False):
         if first or todo or gone:
             t = time.time()
             head = [x for x in todo if x[0] in refs]           # сначала образцы персонажей: остальные подгоняются под них
-            rest = [x for x in todo if x[0] not in refs]
+            rest = sorted((x for x in todo if x[0] not in refs), key=lambda x: x[0] in dress.BY)
             with ProcessPoolExecutor(max_workers=CORES) as pool:               # помощники живут, только пока есть работа: в простое память свободна
-                if first or not todo:
+                if first or gone or not todo:
                     book.build(pool)
+                    rack.build()
                     report(odd)
                 while head or rest:
                     part = head or rest[:CORES * 2]
@@ -182,10 +197,13 @@ def run(baked, src, out, once=False):
                     head = []
                     cut(part, pool)
                     rest = [x for x in rest if ready(x[2], found)]                 # образец не открылся: его листы подождут
-                    book.build(pool)
+                    if any(x[0] not in dress.BY for x in part):
+                        book.build(pool)
+                    if any(x[0] in dress.BY for x in part):
+                        rack.build()
                     report(odd)
             print(f"картинки собраны за {time.time() - t:.1f} с", flush=True)
-        key = (tuple(sorted(book.user)), tuple(odd))
+        key = (tuple(sorted((*book.user, *rack.got))), tuple(odd))
         if key != last:
             report(odd)
         first, last = False, key

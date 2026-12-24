@@ -1,11 +1,14 @@
 **
 !shared/balance.json
+!shared/doll.json
 !art/pictures.py
 !art/slicer.py
 !art/atlas.py
 !art/service.py
 !art/clothes.py
+!art/dress.py
 !art/birds.py
 !art/flock.py
 !art/wear.txt
+!art/doll
 !art/placeholders

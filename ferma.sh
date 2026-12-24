@@ -6,14 +6,14 @@
 #   bash ferma.sh http             вернуться с домена на обычный адрес с портом
 #   bash ferma.sh ferma.dump       вернуть фермы из копии базы
 #
-# Игра ложится в папку HappyFarming рядом с этим файлом. Перед каждым обновлением туда же, в папку «копии», сохраняется база.
+# Игра ложится в папку HappyFarming рядом с этим файлом. Перед каждым обновлением туда же, в папку backups, сохраняется база.
 # Сами фермы живут внутри Docker, в томе ferma_db: обновление и даже удаление папки их не трогают.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"                 # запустили как sh ferma.sh
 set -Eeuo pipefail
 
 REPO="${FERMA_REPO:-https://github.com/evgcrvsed/HappyFarming.git}"
 BRANCH="${FERMA_BRANCH:-main}"
-unset PORT DOMAIN HTTPS DB_PASSWORD COMPOSE_PROJECT_NAME        # настройки берём только из web/.env: переменные сервера с такими именами их подменяли бы
+unset PORT DOMAIN HTTPS DB_PASSWORD COMPOSE_PROJECT_NAME        # настройки берём только из файла .env: переменные сервера с такими именами их подменяли бы
 
 # печать не должна останавливать работу: окно могли закрыть, а игру надо доделать
 say()  { printf '\033[1;32m%s\033[0m\n' "$*" 2>/dev/null || true; }
@@ -72,13 +72,26 @@ find_compose() {                                               # Docker из п�
 }
 compose() {
   local more=(); [ -n "$(get DOMAIN)" ] && more=(--profile https)
-  "${D[@]}" compose -f "$dir/web/compose.server.yaml" ${more[@]+"${more[@]}"} "$@"
+  "${D[@]}" compose -f "$(base)/compose.server.yaml" ${more[@]+"${more[@]}"} "$@"
 }
 
-# ------------------------------------------------------------ настройки в web/.env: их обновление не трогает
-get() { [ -f "$dir/web/.env" ] && sed -n "s/^$1=//p" "$dir/web/.env" | tail -n 1 | tr -d '\r"' || true; }
+# ------------------------------------------------------------ где что лежит
+base() { if [ ! -f "$dir/compose.server.yaml" ] && [ -f "$dir/web/compose.server.yaml" ]; then echo "$dir/web"; else echo "$dir"; fi; }      # в прежних версиях игра лежала в папке web
+settle() {                                                     # настройки всегда лежат рядом с compose.server.yaml: сменилась раскладка папок, переезжают и они
+  local b f; b="$(base)"
+  for f in "$dir/.env" "$dir/web/.env"; do [ "$f" = "$b/.env" ] || [ ! -f "$f" ] || [ -f "$b/.env" ] || mv "$f" "$b/.env" || fail "Не могу перенести настройки $f. $(why)"; done
+  if [ -d "$dir/копии" ]; then                                 # так папка с копиями базы называлась раньше
+    mkdir -p "$dir/backups"; for f in "$dir/копии"/*; do [ ! -e "$f" ] || [ -e "$dir/backups/${f##*/}" ] || mv "$f" "$dir/backups/" || true; done
+    rmdir "$dir/копии" 2>/dev/null || true
+    case "$arg" in "$dir/копии/"*) [ -f "$arg" ] || arg="$dir/backups/${arg##*/}";; esac
+  fi
+  rmdir "$dir/web" 2>/dev/null || true
+}
+
+# ------------------------------------------------------------ настройки в .env: их обновление не трогает
+get() { local f; f="$(base)/.env"; [ -f "$f" ] && sed -n "s/^$1=//p" "$f" | tail -n 1 | tr -d '\r"' || true; }
 put() {
-  local f="$dir/web/.env"; touch "$f"
+  local f; f="$(base)/.env"; touch "$f"
   { grep -v "^$1=" "$f" || true; [ -z "$2" ] || echo "$1=$2"; } >"$f.new" 2>/dev/null && mv "$f.new" "$f" || { rm -f "$f.new"; fail "Не могу записать настройки в $f. $(why)"; }
 }
 
@@ -117,12 +130,12 @@ download() {
   fi
   if ! retry clone; then
     rm -rf "$dir.new"
-    [ -n "$old" ] && [ -f "$dir/web/compose.server.yaml" ] || fail "Не получилось скачать игру с GitHub. $(why)"
+    [ -n "$old" ] && [ -f "$(base)/compose.server.yaml" ] || fail "Не получилось скачать игру с GitHub. $(why)"
     warn "Не получилось скачать новую версию с GitHub, запускаю ту, что уже стоит. $(why)"; return
   fi
   if [ -e "$dir" ]; then                                       # прежняя папка сломана: берём из неё настройки и копии, остальное оставляем рядом
-    [ ! -f "$dir/web/.env" ] || cp -p "$dir/web/.env" "$dir.new/web/.env"
-    [ ! -d "$dir/копии" ] || cp -Rp "$dir/копии" "$dir.new/копии"
+    local k; for k in .env web/.env; do [ ! -f "$dir/$k" ] || { mkdir -p "$(dirname "$dir.new/$k")"; cp -p "$dir/$k" "$dir.new/$k"; }; done
+    for k in backups копии; do [ ! -d "$dir/$k" ] || cp -Rp "$dir/$k" "$dir.new/$k"; done
     local aside; aside="$dir.прежняя-$(date +%F-%H%M%S)"; mv "$dir" "$aside"; warn "Прежняя папка игры лежит в $aside"
   fi
   mv "$dir.new" "$dir"
@@ -137,15 +150,15 @@ db_up() {                                                      # поднима�
   quiet compose up -d db && wait_db
 }
 backup() {                                                     # игра уже остановлена, поэтому в копию попадает всё до последней минуты
-  mkdir -p "$dir/копии"
-  local f; f="$dir/копии/ferma-$(date +%F-%H%M%S).dump"
+  mkdir -p "$dir/backups"
+  local f; f="$dir/backups/ferma-$(date +%F-%H%M%S).dump"
   if ! compose exec -T db pg_dump -U ferma -Fc ferma >"$f.part" </dev/null || [ ! -s "$f.part" ]; then
     rm -f "$f.part"; quiet compose start app || true; fail "Не получилось сохранить копию базы, поэтому дальше не иду. Хватает ли места на диске? Проверьте: df -h"
   fi
   mv "$f.part" "$f"; copy="$f"; say "Копия ферм: $f"
   [ ! -f "$arg" ] || return 0                                  # сейчас будем возвращать фермы из файла: он сам может быть самой старой копией, поэтому ничего не стираем
-  rm -f "$dir/копии/"*.part                                    # храним десять последних и ещё по первой копии за каждый из 14 последних дней с обновлениями
-  (cd "$dir/копии" && ls | grep -E '^ferma-[0-9]{4}(-[0-9]{2}){2}-[0-9]{6}\.dump$' | sort | awk '{ d = substr($0, 7, 10); f[NR] = $0; if (!(d in was)) { was[d]; first[NR] = ++days } }
+  rm -f "$dir/backups/"*.part                                    # храним десять последних и ещё по первой копии за каждый из 14 последних дней с обновлениями
+  (cd "$dir/backups" && ls | grep -E '^ferma-[0-9]{4}(-[0-9]{2}){2}-[0-9]{6}\.dump$' | sort | awk '{ d = substr($0, 7, 10); f[NR] = $0; if (!(d in was)) { was[d]; first[NR] = ++days } }
     END { for (i = 1; i <= NR - 10; i++) if (!first[i] || first[i] <= days - 14) print f[i] }' | while IFS= read -r f; do rm -f "$f"; done) || true
 }
 load() {                                                       # файл разворачиваем в отдельную базу и только потом меняем их местами: испорченный файл не навредит, а новые таблицы игры не помешают
@@ -206,7 +219,7 @@ start() {
 undo() {                                                       # прежняя версия и фермы, какими они были перед обновлением: новая могла успеть переделать таблицы
   local from="$copy"; [ ! -f "$arg" ] || from="$arg"           # фермы просили взять из файла: берём их и с прежней версией
   quiet compose rm -sf app || true                             # сначала останавливаем новую версию: она перезапускается по кругу и снова испортила бы вернувшиеся фермы
-  quiet r reset --quiet --hard "$old" && build || return 1
+  quiet r reset --quiet --hard "$old" && settle && build || return 1
   if [ -n "$from" ]; then db_up && load "$from" || warn "Фермы из копии не вернулись. Верните их сами: bash ferma.sh \"$from\""; fi
   start
 }
@@ -250,7 +263,7 @@ main() {
   exec 8>&1; trap '{ echo; warn "Остановлено. Фермы целы. Чтобы игра точно работала, запустите скрипт ещё раз."; } >&8; exit 130' INT TERM
   if [ -f "$self" ]; then here="$(cd "$(dirname "$self")" && pwd)"; else here="$PWD"; fi
   dir="$here/HappyFarming"
-  if [ -f "$here/web/compose.server.yaml" ] && [ -d "$here/.git" ]; then dir="$here"; fi                           # скрипт запустили прямо из папки игры
+  if [ -d "$here/.git" ] && { [ -f "$here/compose.server.yaml" ] || [ -f "$here/web/compose.server.yaml" ]; }; then dir="$here"; fi      # скрипт запустили прямо из папки игры
   case "$arg" in http) plain=1; arg="";; http://*|https://*) arg="${arg#*://}"; arg="${arg%%/*}";; esac
   if [ -f "$arg" ]; then
     arg="$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")"
@@ -270,6 +283,7 @@ main() {
       rm -f "$log"; FERMA_FRESH="${old:-new}" exec bash "$here/ferma.sh" "$@"
     fi
   else old="${FERMA_FRESH#new}"; fi
+  settle
 
   if [ -n "$plain" ]; then quiet compose rm -sf https || true; put DOMAIN ""; port="$(get PORT)"; put PORT "${port##*:}"; fi
   was="$(get DOMAIN)"
@@ -280,13 +294,13 @@ main() {
     if db_up; then farms="$(compose exec -T db psql -U ferma -d ferma -Atc 'select count(*) from users' 2>/dev/null </dev/null || echo 0)"
     else warn "База не запускается, поэтому копию ферм снять не вышло."; [ ! -f "$arg" ] || fail "Ничего не меняю."; fi
   elif [ -z "$arg" ]; then                                     # базы нет, а копии есть: её удалили вместе с фермами
-    local last; last="$(ls "$dir/копии/"ferma-*.dump 2>/dev/null | sort | tail -n 1 || true)"
+    local last; last="$(ls "$dir/backups/"ferma-*.dump 2>/dev/null | sort | tail -n 1 || true)"
     if [ -n "$last" ]; then
       if ask "Базы с фермами на сервере нет, но есть копия: $(basename "$last"). Вернуть фермы из неё?"; then arg="$last"
       else warn "Игра начнётся с пустыми фермами. Вернуть их из копии можно так: bash ferma.sh \"$last\""; fi
     fi
   fi
-  if [ -f "$arg" ] && [ "${farms:-0}" -gt 0 ]; then ask "На сервере уже есть фермы. Заменить их фермами из файла? Нынешние сохраню в папку «копии»." || fail "Ничего не меняю."; fi
+  if [ -f "$arg" ] && [ "${farms:-0}" -gt 0 ]; then ask "На сервере уже есть фермы. Заменить их фермами из файла? Нынешние сохраню в папку backups." || fail "Ничего не меняю."; fi
   local ok="" new; copy=""; new="$(r rev-parse HEAD)"
   if build; then                                               # собираем, пока прежняя игра работает
     tidy; [ "$(room)" -ge 50 ] || ! alive || fail "На диске сервера почти нет места, осталось $(room) МБ, поэтому работающую игру не трогаю. Освободите место и запустите скрипт ещё раз."
@@ -298,7 +312,7 @@ main() {
     fi
     if start; then ok=1; else compose logs --tail 25 app 2>/dev/null || true; fi
   elif alive; then                                             # не собралось, а прежняя игра работает: её не трогаем
-    [ -z "$old" ] || quiet r reset --quiet --hard "$old" || true
+    [ -z "$old" ] || { quiet r reset --quiet --hard "$old" && settle; } || true
     fail "Новая версия не собралась, подробности выше. Игра продолжает работать на прежней: $(where)"
   fi
   if [ -z "$ok" ]; then

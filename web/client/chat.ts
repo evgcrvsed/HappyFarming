@@ -1,9 +1,9 @@
 // Чат: общий на весь сервер и свой на каждой ферме. Переписка в окошке, новые слова рядом с кнопкой и облачка над теми, кто стоит рядом.
 import { cleanSay, SAY, type Say } from '../shared/live.ts';
-import { AWAY } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { clamp, h, svg } from './dom.ts';
 import { post } from './net.ts';
+import { AWAY } from '../shared/nick.ts';
 import type { Walker } from './sim.ts';
 
 const KEEP = 200, TITLE = document.title, TINTS = ['#a4472f', '#3b6f9a', '#4c7a33', '#8a5a1f', '#7a4a8c', '#2f7a72', '#9c3f63', '#5b5f2a'];
@@ -13,6 +13,7 @@ function day(t: number): string {
   const d = new Date(t * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
   return days < 1 ? 'Сегодня' : days < 2 ? 'Вчера' : d.toLocaleDateString('ru', { day: 'numeric', month: 'long' });
 }
+const MUTED = '<path d="M5 15h6l8-7v24l-8-7H5z" fill="currentColor"/><path d="M25 15l10 10M35 15L25 25" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/>';
 const SEND = '<path d="M3.5 11.2 20 3.6c.6-.3 1.2.3.9.9l-7.6 16.5c-.3.6-1.1.6-1.3 0l-2.2-6.8-6.8-2.2c-.6-.2-.6-1 0-1.3z" fill="currentColor"/>';
 export const CHAT = '<path d="M20 5C10.6 5 3.6 10.9 3.6 18.3c0 4.3 2.3 8 6 10.4-.1 2.5-1.2 4.8-3.2 6.7 4 0 7.4-1.3 9.9-3.7 1.2.2 2.4.3 3.7.3 9.4 0 16.4-6 16.4-13.5S29.4 5 20 5z" fill="#ffe9c9" stroke="#a9683a" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.2 13.5C10.3 10 14.7 8 20 8" fill="none" stroke="#fffaf0" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.6" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="20" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="27.4" cy="18.7" r="2.5" fill="#d9774f"/>';
 
@@ -93,7 +94,7 @@ export class Chat {
   /** Все сообщения заново: открыли чат или кого-то заглушили. */
   draw() {
     const { mute } = this.app.g.s.opts, shown = this.cur.list.filter(m => !this.muted(m.who)), alone = ![...this.app.w.folk.values()].some(q => q.k.seen);
-    this.hush.hidden = !mute.length; this.hush.textContent = `Заглушены: ${mute.length}`; if (!mute.length) this.quiet.hidden = true;
+    this.hush.hidden = !mute.length; this.hush.replaceChildren(svg(MUTED, 22, 40), String(mute.length)); this.hush.setAttribute('aria-label', `Заглушены: ${mute.length}`); this.hush.title = 'Кого ты заглушил'; if (!mute.length) this.quiet.hidden = true;
     this.quiet.replaceChildren(h('small', {}, 'Нажми на имя, чтобы снова слышать'), ...mute.map(who => h('button', { class: 'chip', type: 'button', onclick: () => this.mute(who, false) }, who)));
     this.lines.replaceChildren(...shown.flatMap((m, i) => this.row(m, shown[i - 1])), ...(shown.length ? [] : [h('p', { class: 'note' }, this.kind === 'all' ? 'Пока тихо. Напиши первым, и тебя увидят все, кто в игре.'
       : alone ? 'Сейчас рядом никого. Здесь разговаривают те, кто стоит на одной ферме.' : 'Эти слова слышат только те, кто сейчас на этой ферме. Уйдёшь отсюда, и разговор сотрётся.')]));

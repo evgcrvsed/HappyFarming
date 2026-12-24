@@ -2,6 +2,7 @@
 import { D, info, type Thing } from './data.ts';
 import type { Row } from './farm.ts';
 import type { Look } from './game.ts';
+import { cleanDoll } from './wear.ts';
 
 export type Pose = 'stand' | 'walk' | 'dig' | 'water' | 'sow' | 'pick' | 'reach' | 'pet';
 const POSES = ['stand', 'walk', 'dig', 'water', 'sow', 'pick', 'reach', 'pet'];
@@ -36,9 +37,10 @@ const TABLE = { tree: D.TREES, animal: D.ANIMALS, decor: D.DECOR, build: D.BUILD
 /** Есть ли в игре такой предмет. */
 export const exists = (kind: unknown, id: unknown): kind is Thing => typeof kind === 'string' && Object.hasOwn(TABLE, kind) && own(TABLE[kind], id) && !!info(kind, id);
 
+/** Облик, который увидят другие. Своего человека показываем, только если игрок им ходит и в описании нет мусора. */
 export function cleanLook(l: any): Look {
-  const rgb = (v: unknown, d: number[]) => Array.isArray(v) && v.length === 3 && v.every(c => int(c, 0, 255)) ? v as number[] : d;
-  return { girl: !!l?.girl, hat: l?.hat !== false, hair: rgb(l?.hair, [44, 36, 40]), shirt: rgb(l?.shirt, [60, 150, 160]), pants: rgb(l?.pants, [50, 80, 150]) };
+  const rgb = (v: unknown, d: number[]) => Array.isArray(v) && v.length === 3 && v.every(c => int(c, 0, 255)) ? v as number[] : d, doll = l?.own === true ? cleanDoll(l.doll) : undefined;
+  return { girl: !!l?.girl, hat: l?.hat !== false, hair: rgb(l?.hair, [44, 36, 40]), shirt: rgb(l?.shirt, [60, 150, 160]), pants: rgb(l?.pants, [50, 80, 150]), ...(doll ? { own: true, doll } : {}) };
 }
 export function cleanMove(m: any): Move | undefined {
   const at = (p: any): p is [number, number] => Array.isArray(p) && num(p[0], -90, 130) && num(p[1], -90, 130);

@@ -156,12 +156,11 @@ export class Guests {
     for (const s of this.souls) {
       if (s.state === 'out') continue;
       want.add(s.login);
-      const look = JSON.stringify(s.look);
       let q = w.folk.get(s.login);
-      if (q && JSON.stringify(q.person.look) !== look) { q.destroy(); w.folk.delete(s.login); q = undefined; }
+      if (q && JSON.stringify(q.person.look) !== JSON.stringify(s.look)) q.person.look = s.look;          // переоделся
       if (!q) { q = new Folk(w, s.login, 'me', s.look); w.folk.set(s.login, q); this.place(s.login, q); }
       if (s.state === 'off') { q.k.put(-1.3, 2.6); this.at.delete(s.login); }              // хозяина нет в игре: дремлет у крыльца
-      q.asleep = s.state !== 'here';
+      q.asleep = q.person.asleep = s.state !== 'here';
     }
     const h = this.host;
     if (h && h.state !== 'off') { want.add(IVAN); if (!w.folk.has(IVAN)) { const q = new Folk(w, '', 'ivan', null); w.folk.set(IVAN, q); this.place(IVAN, q); } } else this.at.delete(IVAN);

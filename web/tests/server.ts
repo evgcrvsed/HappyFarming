@@ -3,6 +3,7 @@
 import { AWAY } from '../shared/nick.ts';
 import { Farm } from '../shared/farm.ts';
 import { Game, type Save } from '../shared/game.ts';
+import { WEAR } from '../shared/wear.ts';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8080';
 let failed = 0, passed = 0;
@@ -271,6 +272,21 @@ ev.stop();
     ok('второй раз про архив не говорим', !(await y.c.post('open')).d.stored); await db.pool.end();
   }
   x.e.stop(); y.e.stop();
+}
+
+// гардероб: список картинок и чужой облик
+{
+  const list = await fetch(BASE + '/art/wear.json'), tag = list.headers.get('etag') || '', body = await list.json() as any; ok('описание вещей отдаётся, даже если картинок ещё нет', list.status === 200 && typeof body.v === 'string' && !!body.items && typeof body.items === 'object', body);
+  ok('его надолго не запоминают', /no-cache/.test(list.headers.get('cache-control') || '') && !!tag, [...list.headers]); ok('а если не менялось, второй раз не шлют', (await fetch(BASE + '/art/wear.json', { headers: { 'If-None-Match': tag } })).status === 304);
+  const bad = ['wear/..%2fwear.json', 'wear/..%2f..%2fpackage.json', 'wear/нет.webp', 'wear/a.b.webp', 'wear/x.png', 'wear/x/y.webp', 'wear/', 'wear', 'wear/.webp', 'other/x.webp'], got = await Promise.all(bad.map(async n => (await fetch(`${BASE}/art/${n}`)).status)); ok('странные имена вещей не проходят', got.every(c => c === 404), bad.map((n, i) => n + ' ' + got[i]));
+  const vera = new Client(), gena = new Client(), nv = name('Вера'), ng = name('gena'); await vera.post('register', { login: nv, password: 'secret9' }); await gena.post('register', { login: ng, password: 'secret9' });
+  const ov = (await vera.post('open')).d, og = (await gena.post('open')).d, eg = await gena.events(og.lease); for (let i = 0; i < 80 && !eg.has('hello'); i++) await wait(25); ok('при входе говорят версию вещей', typeof eg.list.find(q => q.ev === 'hello')?.data.wear === 'string' && eg.list.find(q => q.ev === 'hello')!.data.wear === body.v, eg.list[0]?.data);
+  const h = new Game(ov.state); h.setOwn(true); h.dye('hair', '6c98d4'); const s = h.dump() as any; s.look = { ...s.look, note: '<b>', doll: { ...s.look.doll, wear: { ...s.look.doll.wear, hat: ['cap', 'red;}'], tail: ['нет'] } } };
+  await vera.post('save', { lease: ov.lease, seq: 1, state: s }); await wait(1100); let her = (await gena.get('players')).d.find((q: any) => q.login === nv); ok('в списке игроков виден её человек, мусор отброшен', her?.look.own === true && her.look.doll.hair === '6c98d4' && her.look.doll.wear.hat.join() === 'cap' && !her.look.doll.wear.tail && her.look.note === undefined, her?.look);
+  const v = (await gena.post('visit', { lease: og.lease, to: nv })).d, host = v.list?.find((q: any) => q.login === nv); ok('и в гостях тоже', host?.look.own === true && host.look.doll.wear.hat.join() === 'cap' && !host.look.doll.wear.tail && v.wardrobe === undefined, host?.look);
+  const seen = () => eg.list.filter(q => q.ev === 'people').at(-1)?.data.list.find((q: any) => q.login === nv)?.look; h.putOn(WEAR.hair[3]); await vera.post('save', { lease: ov.lease, seq: 2, state: h.dump() }); for (let i = 0; i < 80 && seen()?.doll?.wear.hair[0] !== WEAR.hair[3].id; i++) await wait(25); ok('переоделась: гость видит это сразу', seen()?.doll.wear.hair.join() === WEAR.hair[3].id, seen());
+  h.setOwn(false); await vera.post('save', { lease: ov.lease, seq: 3, state: h.dump() }); await wait(1100); her = (await gena.get('players')).d.find((q: any) => q.login === nv); ok('вернула прежнего фермера: другим о человеке не говорят', her && her.look.own === undefined && her.look.doll === undefined, her?.look);
+  await vera.post('save', { lease: ov.lease, seq: 4, state: { ...h.dump(), look: 'x', wardrobe: 5, outfits: 'x' } }); const again = (await vera.post('open')).d; ok('сломанный гардероб игру не ломает', Array.isArray(again.state?.wardrobe) && Array.isArray(again.state.outfits) && Array.isArray(again.state.look.hair), again); eg.stop();
 }
 
 // файлы

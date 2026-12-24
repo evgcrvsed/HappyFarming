@@ -3,9 +3,10 @@ import { Far, moveOf, Sim } from '../client/sim.ts';
 import { BIRDS, FLOCKS, inSeason, whenSeen, whoComes } from '../shared/birds.ts';
 import { D, realTime, xpNeed } from '../shared/data.ts';
 import { Farm, seeded } from '../shared/farm.ts';
-import { catchUp, Game, helperStuck, helpSaved, newSave, nextChore, upgrade } from '../shared/game.ts';
-import { cleanWord, type Move } from '../shared/live.ts';
+import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
+import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
 import { cost } from '../shared/path.ts';
+import { cleanDoll, fromLook, LEVEL, MUST, paintOf, PRICE, PRIZE, SKINS, SLOTS, WEAR, wear, type Slot } from '../shared/wear.ts';
 
 let bad = 0, good = 0;
 const ok = (what: string, cond: unknown, more: unknown = '') => { if (cond) good++; else { bad++; console.log('НЕ ТАК:', what, more); } };
@@ -316,6 +317,56 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   const bed = g.home.objs.find(o => o.kind === 'decor' && o.id === 'flowers')!, was = [bed.x, bed.y]; const said: unknown[] = []; g.echo = e => said.push(e.t === 'gone' ? [e.x, e.y] : e.t); g.move(bed, 14, 14, 0); ok('перестановка: гости узнают и старое место', JSON.stringify(said.slice(0, 2)) === JSON.stringify([was, 'obj']), said);
   const s = g.dump(); s.farm = Farm.load(s.farm).dump(); const f0 = Farm.load(s.farm), dry = f0.at(other.x, other.y); ok('помощь в сохранении', !!dry && helpSaved(s, 'water', dry.x, dry.y) && Farm.load(s.farm).at(dry.x, dry.y)!.wet > 0 && !helpSaved(s, 'water', dry.x, dry.y));
   const w = cleanWord({ m: { x: NaN, y: 1, path: [], v: 1, dur: 1 }, rows: [['plot', '__proto__', 0, 0, 2, 2], ['animal', 'hen', 1, 1, 1, 1, 5, '<img>', 0, 0, 'дракон'], 'мусор'], gone: [[1, 2], [99, 1], 'x'], fx: [{ t: 'float', x: 1, y: 1 }], hi: 7 }); ok('мусор из сети отбрасывается', !w.m && w.rows?.length === 1 && w.rows[0][7] === '' && w.rows[0][10] === '' && w.gone?.length === 1 && !w.fx && w.hi === undefined, w);
+}
+{ // гардероб: покупка, примерка, цвета, наряды. Всё это только для красоты
+  const { g } = make(500, 1), J = JSON.stringify, w = (key: string) => { const [s, id] = key.split('/'), v = wear(s, id); if (!v) throw new Error('нет вещи ' + key); return v; }, of = (s: Slot) => g.self!.wear[s];
+  const old = J(g.s.look); ok('пока человека не собрали, ходит прежний фермер', !g.self && !g.s.look.own && !g.putOn(w('top/shirt')) && !g.dye('top', 'c85a50') && !g.undress() && !g.keepOutfit() && J(g.s.look) === old);
+  g.setOwn(true); ok('первый человек похож на прежнего и одет в то, что есть у всех', J(g.self) === J(fromLook(g.s.look)) && SLOTS.every(s => { const v = worn(g.self!, s); return !v || g.owns(v); }), g.self);
+  ok('бесплатное есть у всех, остальное нет', g.owns(w('top/shirt')) && !g.owns(w('top/tee')) && !g.owns(w('full/royal')) && SLOTS.every(s => WEAR[s].every(v => g.owns(v) === !v.tier)));
+  // покупка
+  const tee = w('top/tee'), xp = g.s.xp, snd: string[] = []; g.on = e => { if (e.t === 'sound') snd.push(e.id); };
+  ok('чужую вещь не надеть', !g.putOn(tee) && of('top')![0] === 'shirt');
+  const before = J(g.dump()), look = dressed(g.self!, tee, '8d5f83'); ok('примерка сохранение не трогает', look.wear.top!.join() === 'tee,8d5f83' && J(g.dump()) === before);
+  ok('купил и сразу надел в том цвете, что примерял', g.buyWear(tee, '8d5f83') && g.s.gold === 500 - PRICE[1] && of('top')!.join() === 'tee,8d5f83' && g.s.wardrobe.join() === 'top/tee' && snd.includes('buy'), [g.s.gold, of('top')]);
+  ok('опыта за одежду не дают', g.s.xp === xp && g.s.level === 1); ok('второй раз не купить', !g.buyWear(tee) && g.s.gold === 420 && g.s.wardrobe.length === 1);
+  const hoodie = w('top/hoodie'); ok('рано по уровню', !g.sells(hoodie) && !g.buyWear(hoodie) && g.s.gold === 420); g.s.level = LEVEL[2]; ok('уровень подошёл', g.sells(hoodie) && g.canBuy(hoodie)); g.s.gold = PRICE[2] - 1; ok('не хватает монет', g.sells(hoodie) && !g.canBuy(hoodie) && !g.buyWear(hoodie) && g.s.gold === PRICE[2] - 1 && !g.owns(hoodie));
+  // цвет
+  g.putOn(w('top/shirt')); ok('рубашка вернулась своего цвета', of('top')!.join() === 'shirt,' + fromLook(g.s.look).wear.top![1], of('top')); g.putOn(tee); ok('цвет футболки запомнился', of('top')!.join() === 'tee,8d5f83', of('top'));
+  g.dye('top'); ok('«Как было» возвращает заводской цвет', of('top')!.join() === 'tee' && paintOf(g.self!, tee) === tee.color); g.dye('top', tee.color); ok('заводской цвет из палитры это тоже «как было»', of('top')!.join() === 'tee');
+  g.s.level = 40; g.s.gold = 1e5; const plaid = w('top/plaid'); g.buyWear(plaid); g.dye('top', 'c85a50'); ok('вещь со своим рисунком тоже красится', paintOf(g.self!, plaid) === 'c85a50'); g.dye('top'); ok('и возвращается к рисунку', paintOf(g.self!, plaid) === '');
+  ok('плохой цвет не проходит', !g.dye('top', 'красный') && !g.dye('top', '#c85a50') && of('top')!.length === 1); ok('пустое место не красится', !g.dye('beard', 'c85a50'));
+  g.dye('hair', '6c98d4'); const brow = w('brow/straight'); ok('цвет волос: перекрасились и брови', g.self!.hair === '6c98d4' && of('hair')!.length === 1 && paintOf(g.self!, brow) === '6c98d4'); g.dye('brow', '34303a'); ok('брови можно и отдельно', paintOf(g.self!, brow) === '34303a' && g.self!.hair === '6c98d4'); g.dye('brow'); ok('брови снова как волосы', paintOf(g.self!, brow) === '6c98d4'); g.dye('hair'); ok('волосы как были', g.self!.hair === fromLook(g.s.look).hair);
+  g.dye('skin', 'bcd6a0'); ok('цвет кожи: зелёные и уши', g.self!.skin === 'bcd6a0' && paintOf(g.self!, w('ears/human')) === 'bcd6a0'); g.dye('skin'); ok('кожа как была', g.self!.skin === SKINS[1]); g.dye('eyes', '4d84b8'); ok('цвет глаз', g.self!.eyes === '4d84b8' && of('eyes')!.length === 1); g.putOn(w('eyes/heart')); g.dye('eyes', 'c85a50'); ok('у глаз с рисунком цвет свой', of('eyes')!.join() === 'heart,c85a50' && g.self!.eyes === '4d84b8', of('eyes'));
+  g.lash('34303a'); ok('цвет ресниц отдельно от глаз, мусор не проходит', g.self!.lash === '34303a' && g.self!.eyes === '4d84b8' && !g.lash('красный') && g.self!.lash === '34303a' && cleanLook(g.s.look).doll!.lash === '34303a' && !('lash' in cleanDoll({ ...g.self, lash: '<b>' })!), g.self); g.lash(); ok('ресницы как были', !('lash' in g.self!));
+  // снять
+  ok('без кожи, глаз, рта и домашнего не бывает', MUST.every(s => !g.takeOff(s) && !!of(s))); ok('остальное снимается', g.takeOff('brow') && !of('brow') && !g.takeOff('brow')); const was = g.self!; g.undress(); ok('снять всё: лицо, волосы и домашнее остаются', !of('top') && !of('full') && !of('hat') && !of('shoes') && !!of('hair') && !!of('under') && !!of('nose')); g.dress(was); ok('и прежний облик возвращается', J(g.self) === J(cleanDoll(was)), g.self);
+  // награды
+  const belt = w('belt/gold'); ok('за награду не продаётся', !g.sells(belt) && !g.buyWear(belt) && !g.putOn(belt)); g.s.awards.harvest = PRIZE[belt.key][1] - 1; ok('ступени не хватает', !g.owns(belt)); g.s.awards.harvest++; ok('дали награду: вещь уже есть', g.owns(belt) && g.putOn(belt) && prizeOf('harvest', PRIZE[belt.key][1]) === belt); ok('каждой вещи пятой ступени своя награда', SLOTS.every(s => WEAR[s].every(v => v.tier !== 5 || !!D.AWARDS[PRIZE[v.key]?.[0]] && PRIZE[v.key][1] <= D.AWARDS[PRIZE[v.key][0]][2].length)));
+  // рост, наряды, случайный облик
+  g.shape('tall', 7); g.shape('wide', NaN); ok('рост и полнота в границах', g.self!.tall === 1 && g.self!.wide === 0); g.shape('tall', 0);
+  for (let i = 0; i < OUTFITS; i++) ok('наряд сохранён', g.keepOutfit()); ok('седьмой не поместится', !g.keepOutfit() && g.s.outfits.length === OUTFITS); g.dropOutfit(0); ok('лишний убран', g.s.outfits.length === OUTFITS - 1);
+  g.s.outfits[0] = { ...g.self!, wear: { ...g.self!.wear, full: ['royal'], hat: ['wizard'] } }; g.dress(g.s.outfits[0]); ok('чего у игрока нет, с нарядом не наденется', !of('full') && !of('hat') && of('belt')![0] === 'gold', g.self); g.rnd = Math.random; const mine = new Set<string>(); for (let i = 0; i < 300; i++) { const d = g.randomLook(); if (J(cleanDoll(d)) !== J(cleanDoll(cleanDoll(d))) || SLOTS.some(s => { const v = worn(d, s); return v && !g.owns(v); }) || MUST.some(s => !d.wear[s] && s !== 'skin')) mine.add(J(d)); } ok('случайный облик только из своего', !mine.size, [...mine][0]);
+  { // случайный облик красит вещи как попало, но цвета, которые игрок выбрал сам, помнятся
+    const { g } = make(500, 1), at = (s: Slot) => g.self!.wear[s]?.join(); ok('без своего человека и случайного облика нет', !g.roll() && !g.self); g.setOwn(true); g.buyWear(tee, 'c85a50'); g.putOn(w('hat/straw'), '8d5f83'); const was = g.self!; let same = 0;
+    for (let i = 0; i < 200; i++) { g.roll(); if (at('top') === 'tee,c85a50') same++; } ok('случайный облик и правда меняется', same < 100, same); g.dress(was); ok('прежний облик вернулся с цветами', J(g.self) === J(cleanDoll(was)), g.self); g.putOn(w('top/shirt')); g.putOn(tee); g.takeOff('hat'); g.putOn(w('hat/straw')); ok('цвета вещей после случайного облика те же', at('top') === 'tee,c85a50' && at('hat') === 'straw,8d5f83', [at('top'), at('hat')]);
+    g.roll(); g.putOn(tee, 'f0cf6a'); g.undress(); g.putOn(tee); ok('а то, что перекрасил поверх случайного, запомнилось', at('top') === 'tee,f0cf6a', at('top'));
+  }
+  { // под комбинезоном и платьем низа не видно, поэтому он меняется вместе с ними
+    const { g } = make(5000, 1), jeans = w('bottom/jeans'), of = (s: Slot) => g.self!.wear[s]; g.setOwn(true); const over = J(of('full')); ok('на примерке брюк комбинезона нет', !dressed(g.self!, jeans).wear.full && J(of('full')) === over);
+    g.owns(jeans) || g.buyWear(jeans); g.putOn(jeans); ok('надел брюки: комбинезон снялся', of('bottom')![0] === 'jeans' && !of('full')); g.putOn(w('full/overall')); ok('комбинезон поверх брюк, цвет прежний', J(of('full')) === over && of('bottom')![0] === 'jeans', of('full')); g.dye('bottom', 'c85a50'); ok('перекрасить брюки под ним можно, он останется', !!of('full') && of('bottom')!.join() === 'jeans,c85a50');
+  }
+  // сохранение
+  const s1 = upgrade(JSON.parse(J(g.dump())), 0), g2 = new Game(s1); ok('облик, вещи, цвета и наряды в сохранении', J(g2.self) === J(cleanDoll(g.self)) && J(s1.wardrobe) === J(g.s.wardrobe) && J(s1.dyes) === J(g.s.dyes) && s1.outfits.length === OUTFITS - 1, [s1.wardrobe, s1.dyes]);
+  g.setOwn(false); ok('к прежнему фермеру и обратно', !g.self && !!g.s.look.doll && (g.setOwn(true), J(g.self) === J(g2.self) || J(cleanDoll(g.self)) === J(g2.self)));
+  const bare = newSave(0) as unknown as Record<string, unknown>; delete bare.wardrobe; delete bare.dyes; delete bare.outfits; const s0 = upgrade(bare as never, 0); ok('старое сохранение открывается', !s0.wardrobe.length && !s0.outfits.length && J(s0.dyes) === '{}' && !s0.look.own);
+  const s2 = upgrade({ ...newSave(0), wardrobe: ['top/tee', 'top/tee', 'top/нет', '__proto__/x', 7, null], dyes: { 'top/tee': 'c85a50', 'top/shirt': 'red', 'нет/x': 'c85a50' }, outfits: [null, 'x', { wear: { hat: ['cap', '<b>'], top: ['нет'], constructor: ['a'] } }, ...Array.from({ length: 9 }, () => fromLook(newSave(0).look))], look: { ...newSave(0).look, own: 'да', doll: { skin: 'white', tall: 9, wear: { top: 5 } } } } as never, 0);
+  ok('мусор из гардероба вычищен', s2.wardrobe.join() === 'top/tee' && J(s2.dyes) === '{"top/tee":"c85a50"}' && s2.outfits.length === OUTFITS && s2.outfits[0].wear.hat!.join() === 'cap' && !s2.outfits[0].wear.top && s2.look.own === false && s2.look.doll!.skin === SKINS[1] && s2.look.doll!.tall === 0, s2);
+  const s3 = upgrade({ ...newSave(0), wardrobe: 'top/tee', dyes: null, outfits: {}, look: { ...newSave(0).look, own: true, doll: 'x' } } as never, 0); ok('испорченные цвета прежнего фермера становятся обычными', [null, 'x', [], {}, { hair: null }, { hair: 'red', shirt: 'red', pants: 7 }, { hair: ['a', 'b', 'c'], shirt: {}, pants: [NaN, 1, 2] }, { hair: [1, 2], shirt: [300, 0, 0], pants: [-1, 0, .5] }].every(look => { const q = new Game(upgrade({ ...newSave(0), look } as never, 0)); q.setOwn(true); return J(q.self) === J(fromLook(newSave(0).look)); }));
+  ok('без наград в сохранении вещей за награды просто нет', [null, 7, 'x'].every(awards => { const q = new Game(upgrade({ ...newSave(0), awards } as never, 0)); q.setOwn(true); return !q.owns(belt) && q.roll(); }));
+  ok('совсем сломанный гардероб становится пустым', !s3.wardrobe.length && !s3.outfits.length && J(s3.dyes) === '{}' && !s3.look.own && !s3.look.doll && !new Game(s3).self);
+  // что увидят другие
+  const seen = cleanLook({ ...g.s.look, note: 'x', doll: { ...g.self, extra: 1, wear: { ...g.self!.wear, hat: ['cap', 'javascript:'], tail: ['нет'], __proto__: { back: ['pack'] } } } }); ok('другим уходит только проверенный человек', seen.own === true && !('note' in seen) && !('extra' in seen.doll!) && seen.doll!.wear.hat!.join() === 'cap' && !seen.doll!.wear.tail && !seen.doll!.wear.back, seen);
+  ok('кто ходит прежним фермером, того так и видно', !('doll' in cleanLook({ ...g.s.look, own: false })) && !('own' in cleanLook({ ...g.s.look, own: 1 })) && !('doll' in cleanLook({ own: true, doll: { wear: 5 } })) && !('own' in cleanLook(null)));
 }
 { // птицы: кто, когда и как часто прилетает, и альбом
   const all = () => true, tell = (season: string, night: boolean, has: (k: string) => boolean = all, n = 60000) => { const r = seeded(season + night), m: Record<string, number> = {}; for (let i = 0; i < n; i++) { const k = whoComes(r, season, night, has); m[k] = (m[k] || 0) + 1; } return m; };

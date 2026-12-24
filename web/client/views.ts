@@ -4,6 +4,7 @@ import { D } from '../shared/data.ts';
 import type { Obj } from '../shared/farm.ts';
 import type { Look } from '../shared/game.ts';
 import { Pic } from './assets.ts';
+import { Figure, SCALE } from './doll.ts';
 import type { Rig, Sim, Walker } from './sim.ts';
 import { Routine } from './life.ts';
 import { Water, type Wind } from './shaders.ts';
@@ -378,6 +379,9 @@ const MOVES = ['stand', 'walk', 'dig', 'water', 'sow', 'pick', 'reach', 'pet'];
 export class Person {
   box = new Container();
   private shade: Shade; private body: Pic; private wear: Pic[] = []; private w: World; k: Walker; private t = 0; private spray = 0; private held = 3;
+  private own: Figure | null = null; private dressed: Look | null = null; private late = 2.5;      // свой человек из гардероба вместо прежнего фермера
+  /** Дремлет с закрытыми глазами. */
+  asleep = false;
   look: Look | null; who: string;
   constructor(w: World, k: Walker, who: string, look: Look | null) {
     this.w = w; this.k = k; this.who = who; this.look = look;
@@ -398,28 +402,46 @@ export class Person {
     w.art.hold(MOVES.flatMap(p => ['f', 'b'].map(v => `${who}_${p}_${v}`)).map(n => n + 1 + (cold && w.art.count(n, '!winter') ? '!winter' : '')));
   }
   show(on: boolean) { this.box.visible = this.shade.visible = on; }
+  /** Облик сменился: одевает своего человека или возвращает прежнего фермера. */
+  private dress() {
+    const { look } = this, d = look?.own ? look.doll : undefined;
+    this.dressed = look;
+    if (!d) { this.own?.destroy(); this.own = null; } else if (this.own) this.own.set(d); else { this.own = new Figure(this.w.art.closet, d); this.late = 2.5; }
+  }
   tick(dt: number) {
-    const { k, w, body, look } = this, name = this.name, [x, y] = iso(k.x, k.y);
+    const { k, w, body, look } = this, [x, y] = iso(k.x, k.y);
+    if (look !== this.dressed) this.dress();
     this.t += dt;
     if (!this.box.visible) return;
-    if ((this.held -= dt) < 0) { this.held = 10; this.keep(); }
-    const walk = k.pose === 'walk', bob = walk ? Math.abs(Math.sin(k.gait * 6.283)) * .4 : 0;
+    const { own } = this, walk = k.pose === 'walk', bob = walk ? Math.abs(Math.sin(k.gait * 6.283)) * .4 : 0;
     this.box.position.set(x, y + 4 - bob); this.box.zIndex = k.x + k.y + .3;
     this.shade.position.set(x + 2, y + 3);
+    if (own && (!own.ready || w.seen(x, y, 80))) {
+      own.puppet.asleep = this.asleep; own.tick(k, k.back, dt);
+      if (own.mesh) { if (!own.mesh.parent) this.box.addChild(own.mesh); own.mesh.scale.x = SCALE * k.dir; }
+      if (own.ready && k.pose === 'water' && k.t / k.dur > .34 && k.t / k.dur < .84) { const [a, b] = own.puppet.spout; this.pour(dt, x + a * SCALE * k.dir, y + 4 + b * SCALE, y); }
+    }
+    const old = !own || !own.ready && (this.late -= dt) < 0;                                 // картинки одежды обычно приходят быстрее, чем успеваешь заметить; прежний фермер выходит, только если они застряли
+    for (const p of [body, ...this.wear]) p.visible = old;
+    if (!old) return;
+    if ((this.held -= dt) < 0) { this.held = 10; this.keep(); }
     const breath = walk ? 0 : Math.sin(this.t * 2.3) * .006, all = [body, ...this.wear];
-    body.show(name);
+    body.show(this.name);
     if (look) (['pants', 'shirt', 'hair'] as const).forEach((q, i) => { const p = this.wear[i], n = `${body.id}~${q}`, on = w.art.has(n) && body.isReal; p.visible = on; if (on) { p.show(n); p.tint = rgb(look[q]); p.alpha = p.isReal ? 1 : 0; } });
     for (const p of all) { p.dir = k.dir; p.ky = 1 + breath; p.fit(); }
     // струя из лейки
-    if (k.pose === 'water' && k.t / k.dur > .28 && k.t / k.dur < .95 && (this.spray -= dt) < 0) {
-      this.spray = .035;
-      const s = k.dir > 0 ? -1 : 1, up = k.back ? -1 : 1;
-      w.sparks.fly('fx_drop', { x: x + s * rnd(18, 24), y: y - 26, vx: s * rnd(24, 60), vy: rnd(-24, 4), g: 330, life: .5, size: rnd(4, 6.5), alpha: .9, ground: y + 8 * up + rnd(-4, 6) });
-    }
+    if (k.pose === 'water' && k.t / k.dur > .28 && k.t / k.dur < .95) this.pour(dt, x + (k.dir > 0 ? -1 : 1) * rnd(18, 24), y - 26, y);
+  }
+  /** Капли из носика лейки. */
+  private pour(dt: number, x: number, y: number, floor: number) {
+    if ((this.spray -= dt) > 0) return;
+    this.spray = .035;
+    const { k, w } = this, s = k.dir > 0 ? -1 : 1;
+    w.sparks.fly('fx_drop', { x, y, vx: s * rnd(24, 60), vy: rnd(-24, 4), g: 330, life: .5, size: rnd(4, 6.5), alpha: .9, ground: floor + (k.back ? -8 : 8) + rnd(-4, 6) });
   }
   /** Попал ли тап по человеку. */
-  hit(x: number, y: number) { return this.box.visible && this.w.art.solid(this.body, x - this.box.x, y - this.box.y, 4); }
-  destroy() { this.box.destroy({ children: true }); this.shade.destroy(); }
+  hit(x: number, y: number) { const u = x - this.box.x, v = y - this.box.y; return this.box.visible && (this.own?.ready ? this.own.hit(u, v) : this.w.art.solid(this.body, u, v, 4)); }
+  destroy() { this.own?.destroy(); this.box.destroy({ children: true }); this.shade.destroy(); }
 }
 
 export class PetView {

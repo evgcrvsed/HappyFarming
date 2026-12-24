@@ -354,6 +354,95 @@ select:focus, input:focus { border-color: #94ba72; outline: none; }
 .told { display: flex; align-items: center; gap: 14px; padding: 2px 4px 12px; font-size: 18px; font-weight: 700; }
 .told p { margin: 0; }
 
+/* ---------------------------------------------------------------- гардероб */
+.make { min-height: 52px !important; padding: 9px 26px 11px; border-radius: 17px; font-size: 17px; }
+.gift { color: #4c7a33; font-weight: 700; }
+.win.dressing { position: relative; width: min(1020px, 100%); height: min(720px, 100%); max-height: 100%; }
+.win.stylist.dressing > .body { display: flex; padding: 0; overflow: hidden; touch-action: none; }
+.robe { flex: 1; min-width: 0; display: grid; grid-template: "glass parts" auto "glass slots" auto "glass shelf" minmax(0, 1fr) "glass tint" auto "glass deal" auto / 290px minmax(0, 1fr); column-gap: 18px; padding: 2px 20px 16px; }
+.glass { grid-area: glass; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.pane { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 22px; background: linear-gradient(#cadcf6, #e9ecd2 74%, #c5d39e 74%, #d6dfb3); cursor: pointer; touch-action: none; }
+.pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.late { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 14px; text-align: center; font-weight: 700; color: var(--soft); }
+.knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.knob { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 4px 2px; border-radius: 14px; background: var(--sheet); font-size: 13px; line-height: 1.05; font-weight: 700; text-align: center; }
+.knob:hover, .cloth:hover { background: #fff1d6; }
+.knob:active { transform: scale(.96); }
+.plain { align-self: center; min-height: 32px; padding: 4px 12px; font-size: 13.5px; font-weight: 700; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+.parts { grid-area: parts; display: flex; gap: 5px; padding-bottom: 9px; }
+.parts button { flex: 1 1 auto; min-height: 40px; padding: 4px 7px 5px; border-radius: 13px; background: var(--sheet); font-weight: 800; line-height: 1.05; }
+.parts button:hover { background: #fff1d6; }
+.parts button[aria-selected=true] { background: var(--mint); box-shadow: inset 0 0 0 2px #a5c584; }
+.slots { grid-area: slots; display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 9px; }
+.slots .chip { padding: 4px 10px 5px; }
+.slots .short { display: none; }
+.shelf { grid-area: shelf; position: relative; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #d8c49c transparent; padding: 2px 4px 6px 2px; }
+.hush-note { margin: 0 2px 8px; font-size: 13.5px; font-weight: 600; color: var(--soft); }
+.cloths { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+.cloth { position: relative; width: 100%; min-width: 0; min-height: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 8px; border-radius: 15px; border: 2px solid transparent; background: var(--sheet); text-align: center; font-size: 13.5px; line-height: 1.12; }
+.cloth canvas { width: 64px; height: 64px; border-radius: 13px; background: rgba(150, 112, 62, .1); pointer-events: none; }
+.cloth > .svg { height: 64px; opacity: .55; }
+.cloth b { max-width: 100%; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; }
+.cloth .state { margin-top: auto; padding-top: 1px; font-size: 12.5px; color: var(--soft); display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.cloth.on { background: var(--mint); border-color: #94ba72; }
+.cloth.on .state { color: #4c7a33; font-weight: 800; }
+.cloth.fit { background: #fdeede; border-color: #e39a56; }
+.cloth.fit .state { color: #a4572a; font-weight: 800; }
+.cloth.lock canvas, .cloth.prize canvas { opacity: .6; }
+.cloth.lock, .cloth.prize { color: #86735e; }
+.cloth:disabled { cursor: default; color: #8d7f6d; }
+.sizes { display: grid; gap: 4px; margin: 0 2px 10px; }
+.size { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.size .btn { min-width: 98px; }
+.size input { appearance: none; -webkit-appearance: none; width: 100%; height: 40px; margin: 0; background: linear-gradient(#cdbb95, #cdbb95) 50% 50% / 2px 18px no-repeat, linear-gradient(#e6d8ba, #e6d8ba) 50% 50% / 100% 8px no-repeat; cursor: pointer; }
+.size input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--green2); border: 3px solid var(--cream); box-shadow: 0 1px 4px rgba(74, 52, 84, .35); }
+.size input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--green2); border: 3px solid var(--cream); box-shadow: 0 1px 4px rgba(74, 52, 84, .35); }
+.tint { grid-area: tint; display: grid; grid-template: "name own was" auto "dyes dyes dyes" auto / minmax(0, 1fr) auto auto; gap: 7px 7px; align-items: center; padding-top: 9px; border-top: 1.5px solid var(--line); }
+.tint .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 16px; }
+.tint .btn { min-height: 40px; }
+.either { display: inline-flex; gap: 5px; }
+.either button { min-height: 40px; padding: 4px 13px 5px; border-radius: 14px; background: var(--sheet); border: 2px solid var(--line); font-weight: 700; font-size: 15px; }
+.either button[aria-pressed=true] { background: var(--mint); border-color: #94ba72; }
+.phone .either { gap: 4px; }
+.phone .either button { padding: 3px 7px 4px; font-size: 13px; }
+@media (max-width: 379px) { .phone .either { gap: 3px; } .phone .either button { padding: 3px 4px 4px; } }
+@media (max-width: 349px) { .phone .either button { padding: 3px 2px 4px; font-size: 12px; } }
+.wheel { position: relative; }
+.wheel input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.wheel i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, var(--c, transparent) 0 6px, transparent 6.5px), conic-gradient(#ee6f6f, #f0cf6a, #8fc46b, #6bb6d9, #8a77b8, #e58fae, #ee6f6f); }
+.wheel.on { box-shadow: inset 0 0 0 2px #86b45e; }
+.wheel:has(input:focus-visible) { outline: 3px solid #7fb0d6; outline-offset: 2px; }
+.dyes { grid-area: dyes; position: relative; display: flex; flex-wrap: wrap; gap: 7px; padding: 3px; }
+.dyes .dye { flex: none; width: 31px; height: 31px; border-width: 2px; }
+.dyes .dye[aria-pressed=true] { box-shadow: 0 0 0 3.5px #86b45e; }
+.tint.off .dyes, .tint.off .wheel { opacity: .35; }
+.tint.off .dye { cursor: default; }
+.deal { grid-area: deal; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; padding: 8px 10px; border-radius: 16px; background: #fdeede; }
+.deal p { flex: 1 1 180px; min-width: 0; font-weight: 600; line-height: 1.2; }
+.deal .price.poor b, .deal .btn .price b { color: inherit; }
+body:not(.phone) .cloths:not(.sets) { padding-bottom: 62px; }      /* место под строку с покупкой: она ушла, а последние вещи не съехали */
+.sets { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.sets .cloth canvas { width: 100%; height: 170px; object-fit: contain; }
+.sets .keep { justify-content: center; }
+.set { display: grid; grid-template-rows: 1fr auto; align-content: start; }
+.drop { min-height: 40px; padding: 4px; border-radius: 12px; font-size: 13.5px; font-weight: 700; color: var(--soft); }
+.drop:hover { color: var(--ink); }
+.drop.sure { background: #c4503f; color: #fff; }
+/* маленькое окно на компьютере: зеркало уже, подписи короче, цвета плотнее, чтобы вещам осталось место */
+@media (max-width: 1000px), (max-height: 640px) {
+  body:not(.phone) .robe { grid-template-columns: 230px minmax(0, 1fr); column-gap: 14px; }
+  body:not(.phone) .parts button { padding: 4px 5px 5px; }
+  body:not(.phone) .slots .long { display: none; }
+  body:not(.phone) .slots .short { display: inline; }
+  body:not(.phone) .dyes { gap: 5px; }
+  body:not(.phone) .dyes .dye { width: 28px; height: 28px; }
+}
+/* планшет: нажимают пальцем */
+@media (pointer: coarse) {
+  body:not(.phone) .dyes .dye { width: 40px; height: 40px; }
+  body:not(.phone) .plain { min-height: 40px; }
+}
+
 /* ---------------------------------------------------------------- вход и заставка */
 #splash { position: absolute; inset: 0; z-index: 40; transition: opacity .55s; overflow: hidden; }
 #splash.gone { opacity: 0; pointer-events: none; }
@@ -452,7 +541,7 @@ details .sheets { padding-bottom: 14px; }
 .kinds button { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 11px 5px; border-radius: 12px; color: var(--soft); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
 .kinds button[aria-selected=true] { background: var(--sheet); color: var(--head); font-weight: 800; }
 .kinds em { min-width: 19px; padding: 1px 5px 2px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; font-style: normal; font-weight: 800; text-align: center; }
-.hush { padding: 4px 10px 5px; border-radius: 11px; background: var(--sheet); color: var(--soft); font-size: 13px; font-weight: 700; }
+.hush { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 5px; border-radius: 11px; background: var(--sheet); color: var(--soft); font-size: 13px; font-weight: 700; }
 .quiet { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 9px; max-height: 130px; overflow-y: auto; touch-action: pan-y; }
 .quiet small { flex-basis: 100%; }
 .quiet .chip { min-height: 34px; padding: 3px 12px 4px; font-size: 14px; }
@@ -633,6 +722,7 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 .tall .stylebox { grid-template-columns: 1fr; gap: 10px; }
 .tall .stage { padding: 6px 0 10px; }
 .tall .model { width: 150px; height: 190px; }
+.tall .stylist > footer { flex-direction: column; align-items: stretch; gap: 7px; text-align: center; }
 .tall .cols { grid-template-columns: 1fr; }
 .tall .order { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
 .tall .acts { grid-column: 1 / 3; flex-direction: row; }
@@ -641,6 +731,90 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 .tall .shop .rows .row { flex-wrap: wrap; justify-content: flex-end; }
 .tall .recipe .btn { width: 100%; }
 .tall .seed { width: 86px; }
+.phone .robe { padding: 0 10px calc(6px + var(--b)); }
+.phone .hush-note { font-size: 13px; }
+.phone .slots .long { display: none; }
+.phone .slots .short { display: inline; }
+.phone .wide-only { display: none; }
+.phone .shelf .plain { display: block; margin: 12px auto 4px; min-height: 40px; }
+.phone .parts { flex-wrap: wrap; }
+.phone .parts button { flex: 1 0 auto; min-width: 40px; }
+.phone .slots .chip { flex: none; min-width: 40px; justify-content: center; }
+.phone .dyes .dye { width: 42px; height: 42px; }
+.phone .tint { gap: 5px 6px; padding-top: 6px; }
+.phone .tint .btn { min-height: 40px; padding: 4px 10px 5px; }
+.phone .tint .name { white-space: normal; font-size: 13.5px; line-height: 1.1; }
+.phone .tint .name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.phone .sets .cloth canvas { height: 150px; }
+.phone .deal { margin-top: 5px; padding: 6px 8px; gap: 6px; }
+@media (max-width: 767px), (max-height: 700px) {
+  .phone .dyes { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; overscroll-behavior: contain; margin: 0 -10px; padding: 3px 13px 5px; }
+  .phone .dyes::-webkit-scrollbar { display: none; }
+}
+/* телефон стоя: человек и разделы сверху, вещи под ними */
+@media (min-height: 481px) {
+  .tall .robe { grid-template: "glass parts" auto "slots slots" auto "shelf shelf" minmax(0, 1fr) "tint tint" auto "deal deal" auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 8px; padding-top: 5px; }
+  .tall .glass { height: clamp(180px, 30vh, 280px); margin-bottom: 8px; }
+  .tall .parts { grid-template-columns: 1fr 1fr; display: grid; padding-bottom: 8px; }
+  .tall .parts button { padding: 2px 4px 3px; }
+  .tall .slots { display: grid; gap: 5px; padding-bottom: 7px; }
+  .tall .slots .chip { min-height: 40px; padding: 3px 2px 4px; font-size: 14px; }
+  .tall .n3 { grid-template-columns: repeat(3, 1fr); }
+  .tall .n4, .tall .n8 { grid-template-columns: repeat(4, 1fr); }
+  .tall .n5 { grid-template-columns: repeat(5, auto); }
+  .tall .cloths { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tall .dressing h2 { font-size: 18px; }
+  .tall .knobs { position: absolute; top: calc(4px + var(--t)); right: calc(54px + var(--r)); display: flex; gap: 0; }
+  .tall .knob { width: 64px; min-height: 48px; padding: 2px 0; background: none; font-size: 11px; letter-spacing: -.01em; }
+  .tall .deal .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+  .tall .deal p { flex-basis: 100%; font-size: 14px; }
+  .tall .deal.here .what, .tall .deal.clear p { display: none; }
+  .tall .deal.lone { flex-wrap: nowrap; }
+  .tall .deal.lone p { flex: 1 1 0; }
+  .tall .deal.lone .btn { flex: none; }
+}
+@media (min-height: 481px) and (max-width: 349px) {
+  .tall .dressing h2 { font-size: 16px; }
+  .tall .knob { width: 56px; font-size: 10px; }
+  .tall .parts button { font-size: 14px; }
+  .tall .slots .chip { padding: 2px 0 3px; border-width: 1.5px; font-size: 12px; }
+  .tall .tint .btn { padding: 3px 7px 4px; font-size: 13px; }
+  .tall .deal .btn { padding: 4px 4px 5px; font-size: 13px; }
+}
+/* телефон лёжа: человек слева, всё остальное справа и в один ряд */
+@media (max-height: 480px), (max-height: 700px) and (min-width: 640px) {
+  .phone .dressing > header { position: absolute; z-index: 1; top: calc(3px + var(--t)); right: calc(4px + var(--r)); padding: 0; }
+  .phone .dressing h2 { position: absolute; opacity: 0; pointer-events: none; }
+  .phone .robe { grid-template-columns: clamp(152px, 26vw, 196px) minmax(0, 1fr); column-gap: 10px; padding-top: 5px; }
+  .phone .knobs { grid-template-columns: repeat(3, minmax(40px, auto)); justify-content: space-between; gap: 2px; }
+  .phone .parts, .phone .slots { flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; gap: 3px; padding-bottom: 5px; }
+  .phone .parts::-webkit-scrollbar, .phone .slots::-webkit-scrollbar { display: none; }
+  .phone .parts { margin-right: 46px; }
+  .phone .parts button { padding: 1px 3px 2px; font-size: 13px; }
+  .phone .parts [data-part=limbs] { width: 50px; }
+  .phone .slots { gap: 4px; }
+  .phone .slots .chip { min-height: 40px; padding: 3px 8px 4px; }
+  .phone .knob { min-height: 46px; padding: 3px 0; font-size: 11.5px; background: none; }
+  .phone .glass { gap: 2px; }
+  .phone .cloths { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; }
+  .phone .cloths:not(.sets) .cloth canvas { width: 50px; height: 50px; }
+  .phone .cloth > .svg { height: 50px; }
+  .phone .tint { grid-template: "name own was dyes" auto / auto auto auto minmax(0, 1fr); }
+  .phone .tint .name { max-width: 104px; }
+  .phone .tint .name:has(.either) { max-width: none !important; }
+  .phone .dyes { margin-left: 0; padding-left: 4px; }
+  .phone .deal { flex-wrap: nowrap; margin-top: 3px; padding: 3px 5px 5px 10px; border-radius: 14px; }
+  .phone .deal p { flex-basis: 0; font-size: 13.5px; }
+}
+@media (max-height: 480px) and (max-width: 699px) {
+  .phone .knob { font-size: 10px; letter-spacing: -.02em; }
+  .phone .parts { gap: 2px; }
+  .phone .parts button { padding: 1px 2px 2px; font-size: 12.5px; }
+  .phone .parts [data-part=limbs] { width: 46px; }
+  .phone .tint .name { max-width: 82px; font-size: 12.5px; }
+  .phone .tint .btn { padding: 4px 8px 5px; font-size: 13px; }
+  .phone .deal .btn { padding: 4px 9px 5px; font-size: 13.5px; }
+}
 .phone.visiting .levelup { top: calc(132px + var(--t)); }
 .phone:not(.tall) .levelup { top: calc(76px + var(--t)); }
 .phone:not(.tall) #hud .guest { top: calc(8px + var(--t)); }

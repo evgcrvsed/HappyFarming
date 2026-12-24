@@ -71,7 +71,28 @@ async function watchArt() {
       }
     }
   } catch (e) { if (art === null && artStamp === 0) { artStamp = -1; console.log('жду картинки от службы art:', (e as Error).message); } }
+  await watchWear();
   setTimeout(watchArt, 2000);
+}
+/** Одежда, причёски и лица: у них своё описание wear.json и свои картинки в папке wear. Пока их нет, описание пустое. */
+let wear: { v: string; man: Packed } = { v: '', man: await pack('wear.json', Buffer.from('{"v":"","items":{}}')) }, wearStamp = 0, wearWoe = '';
+async function watchWear() {
+  try {
+    const f = path.join(ART, 'wear.json'), t = statSync(f).mtimeMs;
+    if (t === wearStamp) return;
+    const body = readFileSync(f), v = (JSON.parse(body.toString()) as { v?: unknown }).v;
+    if (typeof v !== 'string') throw new Error('в wear.json нет версии');
+    wearStamp = t;
+    if (v === wear.v) return;
+    wear = { v, man: await pack('wear.json', body) };
+    console.log('одежда: версия', v);
+    farms.broadcast('wear', { v });
+    wearWoe = '';
+  } catch (e) {                                                          // файла ещё нет или его как раз переписывают: посмотрим ещё раз
+    const woe = (e as NodeJS.ErrnoException).code === 'ENOENT' ? '' : (e as Error).message;
+    if (woe && woe !== wearWoe) console.error('одежда:', woe);
+    wearWoe = woe;
+  }
 }
 
 // ------------------------------------------------------------ страницы
@@ -208,7 +229,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
       res.write('retry: 3000\n\n');
       await farms.listen(who, url.searchParams.get('lease') || '', res);
-      return farms.send(res, 'hello', { art: art?.v || '', build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0), near: chat.near(who.id, Number(url.searchParams.get('near')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
+      return farms.send(res, 'hello', { art: art?.v || '', wear: wear.v, build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0), near: chat.near(who.id, Number(url.searchParams.get('near')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
     }
     if (name === 'players') return json(req, res, await guests.players(who.id));
     if (name === 'sound-marks') return json(req, res, await db.marks());
@@ -242,7 +263,8 @@ const server = createServer(async (req, res) => {
       const name = p.slice(5);
       // страницу могли открыть раньше, чем картинки пересобрали: на описание прежней версии отвечаем нынешним, внутри записан его настоящий номер
       if (art && /^manifest-\w+\.json$/.test(name)) return give(req, res, art.man, name === `manifest-${art.v}.json` ? FOREVER : 'no-store');
-      if (!/^[\w-]+\.(webp|png)$/.test(name)) throw new Refuse(404, 'нет такого файла');
+      if (name === 'wear.json') return give(req, res, wear.man, 'no-cache');
+      if (!/^([\w-]+\.(webp|png)|wear\/[\w-]+\.webp)$/.test(name)) throw new Refuse(404, 'нет такого файла');
       let f = packed.get('/art/' + name);
       if (!f) {
         const file = path.join(ART, name);

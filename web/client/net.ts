@@ -60,6 +60,7 @@ export class Keeper {
   onReplace: (o: Opened) => void = () => {};      // пришло новое состояние фермы
   onAway: (sec: number) => void = () => {};       // ферма доросла за время, пока игра спала
   onArt: (v: string) => void = () => {};
+  onWear: (v: string) => void = () => {};        // какие картинки одежды сейчас на сервере
   onFresh: (v: string) => void = () => {};       // какая версия игры сейчас на сервере
   onTalk: (ev: string, d: unknown) => void = () => {};           // люди на ферме и чат: кто пришёл, что делает, что сказал
   onAids: (list: Aided[]) => void = () => {};                    // гости помогли, пока эта вкладка спала
@@ -109,8 +110,9 @@ export class Keeper {
     es.addEventListener('handover', () => { this.save(true).catch(() => {}); });
     es.addEventListener('taken', () => { es.close(); this.soon(() => this.lost()); });
     es.addEventListener('error', () => { if (es.readyState === EventSource.CLOSED) setTimeout(() => { if (es === this.es && this.status !== 'taken') this.listen(); }, 3000); });      // на ответ 502 браузер закрывает связь навсегда, открываем заново сами
-    on('hello', d => { if (document.hidden) this.away(true); if (d.art) this.onArt(d.art); if (d.build) this.onFresh(d.build); });      // сервер могли перезапустить, пока игра свёрнута
+    on('hello', d => { if (document.hidden) this.away(true); if (d.art) this.onArt(d.art); if (typeof d.wear === 'string') this.onWear(d.wear); if (d.build) this.onFresh(d.build); });      // сервер могли перезапустить, пока игра свёрнута
     on('art', d => this.onArt(d.v));
+    on('wear', d => this.onWear(d.v));
     for (const t of ['hello', 'people', 'word', 'farm', 'help', 'say', 'renamed']) on(t, d => this.onTalk(t, d));
   }
   private lost() { this.es?.close(); this.set('taken'); this.onTaken(); }

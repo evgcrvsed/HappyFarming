@@ -5,6 +5,8 @@ import { ApiError, get } from './net.ts';
 interface Sheet { n: number; title: string; file: string; cells: number; state: 'none' | 'ok' | 'warn' | 'bad'; msgs: string[]; look: string | null }
 interface Status { sheets: Sheet[]; odd: string[]; blocks: { name: string; first: number; last: number }[]; total: number }
 const WORD = { ok: 'Принят', warn: 'Принят, но лучше перерисовать', bad: 'Не подошёл, видна временная картинка', none: 'Ещё не нарисован' };
+/** У одежды временных картинок нет: пока лист не подошёл, вещь видна размытым пятном. */
+const word = (x: Sheet) => x.state === 'bad' && x.n >= 260 && x.n <= 341 ? 'Не подошёл, вещи пока размытые' : WORD[x.state];
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 let shown = '';
 
@@ -17,7 +19,7 @@ async function load() {
   const first = !shown;
   shown = sig;
   const done = s.sheets.filter(x => x.state === 'ok' || x.state === 'warn').length, bad = s.sheets.filter(x => x.state === 'bad' || x.state === 'warn');
-  const card = (x: Sheet) => h('article', { class: `sheet ${x.state}` }, x.look ? h('a', { href: '/art/' + x.look, target: '_blank' }, h('img', { src: '/art/' + x.look, alt: '', loading: 'lazy' })) : h('div', { class: 'blank' }, String(x.n).padStart(2, '0')), h('div', {}, h('b', {}, `${String(x.n).padStart(2, '0')}. ${cap(x.title)}`), h('span', { class: 'state' }, WORD[x.state]), x.msgs.map(m => h('p', {}, cap(m)))));
+  const card = (x: Sheet) => h('article', { class: `sheet ${x.state}` }, x.look ? h('a', { href: '/art/' + x.look, target: '_blank' }, h('img', { src: '/art/' + x.look, alt: '', loading: 'lazy' })) : h('div', { class: 'blank' }, String(x.n).padStart(2, '0')), h('div', {}, h('b', {}, `${String(x.n).padStart(2, '0')}. ${cap(x.title)}`), h('span', { class: 'state' }, word(x)), x.msgs.map(m => h('p', {}, cap(m)))));
   const open = new Set([...document.querySelectorAll<HTMLDetailsElement>('details[open]')].map(d => d.dataset.k));
   box.replaceChildren(h('div', { class: 'total' }, h('div', { class: 'bar big' }, h('i', { style: `width:${done / Math.max(1, s.sheets.length) * 100}%` }), h('span', {}, `Нарисовано ${done} из ${s.sheets.length}`))),
     h('p', { class: 'note left' }, 'Клади картинки в папку «рисунки» под номером листа: 09.png, 10.png. Игра заметит их сама за несколько секунд. Чего ещё нет, пока заменяют временные рисунки.'),

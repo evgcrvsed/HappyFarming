@@ -2,6 +2,7 @@
 import 'pixi.js/unsafe-eval';
 import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
+import type { Closet } from './closet.ts';
 import { $, h, wait } from './dom.ts';
 import { Guests } from './guests.ts';
 import { D } from '../shared/data.ts';
@@ -68,6 +69,10 @@ export class App {
     keeper.onAway = sec => { if (sec > 300) this.ui.welcome(sec); };
     const paint = (v: string) => { this.art.reload(v).then(ok => { if (ok) { this.w.renew(); this.ui.look(); } }).catch(() => setTimeout(() => paint(v), 5000)); };
     keeper.onArt = paint;
+    const { closet } = this.art as { closet: Closet & { load?(v: string): unknown } }; let late = 0;
+    const dress = (v: string) => { Promise.resolve(closet.load?.(v)).catch(() => setTimeout(() => dress(v), 5000)); };
+    keeper.onWear = dress;
+    closet.onChange(() => { if (this.g.s.look.own) { clearTimeout(late); late = window.setTimeout(() => this.ui.look(), 300); } });      // появились картинки: лицо в карточке рисуем заново
     addEventListener('resize', () => w.resize());
     for (const t of ['pointerdown', 'keydown', 'touchend']) addEventListener(t, () => this.snd.unlock(), { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { keeper.away(document.hidden); if (document.hidden) { keeper.farewell(); this.snd.sleep(); } else { this.last = 0; this.snd.wake(); keeper.wake(); } });

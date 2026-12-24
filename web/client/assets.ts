@@ -99,7 +99,7 @@ export class Art {
     let r = this.recs.get(name);
     if (r) return r;
     const m = this.man.sprites[name];
-    if (!m) { if (!this.missing.has(name)) { this.missing.add(name); console.warn('нет картинки', name); } return undefined; }
+    if (!m) { if (!this.missing.has(name)) { this.missing.add(name); if (!(name in DRAWN)) console.warn('нет картинки', name); } return undefined; }
     r = { page: m[0], s: [m[1], m[2]], o: [m[3], m[4]], f: [m[5], m[6], m[7], m[8]], p: this.man.preview[3][m[9]], ...m[10] };
     this.recs.set(name, r);
     return r;
@@ -316,7 +316,7 @@ export function icon(art: Art, name: string, size: number, tall?: number): HTMLE
 }
 export function setIcon(art: Art, el: HTMLElement, name: string) { if (el.dataset.ic !== name) { el.dataset.ic = name; paint(art, el); } }
 
-/** Человек из слоёв (рубашка, комбинезон, волосы своего цвета) картинкой на canvas: для карточки игрока и «Стилиста». */
+/** Человек из слоёв (рубашка, комбинезон, волосы своего цвета) картинкой на canvas: для карточки игрока и гардероба. */
 export async function portrait(art: Art, canvas: HTMLCanvasElement, name: string, look: { shirt: number[]; pants: number[]; hair: number[] } | null, crop?: (r: Rec) => Rect) {
   const r = art.rec(name);
   if (!r) return;
