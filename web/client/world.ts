@@ -15,7 +15,7 @@ import { Sparks } from './sparks.ts';
 import { Tree, TreeView } from './trees.ts';
 import { Wild } from './life.ts';
 import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
-import { Weather } from './weather.ts';
+import { skyAt, Weather } from './weather.ts';
 import { Seasons, Year, type Season } from './year.ts';
 
 export type Quality = 'auto' | 'high' | 'low';
@@ -57,7 +57,7 @@ export class World {
   lawn = new Lawn(this.wind);
   light!: Light;
   sparks: Sparks;
-  year = new Year(); seasons!: Seasons; weather!: Weather;
+  year = new Year(); private home = new Year(); seasons!: Seasons; weather!: Weather;
   trees = new Set<Tree>();
   root = new Container(); over = new Container();
   dome = new Sky(); far = new Container(); sky = new Container(); soil = new Container(); soilTop = new Container(); flat = new Container(); things = new Container(); air = new Container(); glows = new Container(); signs = new Container(); floats = new Container();
@@ -598,6 +598,10 @@ export class World {
     for (const q of this.grove) { q.hide(!this.seen(q.box.x, q.box.y - 50, 170)); q.tick(dt, t, 0, false); }
     if ((this.sweep -= dt) < 0) { this.sweep = 9; const live = new Set<Texture>(); for (const q of this.trees) { live.add(q.texture); if (q.past) live.add(q.past); } this.seasons.gc(live); }
     this.weather.tick(dt, t, this.now, this.year.season(), this.W, this.H, c.x, c.y, c.z, this.wind.gust(c.x, c.y), this.splash);
+    // дождь поливает грядки: там, где игрок, и у него дома, где может быть другое время года
+    const { rain, visit, s: mine } = this.g, own = this.home;
+    rain.here = this.weather.wet > .35; if (visit) { own.mode = mine.opts.season; own.jump(); own.update(0, this.now, mine.hours); }
+    rain.home = visit ? skyAt(own.season(), this.now) === 'rain' : rain.here;
     this.anims = this.anims.filter(f => f(dt));
     this.sparks.update(dt);
     // трава расступается под ногами и потом поднимается

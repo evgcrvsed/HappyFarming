@@ -1,4 +1,4 @@
-// Погода: снег, дождь, листопад и лепестки. Всё это только картинка: на рост грядок погода не влияет.
+// Погода: снег, дождь, листопад и лепестки. На ферму влияет только дождь: он поливает грядки, правилам об этом говорит World.tick.
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Art } from './assets.ts';
 import type { Season } from './year.ts';

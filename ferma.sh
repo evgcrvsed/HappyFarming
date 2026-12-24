@@ -8,6 +8,7 @@
 #
 # Игра ложится в папку HappyFarming рядом с этим файлом. Перед каждым обновлением туда же, в папку «копии», сохраняется база.
 # Сами фермы живут внутри Docker, в томе ferma_db: обновление и даже удаление папки их не трогают.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"                 # запустили как sh ferma.sh
 set -Eeuo pipefail
 
 REPO="${FERMA_REPO:-https://github.com/evgcrvsed/HappyFarming.git}"
@@ -40,22 +41,32 @@ page() {                                                       # на голом
   if ! command -v curl >/dev/null && ! command -v wget >/dev/null; then root apt-get update -qq >/dev/null 2>&1 || true; root apt-get install -y -qq curl >/dev/null 2>&1 || true; fi
   if command -v curl >/dev/null; then curl -fsSL "$1"; else wget -qO- "$1"; fi
 }
+install_docker() {                                             # ставит docker, compose и всё нужное. Новый сервер первые минуты занят своими обновлениями, тогда ждём
+  local i; for i in $(seq 15); do
+    page https://get.docker.com | root env LC_ALL=C sh 2>&1 | tee "$log" && return
+    grep -q "Could not get lock" "$log" || return 1
+    warn "Сервер сейчас сам ставит обновления, на новом сервере это обычное дело. Подожду минуту и повторю…"; sleep 60
+  done; return 1
+}
 find_docker() {
   if ! command -v docker >/dev/null; then
-    ask "Docker не установлен. Поставить его официальным скриптом get.docker.com?" || fail "Сначала поставьте Docker: https://docs.docker.com/engine/install"
-    page https://get.docker.com | root sh || fail "Docker не поставился. Посмотрите сообщения выше."
+    ask "Docker не установлен. Поставить его официальным скриптом get.docker.com?" || fail "Без Docker игра не запустится. Запустите скрипт прямо в консоли сервера и ответьте «да», он поставит Docker сам."
+    install_docker || fail "Docker не поставился. Посмотрите сообщения выше."
   fi
   D=(docker)
   docker info >/dev/null 2>&1 && return
-  if [ "$(id -u)" != 0 ] && command -v sudo >/dev/null; then D=(sudo docker); sudo docker info >/dev/null 2>&1 && return; fi
+  if [ "$(id -u)" != 0 ]; then
+    sudo true || fail "Нужны права администратора: войдите на сервер как root или запустите sudo bash ferma.sh"
+    D=(sudo docker); sudo docker info >/dev/null 2>&1 && return
+  fi
   if command -v systemctl >/dev/null; then root systemctl enable --now docker >/dev/null 2>&1 || true; sleep 3; fi
   "${D[@]}" info >/dev/null 2>&1 || fail "Docker не отвечает. Проверьте: sudo systemctl status docker"
 }
 find_compose() {                                               # Docker из пакетов Ubuntu и Debian приходит без compose
   "${D[@]}" compose version >/dev/null 2>&1 && return
-  if command -v apt-get >/dev/null && ask "К Docker нужен docker compose, а его нет. Поставить?"; then
-    root apt-get update -qq >/dev/null 2>&1 || true
-    quiet root apt-get install -y docker-compose-v2 || quiet root apt-get install -y docker-compose-plugin || true
+  if ask "К Docker нужен docker compose, а его нет. Поставить?"; then
+    { root apt-get update -qq; root apt-get install -y docker-compose-v2 || root apt-get install -y docker-compose-plugin; } >"$log" 2>&1 \
+    || install_docker || true                                  # в Debian такого пакета нет: официальный установщик ставит свежий Docker вместо старого, контейнеры и тома остаются
   fi
   "${D[@]}" compose version >/dev/null 2>&1 || fail "Нет docker compose. Поставьте его: https://docs.docker.com/compose/install/linux"
 }
@@ -73,7 +84,8 @@ put() {
 
 # ------------------------------------------------------------ скачать игру
 g() {                                                          # git с сервера, а если его нет, то из маленького контейнера
-  local o=(-c safe.directory='*' -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60)                              # замолчавшее соединение рвём через минуту: сам git ждёт вечно
+  # замолчавшее соединение рвём через минуту: сам git ждёт вечно. Уборку git делает сразу, а не в фоне: фоновая держит замок скрипта
+  local o=(-c safe.directory='*' -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 -c maintenance.autoDetach=false -c gc.autoDetach=false)
   if command -v git >/dev/null; then GIT_TERMINAL_PROMPT=0 git "${o[@]}" "$@"
   else "${D[@]}" run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GIT_TERMINAL_PROMPT=0 -v "$(dirname "$dir"):$(dirname "$dir")" -w "$(dirname "$dir")" alpine/git "${o[@]}" "$@"; fi
 }
@@ -85,11 +97,16 @@ why() {                                                        # почему н
 }
 clone() { rm -rf "$dir.new"; g clone --quiet --depth 1 --branch "$BRANCH" "$REPO" "$dir.new"; }
 unpack() {
-  if ! r diff --quiet HEAD 2>/dev/null; then                   # кто-то правил файлы игры: правки не выбрасываем, а откладываем
+  local half="$dir/.git/ferma-half"                            # остался с прошлого раза: тогда распаковка оборвалась на середине, и отличия в файлах не от человека
+  if [ ! -e "$half" ] && ! r diff --quiet HEAD 2>/dev/null; then                                                   # кто-то правил файлы игры: правки не выбрасываем, а откладываем
     quiet r -c user.name=ferma -c user.email=ferma@localhost stash push --quiet -m "до обновления $(date '+%F %T')" || return 1
     warn "Файлы игры были изменены. Изменения отложены, вернуть их: git -C \"$dir\" stash pop"
   fi
-  quiet r reset --quiet --hard FETCH_HEAD
+  # свой файл хозяина с таким же именем, как у нового файла игры, не затираем, а оставляем рядом
+  r ls-files -o --exclude-standard -z 2>/dev/null | while IFS= read -r -d '' f; do
+    if r cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then mv "$dir/$f" "$dir/$f.мой" && warn "Ваш файл $f теперь называется $f.мой: под прежним именем пришёл файл игры"; fi
+  done || true
+  : >"$half"; quiet r reset --quiet --hard FETCH_HEAD && rm -f "$half"
 }
 download() {
   old=""
@@ -114,35 +131,28 @@ download() {
 
 # ------------------------------------------------------------ база
 wait_db() { local i; for i in $(seq 60); do compose exec -T db pg_isready -q -h 127.0.0.1 -U ferma -d ferma </dev/null >/dev/null 2>&1 && return 0; [ "$i" -gt "${1:-60}" ] && break; sleep 1; done; return 1; }
-backup() {
-  copy=""
-  if ! wait_db 1; then                                         # база остановлена: поднимаем, иначе обновление пройдёт без копии
-    "${D[@]}" volume inspect ferma_db >/dev/null 2>&1 || return 0                                                  # первая установка, ферм ещё нет
-    quiet compose rm -sf db app || true
-    if ! { quiet compose up -d db && wait_db; }; then warn "База не запускается, поэтому копию ферм снять не вышло."; return 0; fi
-  fi
+db_up() {                                                      # поднимаем базу, даже если всё было остановлено
+  wait_db 1 && return 0
+  quiet compose rm -sf db app || true
+  quiet compose up -d db && wait_db
+}
+backup() {                                                     # игра уже остановлена, поэтому в копию попадает всё до последней минуты
   mkdir -p "$dir/копии"
   local f; f="$dir/копии/ferma-$(date +%F-%H%M%S).dump"
-  if ! compose exec -T db pg_dump -U ferma -Fc ferma >"$f.part" </dev/null || [ ! -s "$f.part" ]; then rm -f "$f.part"; fail "Не получилось сохранить копию базы, поэтому дальше не иду. Хватает ли места на диске? Проверьте: df -h"; fi
+  if ! compose exec -T db pg_dump -U ferma -Fc ferma >"$f.part" </dev/null || [ ! -s "$f.part" ]; then
+    rm -f "$f.part"; quiet compose start app || true; fail "Не получилось сохранить копию базы, поэтому дальше не иду. Хватает ли места на диске? Проверьте: df -h"
+  fi
   mv "$f.part" "$f"; copy="$f"; say "Копия ферм: $f"
   [ ! -f "$arg" ] || return 0                                  # сейчас будем возвращать фермы из файла: он сам может быть самой старой копией, поэтому ничего не стираем
   rm -f "$dir/копии/"*.part                                    # храним десять последних и ещё по первой копии за каждый из 14 последних дней с обновлениями
   (cd "$dir/копии" && ls | grep -E '^ferma-[0-9]{4}(-[0-9]{2}){2}-[0-9]{6}\.dump$' | sort | awk '{ d = substr($0, 7, 10); f[NR] = $0; if (!(d in was)) { was[d]; first[NR] = ++days } }
     END { for (i = 1; i <= NR - 10; i++) if (!first[i] || first[i] <= days - 14) print f[i] }' | while IFS= read -r f; do rm -f "$f"; done) || true
 }
-restore() {
-  quiet compose up -d db && wait_db || fail "База не запускается, поэтому ничего не меняю."
-  if [ "$(compose exec -T db psql -U ferma -d ferma -Atc 'select count(*) from users' 2>/dev/null </dev/null || echo 0)" -gt 0 ]; then
-    ask "На сервере уже есть фермы. Заменить их фермами из файла? Нынешние сохранены в папке «копии»." || fail "Ничего не меняю."
-  fi
-  quiet compose stop app || true
-  # файл разворачиваем в отдельную базу и только потом меняем их местами: испорченный файл не навредит, а новые таблицы игры не помешают
-  if ! compose exec -T db sh -c 'dropdb -U ferma --if-exists ferma_new && createdb -U ferma ferma_new && pg_restore -U ferma -d ferma_new --no-owner --exit-on-error' <"$1" >"$log" 2>&1 \
-  || ! compose exec -T db psql -q -U ferma -d postgres -v ON_ERROR_STOP=1 -c 'drop database if exists ferma_old' -c 'alter database ferma rename to ferma_old; alter database ferma_new rename to ferma' -c 'drop database ferma_old' </dev/null >"$log" 2>&1; then
-    tail -n 5 "$log" || true; quiet compose start app || true
-    fail "Файл с копией испорчен или сохранён не до конца, фермы из него не восстановились. На сервере всё осталось как было."
-  fi
-  say "Фермы из файла на месте."
+load() {                                                       # файл разворачиваем в отдельную базу и только потом меняем их местами: испорченный файл не навредит, а новые таблицы игры не помешают
+  local sql="psql -q -U ferma -d postgres -v ON_ERROR_STOP=1"
+  compose exec -T db sh -c 'dropdb -U ferma --if-exists ferma_new && createdb -U ferma ferma_new && pg_restore -U ferma -d ferma_new --no-owner --exit-on-error' <"$1" >"$log" 2>&1 \
+  && compose exec -T db $sql -c 'drop database if exists ferma_old' -c 'alter database ferma rename to ferma_old; alter database ferma_new rename to ferma' -c 'drop database ferma_old' </dev/null >"$log" 2>&1 \
+  || { tail -n 5 "$log" || true; compose exec -T db dropdb -U ferma --if-exists ferma_new </dev/null >/dev/null 2>&1 || true; return 1; }
 }
 
 # ------------------------------------------------------------ запуск
@@ -160,14 +170,30 @@ healthy() {
     sleep 2
   done; return 1
 }
+room() { local m; m="$(df -Pm "$("${D[@]}" info -f '{{.DockerRootDir}}' 2>/dev/null)" 2>/dev/null | awk 'NR == 2 { print $4 }')"; echo "${m:-9999}"; }      # сколько мегабайт осталось у Docker
+tidy() { [ "$(room)" -ge 1000 ] || "${D[@]}" builder prune -f >/dev/null 2>&1 || true; }                                   # мало места: убираем остатки прежних сборок, иначе базе некуда писать и она не запустится
+alive() { [ "$("${D[@]}" inspect -f '{{.State.Health.Status}}' "$(compose ps -q app 2>/dev/null)" 2>/dev/null)" = healthy ]; }
 version() { r rev-parse --short=12 HEAD; }
-start() {
-  local i p now; now="ferma-app:$(version)"
-  if ! "${D[@]}" image inspect "$now" >/dev/null 2>&1; then    # собранную версию второй раз не собираем: перезапуск и возврат прежней не зависят от интернета
+lock() { local i; for i in $(seq 90); do ! flock -n 9 || return 0; [ "$i" != 1 ] || note "Скрипт ещё работает в другом окне, жду его…"; sleep 1; done; return 1; }
+build() {                                                      # собранную версию второй раз не собираем: перезапуск и возврат прежней не зависят от интернета
+  local now; now="ferma-app:$(version)"
+  if ! "${D[@]}" image inspect "$now" >/dev/null 2>&1; then
     say "Собираю игру. Первый раз это минута или две, потом быстрее…"
-    quiet compose build && "${D[@]}" tag ferma-app "$now" || return 1
+    if ! compose build >"$log" 2>&1; then
+      if grep -q "no space left" "$log"; then
+        warn "Кончилось место на диске. Убираю остатки прежних сборок и пробую ещё раз…"
+        "${D[@]}" builder prune -f >/dev/null 2>&1 || true
+        compose build >"$log" 2>&1 && "${D[@]}" tag ferma-app "$now" && return
+        "${D[@]}" builder prune -f >/dev/null 2>&1 || true
+      fi
+      tail -n 30 "$log" || true; return 1
+    fi
+    "${D[@]}" tag ferma-app "$now" || return 1
   fi
-  "${D[@]}" tag "$now" ferma-app || return 1
+  "${D[@]}" tag "$now" ferma-app
+}
+start() {
+  local i p
   say "Перезапускаю…"
   for i in $(seq 20); do
     quiet compose rm -sf db app || true                        # всегда с чистого места: прерванный перезапуск оставляет полуготовые контейнеры, и следующий о них спотыкается
@@ -177,7 +203,19 @@ start() {
     sleep 3
   done; return 1
 }
-address() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | grep . || hostname -I 2>/dev/null | awk '{print $1}' | grep . || echo localhost; }
+undo() {                                                       # прежняя версия и фермы, какими они были перед обновлением: новая могла успеть переделать таблицы
+  local from="$copy"; [ ! -f "$arg" ] || from="$arg"           # фермы просили взять из файла: берём их и с прежней версией
+  quiet compose rm -sf app || true                             # сначала останавливаем новую версию: она перезапускается по кругу и снова испортила бы вернувшиеся фермы
+  quiet r reset --quiet --hard "$old" && build || return 1
+  if [ -n "$from" ]; then db_up && load "$from" || warn "Фермы из копии не вернулись. Верните их сами: bash ferma.sh \"$from\""; fi
+  start
+}
+inner() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | grep . || hostname -I 2>/dev/null | awk '{print $1}' | grep . || echo localhost; }
+address() {                                                    # у облачного сервера свой адрес внутренний, а внешний знает только сайт снаружи
+  case "$(inner)" in 10.*|192.168.*|172.1[6-9].*|172.2?.*|172.3[01].*|100.*|localhost)
+    compose exec -T app node -e 'fetch("https://api.ipify.org", { signal: AbortSignal.timeout(5000) }).then(r => r.text()).then(t => { if (!/^[0-9.]+$/.test(t)) throw 0; console.log(t); }).catch(() => process.exit(1))' 2>/dev/null </dev/null && return;; esac
+  inner
+}
 where() {
   local p d; p="$(get PORT)"; d="$(get DOMAIN)"
   case "$p" in 127.0.0.1:*) if [ -n "$d" ]; then echo "https://$d"; else echo "http://$p (только на самом сервере)"; fi;; *) echo "http://$(address):$p";; esac
@@ -185,10 +223,10 @@ where() {
 
 open_https() {                                                 # домен работает: порт игры закрываем снаружи, чтобы пароли шли только по https
   local i again=(); [ -z "$arg" ] || [ -f "$arg" ] || again=(--force-recreate)                                     # домен назвали заново: пусть сертификат просит сразу, а не после своей паузы
-  note "Проверяю https://$(get DOMAIN), первый раз это до полутора минут: нужно получить сертификат…"
-  quiet compose up -d ${again[@]+"${again[@]}"} https || return 1
+  note "Проверяю https://$(get DOMAIN), первый раз это до двух минут: нужно получить сертификат…"
+  compose up -d ${again[@]+"${again[@]}"} https >"$log" 2>&1 || return 1
   for i in $(seq 45); do
-    if compose exec -T app node -e 'const d = process.argv[1]; require("https").get({ host: "https", servername: d, headers: { host: d }, path: "/healthz", timeout: 5000 }, r => process.exit(r.statusCode === 200 ? 0 : 1)).on("error", () => process.exit(1)).on("timeout", () => process.exit(1))' "$(get DOMAIN)" 2>/dev/null; then
+    if compose exec -T app node -e 'const d = require("url").domainToASCII(process.argv[1]); require("https").get({ host: "https", servername: d, headers: { host: d }, path: "/healthz", timeout: 5000 }, r => process.exit(r.statusCode === 200 ? 0 : 1)).on("error", () => process.exit(1)).on("timeout", () => process.exit(1))' "$(get DOMAIN)" 2>/dev/null; then
       if [ "$(get PORT)" != "127.0.0.1:$1" ]; then put PORT "127.0.0.1:$1"; quiet compose up -d app; healthy; fi
       return 0
     fi
@@ -196,11 +234,20 @@ open_https() {                                                 # домен ра
   done; return 1
 }
 
+why_not() {                                                    # почему https не включился, простыми словами
+  local ip now; ip="$(address)"
+  now="$(compose exec -T app node -e 'require("dns").lookup(require("url").domainToASCII(process.argv[1]), { family: 4 }, (e, a) => console.log(a || ""))' "$(get DOMAIN)" 2>/dev/null || true)"
+  if grep -qE "port is already allocated|address already in use" "$log"; then echo "Порт 80 или 443 на этом сервере занят другой программой, освободите его."
+  elif [ -z "$now" ]; then echo "У домена ещё нет адреса: там, где вы его покупали, создайте запись A со значением $ip."
+  elif [ "$now" != "$ip" ]; then echo "Домен ведёт на $now, а адрес этого сервера $ip: поправьте запись A там, где покупали домен."
+  else echo "Домен указан верно, разрешите порты 80 и 443 в панели хостинга."; fi
+}
+
 main() {
   local self="${BASH_SOURCE[0]:-}" arg="${1:-}" port was plain=""
   log="$(mktemp)"; trap 'rm -f "$log"' EXIT
   trap '' HUP                                                  # закрыли окно или пропала связь с сервером: доделываем без них
-  trap 'echo; warn "Остановлено. Фермы целы. Чтобы игра точно работала, запустите скрипт ещё раз."; exit 130' INT TERM
+  exec 8>&1; trap '{ echo; warn "Остановлено. Фермы целы. Чтобы игра точно работала, запустите скрипт ещё раз."; } >&8; exit 130' INT TERM
   if [ -f "$self" ]; then here="$(cd "$(dirname "$self")" && pwd)"; else here="$PWD"; fi
   dir="$here/HappyFarming"
   if [ -f "$here/web/compose.server.yaml" ] && [ -d "$here/.git" ]; then dir="$here"; fi                           # скрипт запустили прямо из папки игры
@@ -209,14 +256,14 @@ main() {
     arg="$(cd "$(dirname "$arg")" && pwd)/$(basename "$arg")"
     [ "$(head -c 5 "$arg" | tr -d '\0')" = PGDMP ] || fail "Файл $arg не похож на копию базы этой игры."
   elif [[ "$arg" == */* || "$arg" == *.dump ]]; then fail "Не вижу файла $arg."
-  elif [ -n "$arg" ] && ! [[ "$arg" =~ ^[A-Za-z0-9.-]+\.[A-Za-z][A-Za-z0-9-]+$ ]]; then fail "Не понял «$arg». Можно указать домен, например ferma.site.ru, или файл с копией базы."; fi
-  if command -v flock >/dev/null; then exec 9<"$(dirname "$dir")"; flock -n 9 || fail "Скрипт уже работает в другом окне, подождите его."; fi
+  elif [ -n "$arg" ] && ! [[ "$arg" =~ ^[^[:space:]:@]+\.[^[:space:]:@.0-9][^[:space:]:@.]+$ ]]; then fail "Не понял «$arg». Можно указать домен, например ferma.site.ru, или файл с копией базы."; fi
+  if command -v flock >/dev/null; then exec 9<"$(dirname "$dir")"; lock || fail "Скрипт всё ещё работает в другом окне. Запустите его, когда тот закончит."; fi
 
   find_docker
   find_compose
 
   if [ -z "${FERMA_FRESH:-}" ]; then
-    say "Скачиваю последнюю версию с GitHub…"
+    if [ -d "$dir/.git" ]; then say "Скачиваю последнюю версию с GitHub…"; else say "Скачиваю игру с GitHub, это около 100 МБ…"; fi
     download
     if [ "$dir" != "$here" ] && ! cmp -s "$dir/ferma.sh" "$here/ferma.sh" && bash -n "$dir/ferma.sh" 2>/dev/null; then   # сам скрипт тоже обновляется, но только целый
       cp "$dir/ferma.sh" "$here/ferma.sh.new" && chmod +x "$here/ferma.sh.new" && mv "$here/ferma.sh.new" "$here/ferma.sh"
@@ -225,35 +272,63 @@ main() {
   else old="${FERMA_FRESH#new}"; fi
 
   if [ -n "$plain" ]; then quiet compose rm -sf https || true; put DOMAIN ""; port="$(get PORT)"; put PORT "${port##*:}"; fi
-  was="$(get DOMAIN)"; [ -z "$arg" ] || [ -f "$arg" ] || put DOMAIN "$arg"
-  choose_port
-  backup
-  if [ -f "$arg" ]; then restore "$arg"; fi
-  if ! start; then
-    compose logs --tail 25 app 2>/dev/null || true
-    if [ -n "$old" ] && [ "$old" != "$(r rev-parse HEAD)" ]; then
-      warn "Новая версия не запустилась, возвращаю прежнюю."
-      if quiet r reset --quiet --hard "$old" && start; then fail "В новой версии ошибка, поэтому игра снова работает на прежней: $(where)${copy:+
-Если с фермами что-то не так, верните их из копии: bash ferma.sh \"$copy\"}"; fi
+  was="$(get DOMAIN)"
+  if [ -n "$arg" ] && [ ! -f "$arg" ]; then put DOMAIN "$arg"; port="$(get PORT)"; [ "$arg" = "$was" ] || put PORT "${port##*:}"; fi      # пока новый домен не заработал, игра открыта по порту
+  choose_port; tidy
+  local farms=""                                               # пусто: первая установка, ферм ещё нет
+  if "${D[@]}" volume inspect ferma_db >/dev/null 2>&1; then
+    if db_up; then farms="$(compose exec -T db psql -U ferma -d ferma -Atc 'select count(*) from users' 2>/dev/null </dev/null || echo 0)"
+    else warn "База не запускается, поэтому копию ферм снять не вышло."; [ ! -f "$arg" ] || fail "Ничего не меняю."; fi
+  elif [ -z "$arg" ]; then                                     # базы нет, а копии есть: её удалили вместе с фермами
+    local last; last="$(ls "$dir/копии/"ferma-*.dump 2>/dev/null | sort | tail -n 1 || true)"
+    if [ -n "$last" ]; then
+      if ask "Базы с фермами на сервере нет, но есть копия: $(basename "$last"). Вернуть фермы из неё?"; then arg="$last"
+      else warn "Игра начнётся с пустыми фермами. Вернуть их из копии можно так: bash ferma.sh \"$last\""; fi
     fi
-    fail "Игра не запустилась и сейчас не работает. Подробности выше. Фермы на месте${copy:+, копия: $copy}"
+  fi
+  if [ -f "$arg" ] && [ "${farms:-0}" -gt 0 ]; then ask "На сервере уже есть фермы. Заменить их фермами из файла? Нынешние сохраню в папку «копии»." || fail "Ничего не меняю."; fi
+  local ok="" new; copy=""; new="$(r rev-parse HEAD)"
+  if build; then                                               # собираем, пока прежняя игра работает
+    tidy; [ "$(room)" -ge 50 ] || ! alive || fail "На диске сервера почти нет места, осталось $(room) МБ, поэтому работающую игру не трогаю. Освободите место и запустите скрипт ещё раз."
+    [ -z "$farms" ] || { quiet compose stop app || true; backup; }
+    if [ -f "$arg" ]; then
+      db_up || fail "База не запускается, поэтому ничего не меняю."
+      load "$arg" || { quiet compose start app || true; fail "Файл с копией испорчен или сохранён не до конца, фермы из него не вернулись. На сервере всё осталось как было."; }
+      say "Фермы из файла на месте."
+    fi
+    if start; then ok=1; else compose logs --tail 25 app 2>/dev/null || true; fi
+  elif alive; then                                             # не собралось, а прежняя игра работает: её не трогаем
+    [ -z "$old" ] || quiet r reset --quiet --hard "$old" || true
+    fail "Новая версия не собралась, подробности выше. Игра продолжает работать на прежней: $(where)"
+  fi
+  if [ -z "$ok" ]; then
+    if [ -n "$old" ] && [ "$old" != "$new" ]; then
+      warn "Новая версия не запустилась, возвращаю прежнюю."
+      if undo; then fail "В новой версии ошибка, подробности выше. Игра снова работает на прежней версии, фермы на месте: $(where)"; fi
+    fi
+    fail "Игра не запустилась и сейчас не работает, подробности выше. Фермы на месте${copy:+, копия: $copy}"
   fi
   r update-ref refs/ferma/good HEAD || true                    # эта версия точно работает: к ней и вернёмся, если следующая окажется плохой
   "${D[@]}" images ferma-app --format '{{.Tag}}' | grep -vxE "latest|<none>|$(version)" | while read -r i; do "${D[@]}" rmi "ferma-app:$i"; done >/dev/null 2>&1 || true
   "${D[@]}" image prune -f --filter label=app=ferma >/dev/null 2>&1 || true                                      # прежние сборки игры место не занимают
+  "${D[@]}" builder prune -f --filter until=72h >/dev/null 2>&1 || true
 
   port="$(get PORT)"; port="${port##*:}"
   note; say "Готово! Версия от $(r log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M')"
   if [ -n "$(get DOMAIN)" ]; then
-    if open_https "$port"; then say "Игра открыта: https://$(get DOMAIN)"; return; fi
-    warn "Адрес https://$(get DOMAIN) пока не отвечает. Домен должен указывать на этот сервер, а порты 80 и 443 быть открыты и не заняты. Поправьте и запустите: bash ferma.sh $(get DOMAIN)"
+    if open_https "$port"; then
+      say "Игра открыта: https://$(get DOMAIN)"
+      note "Не открывается? Разрешите порты 80 и 443 в панели хостинга. Вернуться на адрес с портом: bash ferma.sh http"; return
+    fi
+    warn "Адрес https://$(get DOMAIN) пока не работает. $(why_not) Потом запустите: bash ferma.sh $(get DOMAIN)${arg:+. А если это было имя файла, то такого файла здесь нет}"
     if [ "$(get PORT)" != "$port" ]; then put PORT "$port"; quiet compose up -d app || true; fi
     if [ -n "$arg" ] && [ ! -f "$arg" ]; then                  # домен указали только что, и он не заработал: не запоминаем, иначе каждый запуск ждал бы его зря
-      quiet compose rm -sf https || true; put DOMAIN "$was"; [ -z "$was" ] || quiet compose up -d https || true
+      quiet compose rm -sf https || true; put DOMAIN "$was"; [ -z "$was" ] || compose up -d https >/dev/null 2>&1 || true
     fi
   fi
-  say "Игра открыта: $(where)"
+  was="$(where)"; say "Игра открыта: $was"
   case "$(get PORT)" in 127.0.0.1:*) return;; esac
+  [ "$was" = "http://$(inner):$port" ] || note "Из той же сети, где стоит сервер: http://$(inner):$port"
   note "Не открывается снаружи? Разрешите порт $port в панели хостинга."
   [ -n "$(get DOMAIN)" ] || note "По http пароли идут без шифрования. Есть домен? Включите https: bash ferma.sh ваш-домен.ru"
 }

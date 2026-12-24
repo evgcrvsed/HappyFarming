@@ -446,7 +446,26 @@ export class Game {
   update(dt: number) {
     const v = this.visit;
     if (v?.real) v.farm.advance(dt / 3600 * v.real.speed, !v.real.live);
-    this.athome(() => this.live(dt));
+    this.pour.here = v && this.rain.here ? this.pour.here + dt : 0;
+    if (v && this.rain.here) this.soak(v.farm, this.pour.here);
+    this.athome(() => { this.live(dt); this.wet(dt); });
+  }
+  /** Идёт ли дождь там, где игрок сейчас, и на его ферме. Погоду знает картинка, она и говорит об этом правилам. */
+  rain = { here: false, home: false };
+  private pour = { here: 0, home: 0 };           // сколько секунд уже льёт
+  private rained = false;
+  /** Дождь сам поливает всё, что растёт: не разом, а каждую грядку в свою секунду. */
+  private soak(f: Farm, t: number): number {
+    let n = 0;
+    for (const o of f.objs) if (o.growing && o.wet <= 0 && t > (o.x * 7 + o.y * 11) % 17 / 3) { f.water(o); this.changed(o); n++; }
+    return n;
+  }
+  private wet(dt: number) {
+    if (!this.rain.home) { this.pour.home = 0; this.rained = false; return; }
+    if (!this.soak(this.home, this.pour.home += dt)) return;
+    this.touch();
+    if (!this.rained && !this.visit) this.toast('Пошёл дождь, он сам польёт грядки');
+    this.rained = true;
   }
   private live(dt: number) {
     const s = this.s, dh = dt / 3600 * s.opts.speed;

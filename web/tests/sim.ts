@@ -271,6 +271,13 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   ok('пришёл туда же', Math.hypot(far.x - sim.me.x, far.y - sim.me.y) < .05 && far.pose === 'stand', [far.x, far.y, sim.me.x, sim.me.y]); ok('по дороге не отстаёт', worst < 2.2, worst); ok('делает то же самое', [...poses].every(p => seen.has(p)) && poses.has('pick') && poses.has('water'), [[...poses], [...seen]]);
   const late = new Far(); late.take({ ...moveOf(sim.me), x: 0, y: 5, path: [[10, 5]], v: 5, pose: 'walk' }, 1); ok('кто пришёл позже, видит его уже в пути', Math.abs(late.x - 5) < .3, late.x); late.take({ ...moveOf(sim.me), x: 60, y: 5, path: [] }); ok('очень далеко переносится сразу', late.x === 60);
 }
+{ // дождь сам поливает грядки, но только пока идёт
+  const { g } = make(), said: string[] = []; g.on = e => { if (e.t === 'toast') said.push(e.msg); };
+  for (let x = 0; x < 6; x += 2) g.home.plot(x, 0, 'crop', 'pumpkin', 1);
+  const dry = () => g.home.objs.filter(o => g.can('water', o, o.x, o.y, g.home)).length, n = dry(), go = (sec: number) => { for (let i = 0; i < sec * 20; i++) g.update(.05); };
+  go(5); ok('без дождя сухо', n >= 3 && dry() === n, [n, dry()]); g.rain.home = true; go(.5); ok('капли падают не все разом', dry() > 0 || n < 3, dry()); go(20); ok('дождь полил всё', dry() === 0, dry()); ok('и сказано об этом один раз', said.filter(q => /дождь/.test(q)).length === 1, said);
+  const gold = g.s.gold; go(5); ok('за дождь денег не берут и не дают', g.s.gold === gold); g.rain.home = false; for (const o of g.home.objs) o.wet = 0; go(5); ok('кончился: снова сохнет', dry() > 0);
+}
 { // соседям помогаем без счёта: сколько грядок просит воды, столько и польём, но по второму кругу за те же сутки не выйдет
   const { g, sim } = make(), nb = D.NEIGHBOURS[0]; g.goVisit(nb); sim.enterVisit(); const n = g.todo(), gold = g.s.gold; ok('дел больше трёх', n.water > 3 && n.fert > 3 && n.shoo === 3 && n.pet === 1, n);
   const all = () => { for (const o of g.visit!.farm.objs) for (let a; (a = g.visitAct(o)); ) if (!g.perform(a, o.x, o.y)) return false; return true; };
