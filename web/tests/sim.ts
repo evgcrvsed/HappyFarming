@@ -12,7 +12,7 @@ const make = (gold = 1e6, level = 40, size = 10) => { const s = newSave(0); s.go
 /** Крутит время, пока не выполнится условие. Возвращает секунды. */
 const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { let t = 0; while (!until() && t < max) { sim.update(1 / 60); each?.(); t += 1 / 60; } return t; };
 
-{ // очередь: всё сделано по порядку, длинная быстрее
+{ // очередь: всё сделано по порядку и в одном темпе, сколько бы дел ни накопилось
   const { g, sim } = make();
   const order: string[] = [];
   g.on = e => { if (e.t === 'fx' && e.kind === 'dig') order.push(`${e.x - 1},${e.y - 1}`); };
@@ -20,10 +20,11 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
   ok('повторно не добавляется', !sim.add('dig', 2, 2));
   const want = sim.jobs.map(j => `${j.x},${j.y}`), t = run(sim, () => !sim.jobs.length);
   ok('десять грядок вскопаны по порядку', want.join(' ') === order.join(' '), order);
-  ok('не слишком долго', t < 13, t);
+  ok('не слишком долго', t < 15, t);
   for (let y = 0; y < 20; y += 2) for (let x = 0; x < 20; x += 2) sim.add(g.home.at(x, y) ? 'sow' : 'dig', x, y, 'radish');
-  const n = sim.jobs.length, t2 = run(sim, () => !sim.jobs.length);
-  ok('сто дел меньше минуты', t2 < 60, [n, t2]);
+  const n = sim.jobs.length; let fast = 0, fastest = 0, x0 = sim.me.x, y0 = sim.me.y;
+  const t2 = run(sim, () => { fast = Math.max(fast, sim.me.rate); fastest = Math.max(fastest, Math.hypot(sim.me.x - x0, sim.me.y - y0)); x0 = sim.me.x; y0 = sim.me.y; return !sim.jobs.length; }, 300);
+  ok('при сотне дел фермер не торопится', n === 100 && fast === 1 && t2 / n > .7, [n, t2, fast, fastest]);
 }
 { // «вскопать и сразу посадить» это одно дело
   const { g, sim } = make();
@@ -78,7 +79,7 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
 { // Помощник: по кругу собирает, копает, сажает, поливает и слушается предела трат
   const { g, sim } = make(1000);
   for (let x = 0; x < 12; x += 2) for (let y = 0; y < 6; y += 2) { const o = g.home.plot(x, y, 'crop', 'radish'); o.age = o.hours; o.prev = 'radish'; }
-  Object.assign(g.s.helper, { on: true, keep: 700, crop: 'same', sell: false });
+  Object.assign(g.s.helper, { on: true, keep: 700, crop: 'same' });
   run(sim, () => false, 90);
   const grown = g.home.objs.filter(o => o.state === 'crop' && !o.ready).length, spent = 1000 - g.s.gold;
   ok('собрал весь урожай', g.s.items.radish === 18, g.s.items.radish);
@@ -234,14 +235,11 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
   for (let i = 0; i < 4000 && !bed.fert; i++) c.update(1 / 20); ok('и в открытой игре тоже', bed.fert && !bed.pest, [bed.fert, bed.pest]);
 }
 ok('время без лишних нулей', realTime(48, 1) === '2 д' && realTime(40, 1) === '1 д 16 ч' && realTime(4, 1) === '4 ч' && realTime(24, 1000) === '1 мин 27 с' && realTime(0, 60) === '0 с', [realTime(48, 1), realTime(40, 1), realTime(4, 1), realTime(24, 1000)]);
-{ // монеты кончились: Иван продаёт часть урожая и сажает дальше, а игрок узнаёт, что овощи можно продать
-  const field = (gold: number, sell: boolean) => { const { g, sim } = make(gold), said: string[] = []; g.s.helper = { ...g.s.helper, on: true, keep: 100, sell }; g.on = e => { if (e.t === 'toast') said.push(e.msg); }; g.s.orders = [{ who: 'Оксана', item: 'radish', n: 2, gold: 1, xp: 1, gems: 0 }];
-    for (let x = 0; x < 16; x += 2) for (let y = 0; y < 4; y += 2) { const o = g.home.plot(x, y, 'crop', 'radish'); o.age = o.hours; o.prev = 'radish'; } return { g, sim, said, green: () => g.home.objs.filter(o => o.growing).length }; };
-  const no = field(110, false); run(no.sim, () => false, 150); ok('без разрешения продавать Иван встаёт', no.green() === 0 && helperStuck(no.g) === 'money' && no.g.s.items.radish === 16, [no.green(), no.g.s.items.radish, no.g.s.gold]);
-  const yes = field(110, true); run(yes.sim, () => false, 150); ok('с разрешением засаживает всё поле заново', yes.green() === 16 && yes.g.s.gold >= 100, [yes.green(), yes.g.s.gold]);
-  ok('то, что просят соседи, не продаёт', yes.g.s.items.radish >= 2, yes.g.s.items.radish); ok('говорит об этом один раз', yes.said.filter(t => /Иван продаёт/.test(t)).length === 1, yes.said);
-  const rich = field(5000, true); run(rich.sim, () => false, 150); ok('пока монеты есть, урожай цел', rich.green() === 16 && rich.g.s.items.radish === 16, rich.g.s.items.radish);
-  const away = field(110, true); away.g.goVisit('Баба Нюра'); away.sim.enterVisit(); run(away.sim, () => false, 150); ok('и пока игрок в гостях, тоже', away.green() === 16, away.green());
+{ // монеты кончились: Иван останавливается и ничего не продаёт сам, а игрок узнаёт, что овощи можно продать
+  const field = (gold: number) => { const { g, sim } = make(gold); g.s.helper = { ...g.s.helper, on: true, keep: 100 };
+    for (let x = 0; x < 16; x += 2) for (let y = 0; y < 4; y += 2) { const o = g.home.plot(x, y, 'crop', 'radish'); o.age = o.hours; o.prev = 'radish'; } return { g, sim, green: () => g.home.objs.filter(o => o.growing).length }; };
+  const no = field(110); run(no.sim, () => false, 200); ok('без монет Иван встаёт, урожай цел', no.green() === 0 && helperStuck(no.g) === 'money' && no.g.s.items.radish === 16 && no.g.s.gold >= 100, [no.green(), no.g.s.items.radish, no.g.s.gold]);
+  no.g.sell('radish', 16); no.g.s.gold += 2000; run(no.sim, () => false, 200); ok('появились монеты, засаживает всё поле', no.green() === 16 && !helperStuck(no.g), no.green());
   const { g } = make(5), tips: string[] = []; g.on = e => { if (e.t === 'advice') tips.push(e.id); }; g.update(1); ok('продавать нечего - подсказки нет', !tips.length); g.s.items.radish = 3; g.update(1); g.update(1); g.pay(50); ok('монет нет, а урожай есть: подсказка один раз', tips.join() === 'sell', tips);
 }
 { // вороны и жабы ждут пятого уровня

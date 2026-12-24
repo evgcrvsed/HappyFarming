@@ -287,7 +287,7 @@ export class Ui implements Face {
   /** Почему Иван стоит, хотя грядки просят работы. Пусто - всё в порядке. */
   get ivanWoe(): string {
     const { g } = this.app, h = g.s.helper, why = h.on && !this.app.sim.chore ? helperStuck(g) : '';
-    return why === 'seeds' ? 'Не знаю, что сажать. Выбери в моих настройках' : why !== 'money' ? '' : `Монет на семена не хватает${h.keep ? `, запас ${num(h.keep)} я не трогаю` : ''}. ` + (Object.keys(g.s.items).some(k => g.s.items[k] > 0) ? h.sell ? 'Продай что-нибудь на складе' : 'Продай урожай или разреши мне продавать его самому' : 'Помоги соседям, они заплатят');
+    return why === 'seeds' ? 'Не знаю, что сажать. Выбери в моих настройках' : why !== 'money' ? '' : `Монет на семена не хватает${h.keep ? `, запас ${num(h.keep)} я не трогаю` : ''}. ` + (Object.keys(g.s.items).some(k => g.s.items[k] > 0) ? 'Продай что-нибудь на складе' : 'Помоги соседям, они заплатят');
   }
   /** Что случилось, пока игрока не было. */
   welcome(away: number, news: { guest: string; helped: number }[] = []) {

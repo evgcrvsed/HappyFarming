@@ -10,7 +10,7 @@ export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: n
 /** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
 export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean; mute: string[] }
 export interface Helper {
-  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; sell: boolean; love: number;
+  on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; love: number;
   crop: string;                // 'same' - то же, что росло, иначе культура
   area: [number, number][] | null;   // обведённые грядки, null - вся ферма
   keep: number;                // сколько монет не трогать
@@ -39,7 +39,7 @@ export type Ev =
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
 
-export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, sell: true, crop: 'same', area: null, keep: 100, love: 1 });
+export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100, love: 1 });
 /** За столько секунд работы без ласки любовь Ивана падает со 100% до нуля. */
 const LOVE_SEC = 3600;
 
@@ -78,7 +78,7 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   out.opts = { ...n.opts, ...d.opts };
   if (!Array.isArray(out.opts.mute)) out.opts.mute = [];
   out.look = { ...n.look, ...d.look };
-  out.helper = { ...n.helper, ...d.helper };
+  out.helper = { ...n.helper, ...d.helper }; delete (out.helper as { sell?: boolean }).sell;
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
@@ -109,7 +109,6 @@ export class Game {
   private scared = new Map<Obj, number>();     // кого заметило пугало и через сколько секунд прогонит
   private scareT = 0;
   private pollen = POLLEN_HOURS;
-  private saleT = 0;                           // через сколько секунд Иван снова скажет, что продаёт урожай
   private flight: { o: Obj; t: number } | null = null;                       // к какой грядке летит пчела и через сколько секунд сядет
 
   constructor(s: Save) {
@@ -472,7 +471,6 @@ export class Game {
     this.scare(dt);
     this.bees(dt, dh);
     if (s.gold < D.DIG_COST * 2) this.broke();
-    this.saleT -= dt;
     if (s.level > 1 && !s.seen.includes('bee')) {                              // первый улей дарит Иван
       s.seen.push('bee'); s.inbox.push(['animal/bee', 'Иван']);
       this.toast('Иван подарил тебе улей! Он в подарках'); this.sound('notify'); this.touch(); this.emit({ t: 'money' });
@@ -597,21 +595,6 @@ export class Game {
     this.count('sold', n);
   }
   thingPrice(key: string): number { const [k, id] = key.split('/'), i = info(k, id); return i.dia ? 0 : Math.trunc(i.cost * .3); }
-  /** Иван продаёт часть урожая с грядок, когда не хватает на семена. Что просят соседи, не трогает. Возвращает, получилось ли. */
-  ivanSell(): boolean {
-    const s = this.s, h = s.helper, spare = (k: string) => (s.items[k] || 0) - s.orders.reduce((n, o) => n + (o.item === k ? o.n : 0), 0);
-    if (!h.sell || s.tut <= D.TUTORIAL.findIndex(t => t[1] === 'sold')) return false;                  // продавать учится сам игрок
-    const want = plots(this).map(o => price(this, o)).filter(p => p !== null), dear = Math.max(0, ...want.map(p => p.cost));
-    let need = h.keep + want.reduce((n, p) => n + p.cost, 0) - s.gold;
-    if (!want.length || need <= 0) return false;
-    need = Math.max(need, h.keep + dear * 8 - s.gold);                          // чтобы не бегать на склад ради каждой грядки
-    const crops = Object.keys(D.CROPS).filter(k => spare(k) > 0), same = new Set(want.map(p => p.crop)), had = s.gold;
-    crops.sort((a, b) => Number(same.has(b)) - Number(same.has(a)) || spare(b) - spare(a));             // сначала то, что сам и растит
-    for (const k of crops) { if (need <= 0) break; const n = Math.min(spare(k), Math.ceil(need / itemPrice(k))); need -= n * itemPrice(k); this.sell(k, n); }
-    if (s.gold === had) return false;
-    if (this.saleT <= 0) { this.saleT = 180; this.toast('Иван продаёт часть урожая, чтобы хватило на семена'); }
-    return true;
-  }
   sellThing(key: string) {
     const p = this.thingPrice(key);
     if (!p || !((this.s.things[key] || 0) > 0)) return;

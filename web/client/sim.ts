@@ -134,7 +134,6 @@ export class Sim {
   rig: Rig | null = null;
   on: (e: SimEv) => void = () => {};
   chore: Chore | null = null;
-  chores = 0;                                  // сколько дел подряд сделал Иван: чем больше, тем он быстрее
   resting = 0;
   private nextId = 1;
   private hit = false;
@@ -186,8 +185,6 @@ export class Sim {
     this.stroll = p;
     if (this.phase !== 'work') { this.phase = 'idle'; this.me.stop(); }
   }
-  /** Во сколько раз фермер торопится: длинная очередь не должна утомлять. */
-  get rush() { return 1 + Math.min(2.2, Math.max(0, this.jobs.length - 3) * .07); }
 
   // ------------------------------------------------------------ гости
   enterVisit() {
@@ -232,11 +229,11 @@ export class Sim {
   }
 
   private farmer(dt: number) {
-    const w = this.me, g = this.g, f = this.farm, k = this.rush, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y });
+    const w = this.me, g = this.g, f = this.farm, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y });
     if (this.phase === 'work') {
       const j = this.jobs[0];
       if (!j) { this.reset(); return; }
-      w.t += dt * k; w.rate = k;
+      w.t += dt; w.rate = 1;
       if (!this.hit && w.t >= w.dur * .58) {
         this.hit = true;
         const o = f.at(j.x, j.y);
@@ -265,7 +262,7 @@ export class Sim {
     if (!j) { if (this.phase === 'walk') { this.phase = 'idle'; w.stop(); } if (w.pose === 'walk') w.pose = 'stand'; return; }
     const o = f.at(j.x, j.y), box = o || { x: j.x, y: j.y, w: 2, h: 2 };
     if (this.phase === 'idle') { w.go(f, standPoints(f, box, !o || o.kind === 'plot')); this.phase = 'walk'; }
-    if (w.step(dt, f, 1 + (k - 1) * .75, foot)) {
+    if (w.step(dt, f, 1, foot)) {
       w.face({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
       w.start(poseOf(j.act, o), .62);
       this.phase = 'work'; this.hit = false;
@@ -282,18 +279,18 @@ export class Sim {
   }
   private helper(dt: number) {
     this.g.ivanBusy = !!this.chore;
-    const w = this.ivan, g = this.g, f = g.home, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y }), pace = g.s.helper.on ? g.ivanPace : 1, k = (1 + Math.min(2, this.chores * .06)) * pace;
+    const w = this.ivan, g = this.g, f = g.home, foot = () => this.on({ t: 'step', who: w, x: w.x, y: w.y }), pace = g.s.helper.on ? g.ivanPace : 1;
     const c = this.chore, o = c && f.at(c.x, c.y);
     if (c && (!g.s.helper.on || !o || this.busy(o) || !this.ivanHit && (!g.can(c.act, o, c.x, c.y, f) || !withinLimit(g, c)))) { this.chore = null; this.ivanWork = false; w.stop(); w.pose = 'stand'; return; }
     if ((this.hugT -= dt) > 0) return;
     if (this.ivanWork) {
-      w.t += dt * k; w.rate = k;
+      w.t += dt * pace; w.rate = pace;
       if (!this.ivanHit && w.t >= w.dur * .58) { this.ivanHit = true; if (c) g.perform(c.act, c.x, c.y, c.arg, true); }
-      if (w.t >= w.dur) { this.ivanWork = false; this.chore = null; w.pose = 'stand'; w.wave = 0; this.chores++; }
+      if (w.t >= w.dur) { this.ivanWork = false; this.chore = null; w.pose = 'stand'; w.wave = 0; }
       return;
     }
     if (c && o) {
-      if (w.step(dt, f, k, foot)) {
+      if (w.step(dt, f, pace, foot)) {
         w.face({ x: o.cx, y: o.cy });
         w.start(poseOf(c.act, o), .7);
         this.ivanWork = true; this.ivanHit = false;
@@ -301,9 +298,9 @@ export class Sim {
       return;
     }
     if (g.s.helper.on && (this.resting -= dt * pace) <= 0) {
-      const next = nextChore(g, w, this.busy) ?? (g.ivanSell() ? nextChore(g, w, this.busy) : null);
+      const next = nextChore(g, w, this.busy);
       if (next) { const t = f.at(next.x, next.y)!; this.chore = next; this.ivanHit = false; w.go(f, standPoints(f, t, t.kind === 'plot')); return; }
-      this.resting = .6; this.chores = 0;
+      this.resting = .6;
     }
     // дел нет: гуляет у дома и по краю участка, иногда машет
     if (w.moving) { w.step(dt, f, .62 * Math.max(.3, pace), foot); return; }

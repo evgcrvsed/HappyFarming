@@ -229,6 +229,7 @@ body:has(.seeds:not([hidden])) .tut { visibility: hidden; }
 .item.side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; text-align: left; align-items: center; }
 .item.side .foot { grid-column: 1 / 3; justify-content: stretch; padding-top: 0; }
 .item.side .foot .btn { flex: 1; }
+.item.none { opacity: .55; }
 .folk .item.side .btn { margin-top: 5px; }
 .duet { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
 .woe { color: #a4472f; }
