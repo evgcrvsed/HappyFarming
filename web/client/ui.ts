@@ -58,6 +58,7 @@ export class Ui implements Face {
     this.app = app;
     this.win = new Windows(app); this.chat = new Chat(app);
     this.build();
+    addEventListener('pointerdown', this.aside, true);
     document.body.append(this.root, this.chat.el, this.win.el, this.tipEl, this.lab, this.finger);
     this.gold = app.g.s.gold;
     this.layout(); addEventListener('resize', () => this.layout());
@@ -87,6 +88,7 @@ export class Ui implements Face {
     e.menu = h('nav', { class: 'menu' }, MENU.map(([w, label, pic]) => { const b = this.round(pic, label, go(w), 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, h('span', {}, label), b); }));
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
     e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
+    e.menuV = this.badge('all', this.round(svg(BARS, 34, 40), 'Меню', () => this.flip(this.more), 'big menu-v'));             // в гостях нижней панели нет, а окна нужны и там
     e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small', 24)));
 
     // снизу: Иван, рамка, инструменты, тракторы
@@ -122,13 +124,15 @@ export class Ui implements Face {
     e.sprout = h('div', { class: 'sprout', hidden: true, 'aria-hidden': true });
     e.sprout.innerHTML = '<svg viewBox="0 0 40 40"><path class="soil" d="M6 34q14-7 28 0z"/><path class="stem" d="M20 33V14"/><path class="l1" d="M20 22q-11 0-12-9 11-1 12 9z"/><path class="l2" d="M20 17q1-10 12-10 0 10-12 10z"/></svg>';
     e.net = h('div', { class: 'net panel', hidden: true });
-    this.more.append(...([['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
-      .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi', type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
+    this.more.append(...([['shop', 'Магазин', 'ui_shop'], ['store', 'Склад', 'ui_store'], ['bank', 'Банк', 'ui_bank'], ['quests', 'Квесты', 'ui_quest'], ['gift', 'Подарки', 'ui_gift'], ['people', 'Соседи', 'ui_people'], ['awards', 'Награды', 'ui_award'], ['stylist', 'Стилист', 'ui_stylist'], ['settings', 'Настройки', 'ui_gear'], ['help', 'Помощь', 'ui_heart']] as const)
+      .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, icon(a, pic, 42), h('span', {}, label)))));
     add(this.root, [
       h('div', { class: 'top' }, e.card, e.want, e.side), e.menu, e.guest, e.tut, e.level,
-      h('div', { class: 'corner' }, e.people, e.chat, e.sprout), e.nav,
+      h('div', { class: 'corner' }, e.people, e.chat, e.menuV, e.sprout), e.nav,
       e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP))]);
   }
+  /** Меню закрывается, если нажать мимо него. */
+  private aside = (e: Event) => { const t = e.target as Element; if (!this.more.hidden && !this.more.contains(t) && !t.closest?.('.menu-btn')) this.more.hidden = true; };
   private flip(el: HTMLElement) {
     const open = el.classList.contains('open') || el === this.more && !el.hidden;
     this.shut();
@@ -150,7 +154,6 @@ export class Ui implements Face {
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
     if (name === 'store' && this.advice === 'sell') this.heeded();
-    if (this.g.visit && !['people', 'settings', 'account', 'help', 'stylist', 'level'].includes(name)) this.app.goHome();
     this.win.open(name, arg);
   }
   toolChanged() {

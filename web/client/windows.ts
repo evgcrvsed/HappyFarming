@@ -93,6 +93,8 @@ export class Windows {
   // ------------------------------------------------------------ детали
   price(n: number, gem = false, buy = false): HTMLElement { return h('span', { class: 'price' + (buy ? ' buy' : ''), 'data-cost': n, 'data-gem': gem || undefined }, icon(this.art, gem ? 'ui_gem' : 'ui_coin', 20), h('b', {}, gem ? dia(n) : num(n))); }
   private btn(text: Kid, fn: () => void, cls = '', off = false) { return h('button', { class: 'btn ' + cls, type: 'button', disabled: off, onclick: () => { fn(); if (this.isOpen) this.draw(); } }, text); }
+  /** Окна открываются и в гостях. Домой идём, только если дело нужно сделать руками на своей ферме. */
+  private athome(fn: () => void) { this.close(); this.app.goHome(); fn(); }
   /** Важное действие срабатывает со второго нажатия. */
   private sure(text: string, again: string, fn: () => void, cls = '') {
     let armed = 0;
@@ -119,7 +121,7 @@ export class Windows {
   private shop(): [Kid, Kid?, Kid?, string?] {
     const { g, art } = this.app, s = g.s, tabs = this.tabs([['crop', 'Семена', 'item_carrot'], ['tree', 'Деревья', 'item_#apple'], ['animal', 'Животные', 'item_@hen'], ['decor', 'Украшения', 'decor_flowers'], ['build', 'Здания', 'mill_f'], ['tech', 'Техника', 'pic_tractor_dig'], ['land', 'Участок', 'ui_frame']]), tab = this.tab.shop;
     if (tab === 'land') return [this.land(), tabs];
-    if (tab === 'crop') return [h('div', { class: 'grid' }, this.byLevel(D.CROPS).map(([k, c]) => this.card('item_' + k, c.name, [['Растёт ', this.time(c.hours)], ['Доход ', num(c.income), ', опыт ', c.xp]], [this.price(c.cost, false, true), this.btn('Посадить', () => { this.close(); this.app.play.set('sow', { crop: k }); this.app.snd.play('buy'); })], s.level < c.lvl ? c.lvl : 0))), tabs];
+    if (tab === 'crop') return [h('div', { class: 'grid' }, this.byLevel(D.CROPS).map(([k, c]) => this.card('item_' + k, c.name, [['Растёт ', this.time(c.hours)], ['Доход ', num(c.income), ', опыт ', c.xp]], [this.price(c.cost, false, true), this.btn('Посадить', () => this.athome(() => { this.app.play.set('sow', { crop: k }); this.app.snd.play('buy'); }))], s.level < c.lvl ? c.lvl : 0))), tabs];
     if (tab === 'tech') return [h('div', { class: 'grid' }, Object.entries(D.TRACTORS).map(([k, t]) => this.card(`pic_tractor_${k}`, t.name, [t.hint, '1 топливо за грядку'], s.tractors.includes(k) ? h('span', { class: 'own' }, 'Куплено') : [this.price(t.cost, false, true), this.btn('Купить', () => g.buyTractor(k) && this.app.ui.toolChanged())], s.level < t.lvl ? t.lvl : 0, 96)),
       this.card('ui_fuel', D.FUEL_CAN.name, [`+${D.FUEL_CAN.amount} топлива`, `Сейчас ${s.fuel} из ${D.FUEL_MAX}`], [this.price(D.FUEL_CAN.cost, false, true), this.btn('Купить', () => g.buyFuel(), '', s.fuel >= D.FUEL_MAX)])), tabs];
     const kind = tab as Thing;
@@ -127,7 +129,7 @@ export class Windows {
       k === 'bee' ? [['Мёд: ', num(i.income!), ' монет'], ['раз в ', this.time(minutes(i.hours! / g.home.honey, s.opts.speed))], 'Пчёлы удобряют грядки'] : i.product ? [[i.product, ': ', num(i.income!), ' ', plural(i.income!, 'монета', 'монеты', 'монет')], ['раз в ', this.time(i.hours!)]] : kind === 'build' ? ['Готовит дорогие продукты', `опыт +${i.xp}`] : k === 'scarecrow' ? ['Прогоняет ворон и жаб', s.level < PEST_LEVEL ? `они прилетят с ${PEST_LEVEL} уровня` : `опыт +${i.xp}`] : [`опыт +${i.xp}`],
       [this.price(i.cost, !!i.dia, true), this.btn('Купить', () => {
         if ((i.dia ? s.gems + 1e-9 : s.gold) < i.cost) { g.short(!!i.dia); return; }
-        this.close(); this.app.play.set('place', { thing: { kind, id: k, from: 'shop' } });
+        this.athome(() => this.app.play.set('place', { thing: { kind, id: k, from: 'shop' } }));
       })], s.level < i.lvl ? i.lvl : 0, 92))), tabs];
   }
   private land() {
@@ -153,7 +155,7 @@ export class Windows {
       const keys = this.shelf('things', k => info(...k.split('/') as [Thing, string]).name);
       return [keys.length ? h('div', { class: 'grid' }, keys.map(key => {
         const [kind, id] = key.split('/') as [Thing, string], p = g.thingPrice(key);
-        return this.card(thingPic(art, kind, id), info(kind, id).name, [`${s.things[key] || 0} шт`], [this.btn('Поставить', () => { this.close(); this.app.play.set('place', { thing: { kind, id, from: 'store' } }); }, '', !(s.things[key] > 0)), p ? this.btn(`Продать +${num(p)}`, () => { g.sellThing(key); this.app.snd.play('sell'); }, 'orange', !(s.things[key] > 0)) : null], 0, 84);
+        return this.card(thingPic(art, kind, id), info(kind, id).name, [`${s.things[key] || 0} шт`], [this.btn('Поставить', () => this.athome(() => this.app.play.set('place', { thing: { kind, id, from: 'store' } })), '', !(s.things[key] > 0)), p ? this.btn(`Продать +${num(p)}`, () => { g.sellThing(key); this.app.snd.play('sell'); }, 'orange', !(s.things[key] > 0)) : null], 0, 84);
       })) : this.empty('Сюда попадают подарки и всё, что ты убрал с фермы'), tabs];
     }
     const items = this.shelf('items', itemName), total = items.reduce((n, k) => n + itemPrice(k) * (s.items[k] || 0), 0);
@@ -251,7 +253,7 @@ export class Windows {
     const woe = this.app.ui.ivanWoe;
     return [[h('div', { class: 'ivanbox' }, icon(this.art, a.on ? 'ivan_face_happy' : 'ivan_face_smile', 104, 118), h('div', {}, h('p', { class: woe ? 'woe' : '' }, woe ? woe + '.' : a.on ? 'Работаю! Скажи, что делать, а что оставить тебе.' : 'Отдыхаю. Позови, и я возьмусь за грядки, пока ты занят другим.'), h('button', { class: 'btn ' + (a.on ? 'gray' : ''), type: 'button', onclick: () => { this.app.ui.toggleIvan(); this.draw(); } }, a.on ? 'Пусть отдохнёт' : 'Позвать на помощь'), heart, note)),
       h('div', { class: 'cols' }, h('div', {}, h('h3', {}, 'Что делать'), check('harvest', 'Собирать урожай', 'и подарки животных'), check('water', 'Поливать'), check('shoo', 'Гонять ворон и жаб'), check('dig', 'Вскапывать после урожая'), check('sow', 'Сажать')),
-        h('div', {}, h('h3', {}, 'Что сажать'), sel, h('h3', {}, 'Где работать'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!a.area), onclick: () => set(() => { a.area = null; }) }, 'Вся ферма'), h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a.area), onclick: () => { this.close(); play.set('area'); } }, a.area ? `Мои грядки: ${a.area.length}` : 'Обвести грядки')),
+        h('div', {}, h('h3', {}, 'Что сажать'), sel, h('h3', {}, 'Где работать'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!a.area), onclick: () => set(() => { a.area = null; }) }, 'Вся ферма'), h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a.area), onclick: () => this.athome(() => play.set('area')) }, a.area ? `Мои грядки: ${a.area.length}` : 'Обвести грядки')),
           h('h3', {}, 'Оставлять мне не меньше'), h('div', { class: 'keep' }, keep, icon(this.art, 'ui_coin', 24)), h('p', { class: 'note left' }, 'На семена и вскопку он тратит твои монеты, но этот запас не тронет.')))]];
   }
 

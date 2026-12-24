@@ -185,7 +185,9 @@ body:has(.seeds:not([hidden])) .tut { visibility: hidden; }
 .taken { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(233, 236, 214, .72); padding: 16px; }
 .taken .panel { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 22px 30px 26px; max-width: 420px; }
 .bare .menu, .bare .corner, .bare .dock, .bare .top, .bare .tut { display: none; }
-.visiting .want, .visiting .corner .people, .visiting .extras { display: none; }
+.visiting .want, .menu-v, .more .shop, .more .store { display: none; }
+.phone.visiting .menu-v { display: grid; }
+.phone.visiting .more .shop, .phone.visiting .more .store { display: flex; }
 @media (pointer: fine) {
   [data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 9px); left: 50%; translate: -50% 0; width: max-content; max-width: 230px; padding: 5px 11px 6px; border-radius: 11px; background: #5d4634; color: #fffaf0; font: 700 13px/1.25 'Nunito Variable', sans-serif; text-align: center; opacity: 0; pointer-events: none; transition: opacity .12s .25s; z-index: 9; }
   [data-tip]:hover::after { opacity: 1; }
