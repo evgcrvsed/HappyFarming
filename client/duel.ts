@@ -33,6 +33,8 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
   /** Партия окончена или началась: выбранную фигуру отпускаем. */
   protected drop() {}
 
+  get flight() { return 240; }
+
   // ------------------------------------------------------------ разметка
   protected build() {
     const e = this.e!, small = (pic: string, name: string, what: string) => h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.app.snd.play('click'); this.games.act('ask', { what }); } }, svg(pic, 22, 40), h('span', {}, name));
@@ -50,7 +52,7 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
     e.root.classList.toggle('solo', !!t.ivan); e.root.classList.toggle('alone', !pal && !t.ivan);
     if (t.ivan) { this.pal.el.hidden = false; e.empty.hidden = true; this.ivan(t); } else if (this.pal.look === 'ivan') this.pal.look = '';
     const mine = this.myTurn;
-    this.mine.el.classList.toggle('turn', !over(t) && mover(t) === me?.side); this.pal.el.classList.toggle('turn', !over(t) && mover(t) !== me?.side);
+    this.lamp(t);
     this.back.disabled = t.phase !== 'play' || plies(t.moves) < (mine ? 2 : 1) || !!t.ask; this.draw.disabled = t.phase !== 'play' || !pal || !!t.ask;
     if (over(t) && (fresh || !over(was!))) {
       this.drop(); this.level = t.ivan; const won = t.winner === me?.side;
@@ -58,6 +60,11 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
     }
     if (t.ask && t.ask.side !== me?.side && (!was?.ask || was.ask.what !== t.ask.what)) { snd.play('quest'); this.unchat(); }
     this.offer(t);
+  }
+  /** Чей ход, видно по зелёной рамке: у того, кто ходит, и вокруг поля, если это я. Мой ход сделан, а сервер ещё не ответил - рамка уже у соперника. */
+  private lamp(t: T) {
+    const on = !over(t), mine = on && mover({ white: t.white, moves: this.sent ?? t.moves }) === this.games.me?.side;
+    this.mine.el.classList.toggle('turn', mine); this.pal.el.classList.toggle('turn', on && !mine); this.e!.root.classList.toggle('turn', this.myTurn);
   }
   /** Иван сидит напротив, когда играет сам. */
   private ivan(t: T) {
@@ -67,7 +74,7 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
     if (c.look !== 'ivan') { c.look = 'ivan'; this.portrait(c.mug); }
   }
   portrait(c: HTMLCanvasElement) { portrait(this.app.art, c, 'ivan_face_smile', null, r => [r.s[0] * .06, 0, r.s[0] * .88, r.s[0] * .88]).catch(() => {}); }
-  protected note(s: Seat, me: boolean): Kid[] { const t = this.t!; return [!me && t.phase === 'play' && mover(t) === s.side ? 'думает…' : ROLES[t.game].are[t.white === s.side ? 0 : 1]]; }
+  protected note(s: Seat, me: boolean): Kid[] { const t = this.t!; return [me && this.games.turn ? 'твой ход' : !me && t.phase === 'play' && mover(t) === s.side ? 'думает…' : ROLES[t.game].are[t.white === s.side ? 0 : 1]]; }
   /** Под словами Ивана: ответить на просьбу, выбрать соперника или сыграть ещё. */
   protected offer(t: T) {
     const { again } = this.e!, { me, pal } = this.games, { wish, level } = this, asked = t.phase === 'play' && t.ask && t.ask.side !== me?.side, key = JSON.stringify([t.phase, t.round, !!pal, t.ivan, !!t.calls.length, asked && t.ask!.what + plies(t.moves), level, wish]);
@@ -103,12 +110,12 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
   // ------------------------------------------------------------ ходы
   /** Сейчас могу пойти я. */
   protected get myTurn() { const { t } = this; return !!t && t.phase !== 'over' && this.sent === null && mover(t) === this.games.me?.side && (!!this.games.pal || !!t.ivan || t.calls.length > 0 || t.phase === 'play'); }
-  /** Нажали на поле не в свой ход: слова Ивана подскакивают, а в них написано, кого ждём. */
-  protected nudge() { if (!over(this.t!)) this.e!.words.animate([{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], 260); }
+  /** Нажали на поле не в свой ход: вздрагивает тот, кого ждём, и подскакивают слова Ивана, где об этом написано. */
+  protected nudge() { if (over(this.t!)) return; this.e!.words.animate([{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], 260); if (!this.myTurn) this.shake(this.pal.el); }
   /** Мой ход виден сразу, не дожидаясь сервера. */
   protected send(text: string) {
     const t = this.t!, moves = `${t.moves} ${text}`.trim();
-    this.sent = moves; this.paint(moves);
-    this.games.act('move', { m: text, n: plies(t.moves) }).finally(() => { if (this.sent === moves) { this.sent = null; if (this.e && this.t) this.paint(this.t.moves, true); } });
+    this.sent = moves; this.paint(moves); this.lamp(t);
+    this.games.act('move', { m: text, n: plies(t.moves) }).finally(() => { if (this.sent === moves) { this.sent = null; if (this.e && this.t) { this.paint(this.t.moves, true); this.lamp(this.t); } } });
   }
 }

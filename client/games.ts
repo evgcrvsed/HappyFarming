@@ -14,7 +14,7 @@ import { disc, Draughts } from './checkers.ts';
 import { Chessboard, figure } from './chess.ts';
 import { clock, type Desk } from './desk.ts';
 import { face } from './doll.ts';
-import { h, svg, wait, type Kid } from './dom.ts';
+import { h, svg, touch, wait, type Kid } from './dom.ts';
 import { ROLES } from './duel.ts';
 import { FLAG, Mines } from './mines.ts';
 import { get, post } from './net.ts';
@@ -48,8 +48,9 @@ export class Games {
   private left = '';                              // стол, из-за которого я сам ушёл: запоздавшие известия о нём не нужны
   private owed = '';                              // он же, пока сервер не подтвердил, что я ушёл
   private begun = false; private pondering = '';
+  private due = false;                            // очередь дошла до меня, пока страница была свёрнута
 
-  constructor(app: App) { this.app = app; this.mines = new Mines(app, this); this.chess = new Chessboard(app, this); this.checkers = new Draughts(app, this); this.xo = new Crosses(app, this); document.body.append(this.bell); }
+  constructor(app: App) { this.app = app; this.mines = new Mines(app, this); this.chess = new Chessboard(app, this); this.checkers = new Draughts(app, this); this.xo = new Crosses(app, this); document.body.append(this.bell); document.addEventListener('visibilitychange', () => { if (this.due) this.buzz(); }); }
   private get desks() { return [this.mines, this.chess, this.checkers, this.xo]; }
   private get desk() { return this[this.table?.game ?? 'mines'] as unknown as Desk<Table>; }
   /** Поле сейчас на экране: оно меняет себя само, по частям. */
@@ -108,7 +109,7 @@ export class Games {
     this.begun = true; this.spare(); this.ponder();
   }
   private put(t: Table | null) {
-    const old = this.table, { ui, snd } = this.app, same = !!t && t.id === old?.id;
+    const old = this.table, { ui, snd } = this.app, same = !!t && t.id === old?.id, mine = this.turn;
     if (t && (t.id === this.left || same && t.v <= old!.v)) return;
     if (t && old && !same) this.left = old.id;                                   // пересел за другой стол
     this.table = t; if (t) ui.win.tab.games = t.game;                              // выйдет из-за стола и увидит вкладку той же игры
@@ -116,21 +117,33 @@ export class Games {
     if (!same || t!.round !== old!.round) this.prize = '';
     if (t && me?.prize && over(t)) this.pay({ key: gameOf(t), sec: took(t), ...(t.game === 'mines' ? { game: 'mines', size: t.size, prize: me.prize } : settle(t, me.side)) });
     if (same) {
-      const was = old!.seats, mine = me?.side;
-      for (const s of t!.seats) if (s.side !== mine && !was.some(q => q.side === s.side)) { this.tell(`${s.login} уже здесь, играем вместе!`, false, 'ivan_face_happy'); snd.play('quest'); }
-      for (const s of was) if (s.side !== mine && !t!.seats.some(q => q.side === s.side)) this.tell(`${s.login} больше не играет`);
+      const was = old!.seats, my = me?.side;
+      for (const s of t!.seats) if (s.side !== my && !was.some(q => q.side === s.side)) { this.tell(`${s.login} уже здесь, играем вместе!`, false, 'ivan_face_happy'); snd.play('quest'); }
+      for (const s of was) if (s.side !== my && !t!.seats.some(q => q.side === s.side)) this.tell(`${s.login} больше не играет`);
     }
     for (const d of this.desks) if (!t || d as unknown !== desk) d.close();               // за столом теперь другая игра
     if (t && desk.alive) desk.sync(t); else ui.win.again('games');
-    if (same && t!.game !== 'mines' && old!.game === t!.game && !this.alive) this.missed(t!, old as DuelTable);
+    if (same && t!.game !== 'mines' && !this.alive) this.missed(t!, old!);
     if (this.busy !== this.rung) for (const q of [...this.calls.values()]) this.ring(q.call);          // плашки предупреждают, что начатая партия закончится
     ui.chat.mark();
-    if (this.begun) { this.spare(); this.ponder(); }
+    if (!this.begun) return;
+    // очередь дошла до меня: соперник походил, пришёл за стол или начал новую партию. Свой возвращённый ход не в счёт
+    if (this.turn && !(mine && same && t!.round === old!.round && t!.game === old!.game && plies((t as DuelTable).moves) <= plies((old as DuelTable).moves))) this.buzz();
+    this.spare(); this.ponder();
   }
-  /** Окно закрыто, а соперник походил, о чём-то просит или закончил партию. О победе скажет награда. */
-  private missed(t: DuelTable, old: DuelTable) {
-    const { to } = GAMES[t.game], name = this.pal?.login ?? (t.ivan ? 'Иван' : 'Друг'), { plea } = this, end = t.phase === 'over' && old.phase !== 'over' && t.winner !== this.me?.side;
-    const text = end ? t.winner ? `${t.end === 'mate' ? 'Мат! ' : ''}Партию ${to} выигрывает ${name}` : t.end === 'left' ? `Друг ушёл, и партия ${to} осталась недоигранной` : `Партия ${to} закончилась вничью` : plea && !old.ask ? plea === 'draw' ? `${name} предлагает ничью` : `${name} просит вернуть ход` : t.moves.length > old.moves.length && this.turn ? `${name} ждёт: теперь твой ход` : '';
+  /** Мой ход: телефон коротко вибрирует, а доска вздрагивает, как только фигура соперника доедет. Если страница свёрнута, сделаем это, когда к ней вернутся. */
+  private buzz() {
+    this.due = document.hidden; if (this.due) return;
+    setTimeout(() => {
+      if (!this.turn) return;
+      if (touch && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([40, 70, 40]);      // пока страницу не трогали, браузер вибрацию не пускает
+      if (this.alive) this.desk.shiver();
+    }, this.alive ? this.desk.flight : 0);
+  }
+  /** Окно закрыто, а соперник походил, о чём-то просит, начал новую партию или закончил эту. О победе скажет награда. */
+  private missed(t: DuelTable, was: Table) {
+    const { to } = GAMES[t.game], name = this.pal?.login ?? (t.ivan ? 'Иван' : 'Друг'), { plea } = this, old = was as DuelTable, anew = t.game !== old.game || t.round !== old.round, end = t.phase === 'over' && old.phase !== 'over' && t.winner !== this.me?.side;
+    const text = anew ? this.turn ? `Новая партия ${to}: сейчас твой ход` : '' : end ? t.winner ? `${t.end === 'mate' ? 'Мат! ' : ''}Партию ${to} выигрывает ${name}` : t.end === 'left' ? `Друг ушёл, и партия ${to} осталась недоигранной` : `Партия ${to} закончилась вничью` : plea && !old.ask ? plea === 'draw' ? `${name} предлагает ничью` : `${name} просит вернуть ход` : t.moves.length > old.moves.length && this.turn ? `${name} ждёт: теперь твой ход` : '';
     if (text) { this.tell(text, false, this.pal ? '' : 'ivan_face_smile'); this.app.snd.play('notify', .6); }
   }
   /** Окно закрыто, никто не играет и никого не ждёт: стол больше не нужен. */

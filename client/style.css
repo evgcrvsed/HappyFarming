@@ -987,6 +987,9 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .duel .chair { --side: #c9ab7c; flex-wrap: wrap; }
 .duel .chair .name { flex: 1; }
 .chair.turn { background: #fff; box-shadow: inset 0 0 0 2.5px #8bb668; }
+.chair.me.turn small { color: #4c7a35; }
+.duel .field { transition: border-color .2s, box-shadow .2s; }
+.duel.turn .field { border-color: #6fa24a; box-shadow: 0 0 0 3px rgba(139, 182, 104, .5); }
 .loot { display: flex; align-items: center; flex-wrap: wrap; width: 100%; min-height: 20px; padding: 0 4px 2px; }
 .loot .svg { width: 12px; }
 .loot .svg.next { margin-left: 5px; }

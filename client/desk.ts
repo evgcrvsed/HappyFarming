@@ -43,6 +43,13 @@ export abstract class Desk<T extends Table> {
   /** Уйти: надпись на кнопке, о чём переспросить и что сделать. */
   protected parting(t: T): [string, string, () => void] { return ['Выйти', over(t) ? '' : 'Точно выйти?', () => this.games.quit()]; }
 
+  /** Сколько миллисекунд ещё едет фигура, которой походил соперник. */
+  get flight() { return 0; }
+  /** Мелко дрожит, как телефон. */
+  protected shake(...list: HTMLElement[]) { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const el of list) el.animate([0, -3, 3, -3, 3, -2, 2, 0].map(x => ({ translate: `${x}px` })), 340); }
+  /** Теперь мой ход: вздрагивают поле и моё место. */
+  shiver() { if (this.e) this.shake(this.e.field, this.mine.el); }
+
   get alive() { return !!this.e?.root.isConnected; }
   close() { this.shape?.disconnect(); this.shape = null; this.e = null; this.t = null; this.picking = ''; }
 

@@ -21,6 +21,9 @@ export class Draughts extends Board<CheckersTable> {
   private can: Step[] = [];                                               // что ещё может выбранная шашка
   private way: number[] = [];                                             // где она стояла и куда уже прыгнула в этом бою
 
+  /** Бьёт несколько раз подряд: едет дольше. */
+  get flight() { return Math.max(super.flight, HOP * ((this.s.last?.path.length ?? 1) - 1) + 60); }
+
   // ------------------------------------------------------------ что изменилось
   protected play(moves: string) { this.s = tale(moves); this.all = this.s.c.legal(); return this.s.c; }
   protected dress(p: number): [HTMLElement, string] { return [disc(p, 48), (p & 7) === DAME ? 'd' : 'm']; }
