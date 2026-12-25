@@ -556,11 +556,13 @@ export class World {
   private slow = 0; private frames = 0; private steady = 0; private hope = 0; private eased: Ease[] | null = []; private beat = 0;
   /** Листва обновляется через кадр, если кадров и так много или устройство не успевает: глазу незаметно, а батарея целее. */
   half = weak; private quick = false;
+  /** Ферму целиком закрыло окно: рисуем её лишь изредка, чтобы не греть телефон. */
+  veiled = false; private skip = 0;
   rest(k: number) { return (this.half || this.quick) && ((this.beat + k) & 1) === 0; }
   /** Если устройство не успевает, постепенно упрощаем картинку, а когда оно снова успевает, возвращаем. Тридцать кадров в секунду ещё не повод: столько ставят сами телефоны и ноутбуки, когда берегут заряд.
    *  Чёткость на телефоне трогаем последней, и точек там остаётся не меньше двух на точку страницы. */
   private measure(dt: number) {
-    if (this.quality !== 'auto' || document.hidden || this.t < 4) return;
+    if (this.quality !== 'auto' || document.hidden || this.veiled || this.t < 4) return;
     this.slow = this.slow * .97 + (dt > .04 ? 1 : 0) * .03;
     this.frames = this.slow < .1 ? 0 : this.frames + 1; this.steady = this.slow < .02 ? this.steady + dt : 0;      // отдельные заминки не копим
     const { r, lawn, light, sparks } = this;
@@ -639,6 +641,7 @@ export class World {
     this.signals(); this.numbers();
   }
   draw() {
+    if (this.veiled && ++this.skip % 30) return;
     const v = this.view, day = [.80, .92, .97, 1], sun = [.98, .84, .68, 1], k = this.light.on ? 0 : this.light.eve;
     this.light.render(this.root, this.over, [v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0], day.map((a, i) => a + (sun[i] - a) * k));
   }

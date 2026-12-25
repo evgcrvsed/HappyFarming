@@ -10,6 +10,7 @@ import * as auth from './auth.ts';
 import * as chat from './chat.ts';
 import * as db from './db.ts';
 import * as farms from './farms.ts';
+import * as games from './games.ts';
 import * as guests from './guests.ts';
 
 const PORT = Number(process.env.PORT || 8080), DIST = process.env.DIST || '/app/dist', ART = process.env.ART || '/art';
@@ -174,7 +175,7 @@ async function rename(who: auth.Who, b: { login?: unknown }) {
   if (wait) throw new Refuse(429, `Имя только что менялось. Подожди ${human(wait)}`);
   if (!await db.rename(who.id, from, login)) throw new Refuse(409, 'Такое имя уже занято');
   auth.failed(key, 4); auth.renamed(who.id, login); chat.renamed(from, login);
-  farms.broadcast('renamed', { from, to: login }); guests.renamed(who.id, login);
+  farms.broadcast('renamed', { from, to: login }); guests.renamed(who.id, login); games.seen(who.id);
   console.log(`новое имя: ${from} теперь ${login}`);
   return { login };
 }
@@ -215,9 +216,10 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     if (name === 'word') return json(req, res, guests.word(who.id, b));
     if (name === 'help') return json(req, res, await guests.help(who, b));
     if (name === 'say') return json(req, res, await chat.say(who, b));
+    if (name === 'game') return json(req, res, await games.play(who, b));
     if (name === 'rename') return json(req, res, await rename(who, b));
     if (name === 'password') return json(req, res, await repass(who, b));
-    if (name === 'away') { guests.away(who.id, b.lease, !!b.on); return json(req, res, {}); }
+    if (name === 'away') { guests.away(who.id, b.lease, !!b.on); games.seen(who.id); return json(req, res, {}); }
     if (name === 'sound-mark') {
       const id = String(b.id || '').slice(0, 60);
       if (!/^[\w-]+$/.test(id)) throw new Refuse(400, 'какой звук?');
@@ -229,9 +231,11 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
       res.write('retry: 3000\n\n');
       await farms.listen(who, url.searchParams.get('lease') || '', res);
-      return farms.send(res, 'hello', { art: art?.v || '', wear: wear.v, build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0), near: chat.near(who.id, Number(url.searchParams.get('near')) || 0) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
+      res.on('close', () => games.gone(who.id));
+      return farms.send(res, 'hello', { art: art?.v || '', wear: wear.v, build: BUILD, chat: chat.since(Number(url.searchParams.get('said')) || 0), near: chat.near(who.id, Number(url.searchParams.get('near')) || 0), game: games.hello(who.id) });      // здороваемся, когда уже знаем, чья это вкладка: в ответ страница может спросить про гостей
     }
     if (name === 'players') return json(req, res, await guests.players(who.id));
+    if (name === 'mates') return json(req, res, games.mates(who.id));
     if (name === 'sound-marks') return json(req, res, await db.marks());
     if (name === 'art') {
       const f = path.join(ART, 'status.json');
@@ -291,7 +295,7 @@ const artKeep: string[] = [];
 
 server.listen(PORT);
 await Promise.all([db.init(), loadDist(), auth.hashPassword('несуществующий игрок').then(h => { DUMMY = h; })]);
-await chat.init();
+await Promise.all([chat.init(), games.wake()]);
 BUILD = /data-build="([^"]*)"/.exec(packed.get('index.html')?.body.toString() ?? '')?.[1] ?? '';
 await makePages();
 await watchArt();
@@ -299,4 +303,4 @@ const tidy = () => db.archive().then(n => { if (n) console.log('ферм ушл�
 tidy(); setInterval(tidy, 3600_000).unref();
 ready();
 console.log(`игра открыта на порту ${PORT}`);
-for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => { server.close(); server.closeAllConnections(); db.pool.end().finally(() => process.exit(0)); });
+for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => { server.close(); server.closeAllConnections(); games.sleep().catch(e => console.error('мини-игры не сохранены:', e.message)).then(() => db.pool.end()).finally(() => process.exit(0)); });

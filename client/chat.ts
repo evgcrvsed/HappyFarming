@@ -14,7 +14,7 @@ function day(t: number): string {
   return days < 1 ? 'Сегодня' : days < 2 ? 'Вчера' : d.toLocaleDateString('ru', { day: 'numeric', month: 'long' });
 }
 const MUTED = '<path d="M5 15h6l8-7v24l-8-7H5z" fill="currentColor"/><path d="M25 15l10 10M35 15L25 25" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" fill="none"/>';
-const SEND = '<path d="M3.5 11.2 20 3.6c.6-.3 1.2.3.9.9l-7.6 16.5c-.3.6-1.1.6-1.3 0l-2.2-6.8-6.8-2.2c-.6-.2-.6-1 0-1.3z" fill="currentColor"/>';
+export const SEND = '<path d="M3.5 11.2 20 3.6c.6-.3 1.2.3.9.9l-7.6 16.5c-.3.6-1.1.6-1.3 0l-2.2-6.8-6.8-2.2c-.6-.2-.6-1 0-1.3z" fill="currentColor"/>';
 export const CHAT = '<path d="M20 5C10.6 5 3.6 10.9 3.6 18.3c0 4.3 2.3 8 6 10.4-.1 2.5-1.2 4.8-3.2 6.7 4 0 7.4-1.3 9.9-3.7 1.2.2 2.4.3 3.7.3 9.4 0 16.4-6 16.4-13.5S29.4 5 20 5z" fill="#ffe9c9" stroke="#a9683a" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.2 13.5C10.3 10 14.7 8 20 8" fill="none" stroke="#fffaf0" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.6" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="20" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="27.4" cy="18.7" r="2.5" fill="#d9774f"/>';
 
 interface Cloud { el: HTMLElement; k: () => Walker | undefined; up: number; till: number; w: number; h: number }
@@ -60,7 +60,7 @@ export class Chat {
     new ResizeObserver(() => { if (this.low) this.down(); }).observe(this.log);
     document.addEventListener('visibilitychange', () => this.mark());
     // клавиатура телефона закрывает низ страницы: держим чат над ней
-    const v = window.visualViewport, fit = () => { const s = this.el.style, all = document.documentElement.clientHeight; s.setProperty('--kb', `${Math.max(0, Math.round(all - v!.height - v!.offsetTop))}px`); s.setProperty('--see', `${Math.round(v!.height)}px`); };
+    const v = window.visualViewport, fit = () => { const { style: s, clientHeight: all } = document.documentElement; s.setProperty('--kb', `${Math.max(0, Math.round(all - v!.height - v!.offsetTop))}px`); s.setProperty('--see', `${Math.round(v!.height)}px`); };
     if (v) { v.addEventListener('resize', fit); v.addEventListener('scroll', fit); fit(); }
   }
   get isOpen() { return !this.el.hidden; }
@@ -199,7 +199,8 @@ export class Chat {
       t.unread = t.list.filter(m => m.id > t.seen && m.who !== this.app.login && !this.muted(m.who)).length;
       t.count.textContent = t.unread > 99 ? '99+' : String(t.unread); t.count.hidden = !t.unread; this.unread += t.unread;
     }
-    document.title = document.hidden && this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
+    const { calling } = this.app.games;
+    document.title = !document.hidden ? TITLE : calling ? `${calling} зовёт играть!` : this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
   }
   /** Новое сообщение ненадолго показывается рядом с кнопкой чата. */
   private peek(m: Say) {

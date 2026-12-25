@@ -4,6 +4,7 @@ import { AWAY } from '../shared/nick.ts';
 import { Farm } from '../shared/farm.ts';
 import { Game, type Save } from '../shared/game.ts';
 import { WEAR } from '../shared/wear.ts';
+import { solve } from './solve.ts';
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8080';
 let failed = 0, passed = 0;
@@ -261,6 +262,45 @@ ev.stop();
     ok('пароль сменился', (await a.c.post('password', { old: 'secret8', password: 'secret9' })).code === 200); ok('здесь вход остался, на другом устройстве нужен заново', (await a.c.get('me')).d.login === fresh && !(await inn.get('me')).d.login);
     ok('старый пароль больше не подходит', (await inn.post('login', { login: fresh, password: 'secret8' })).code === 401); ok('новый подходит', (await inn.post('login', { login: fresh, password: 'secret9' })).code === 200);
     for (const w of [a, b]) w.e.stop();
+  }
+  // сапёр вдвоём: приглашение, ходы, уход
+  {
+    const [a, b, c, d] = await Promise.all([make('Аня'), make('Боря'), make('Вика'), make('Гена')]), raw = async (w: typeof x, name: string, more = {}) => (await w.c.post('game', { lease: w.lease, act: name, ...more })).d, act: typeof raw = async (w, name, more) => { for (let r; ; await wait(300)) if (!(r = await raw(w, name, more)).no?.startsWith('Слишком быстро')) return r; }, news = (w: typeof x) => w.e.list.filter(q => q.ev === 'game').map(q => q.data), tab = (w: typeof x) => news(w).filter(d => d.table).at(-1)?.table;
+    await until(() => [a, b, c, d].every(w => w.e.has('hello'))); ok('сначала стола нет', a.e.list.find(q => q.ev === 'hello')!.data.game.table === null); ok('без входа нельзя', (await new Client().post('game', { act: 'open' })).code === 401); ok('чужая вкладка не ходит', (await a.c.post('game', { lease: 'x', act: 'open' })).d.taken === true);
+    ok('друзья в списке, меня в нём нет', await (async () => { const m = (await a.c.get('mates')).d; return [b, c].every(w => m.some((q: any) => q.login === w.login && !q.busy && !q.away)) && !m.some((q: any) => q.login === a.login); })());
+    let t = (await act(a, 'call', { to: b.login, size: 'm' })).table; ok('позвала: стол готов, ждём друга', t?.size === 'm' && t.cells === '.'.repeat(160) && t.calls.join() === b.login && t.seats.length === 1, t);
+    ok('приглашение дошло', await until(() => news(b).some(d => d.call?.from === a.login && d.call.size === 'm'))); const { room } = news(b).find(d => d.call).call; ok('сразу второй раз не дёргаем', !!(await act(a, 'call', { to: b.login })).no); ok('кого нет в игре, не позвать', !!(await act(a, 'call', { to: 'никого такого нет' })).no);
+    ok('без приглашения не сесть', !!(await act(c, 'join', { room })).no && !!(await act(c, 'join', { room: 'нет' })).no); await act(a, 'call', { to: c.login }); ok('позвать можно нескольких', await until(() => news(c).some(d => d.call)));
+    t = (await act(b, 'join', { room })).table; ok('сел рядом', t.seats.length === 2 && t.seats.map((s: any) => s.side).join() === 'a,b' && !t.calls.length, t); ok('подруга это видит', await until(() => tab(a)?.seats.length === 2)); ok('третьей места нет, и плашка у неё пропала', await until(() => news(c).some(d => d.off === room)) && !!(await act(c, 'join', { room })).no);
+    ok('в списке видно, что они заняты', (await c.c.get('mates')).d.find((q: any) => q.login === a.login)?.busy === b.login); ok('занятого не позвать', !!(await act(c, 'call', { to: a.login })).no);
+    ok('кривой номер стола', !!(await act(c, 'join', { room: { toString: 1 } })).no && (await act(c, 'no', { room: [room] })).table === null);
+    t = (await act(b, 'dig', { i: 75, first: true })).table; ok('друг копнул первым', t.phase === 'play' && t.cells[75] === '0' && t.seats[1].dug > 3 && t.last.side === 'b' && t.t0 > 0, t); ok('у обоих одно поле', await until(() => tab(a)?.cells === t.cells));
+    ok('где жабы, страница не знает', !/toad|flag"/.test(JSON.stringify([news(a), news(b)])) && !/[*+]/.test(t.cells)); const shut = [...t.cells].map((v, i) => v === '.' ? i : -1).filter(i => i >= 0);
+    await Promise.all([act(a, 'flag', { i: shut[0] }), act(b, 'flag', { i: shut[1] })]); ok('флажки своего цвета видны обоим', await until(() => [a, b].every(w => tab(w).cells[shut[0]] === 'a' && tab(w).cells[shut[1]] === 'b')) && tab(a).left === 24, tab(a)?.left); t = (await act(b, 'flag', { i: shut[0] })).table; ok('друг может убрать мой флажок', t.cells[shut[0]] === '.');
+    for (const i of [-1, 160, 1.5, '3', null, 1e9]) await act(a, 'dig', { i }); ok('кривые ходы ничего не меняют', (await act(a, 'dig', { i: -5 })).table.cells === t.cells); ok('непонятный ход', !!(await act(a, 'съесть')).no); ok('посреди игры поле не сменить', (await act(a, 'again', { size: 's' })).table.size === 'm');
+    await act(a, 'at', { i: 12 }); ok('друг видит, куда я смотрю', await until(() => news(b).some(d => d.at === 12 && d.side === 'a')) && !news(a).some(d => d.at !== undefined)); await act(a, 'say', { text: ' <b>Сюда!</b>\n ' + 'я'.repeat(200) }); ok('слова дошли только другу', await until(() => news(b).some(d => d.who === a.login && d.say.startsWith('<b>Сюда!</b> я') && d.say.length === 90)) && !news(a).some(d => d.say)); 
+    ok('копнули первыми разом: второе нажатие не будит жабу', (await act(a, 'dig', { i: shut[0], first: true })).table.cells === t.cells); ok('отказ приходит вместе со столом', (await act(a, 'join', { room: 'нет' })).table?.cells === t.cells);
+    const [f0, f1] = [shut[2], shut[3]]; await Promise.all([act(a, 'flag', { i: f0, on: true }), act(b, 'flag', { i: f0, on: true })]); await act(b, 'flag', { i: f1, on: false }); ok('отметили одну клетку разом: флажок на месте', await until(() => 'ab'.includes(tab(b).cells[f0]) && tab(b).cells[f1] === '.')); await act(a, 'flag', { i: f0, on: false });
+    // кто-то моргнул, кто-то сменил имя
+    a.e.stop(); await wait(300); const again = await a.c.events(a.lease); ok('страница перезагрузилась: стол на месте', await until(() => again.has('hello')) && again.list.find(q => q.ev === 'hello')!.data.game.table.cells === t.cells); a.e = again; const nick = name('Анна'); await a.c.post('rename', { login: nick }); ok('друг видит новое имя', await until(() => tab(b).seats[0].login === nick)); await a.c.post('away', { lease: a.lease, on: true }); ok('и что игра свёрнута', await until(() => tab(b).seats[0].state === 'away')); await a.c.post('away', { lease: a.lease, on: false });
+    // до конца: копаем всё подряд, пока не кончатся сердечки или клетки
+    for (let i = 0; i < 160 && !['won', 'lost'].includes(t.phase); i++) t = (await act(i % 2 ? a : b, 'dig', { i })).table; ok('игра доиграна', ['won', 'lost'].includes(t.phase) && t.t1 >= t.t0 && await until(() => tab(a).phase === t.phase && tab(a).cells === t.cells), t.phase); if (t.phase === 'lost') ok('в конце жабы видны', t.hearts === 0 && t.cells.replace(/[^*]/g, '').length === 3 && /[+]/.test(t.cells), t.cells);
+    // играем, пока не победим: награда тем, кто сидел за столом, и вдвое больше, потому что вдвоём
+    for (let k = 0; k < 6 && t.phase !== 'won'; k++) {
+      await wait(600); t = (await act(a, 'again', { size: 's' })).table;
+      for (let i = 0; i < 80 && !['won', 'lost'].includes(t.phase); i++) {
+        const s = solve('s', t.cells), at = { i: t.phase === 'new' ? 36 : s.safe[0] ?? s.guess }, two = (await Promise.all([act(a, 'dig', at), act(b, 'dig', at)])).map(r => r.table).sort((x, y) => y.v - x.v);
+        t = two[0];
+      }
+    }
+    ok('победа: обоим двойная награда', t.phase === 'won' && t.seats.every((s: any) => s.prize === 2) && t.seats[0].dug + t.seats[1].dug === 70, t.seats);
+    await act(b, 'quit'); await act(a, 'call', { to: d.login }); ok('место свободно: зовём другого', await until(() => news(d).some(q => q.call?.room === room)));
+    const late = (await act(d, 'join', { room })).table; ok('сел после победы: награды нет', late?.phase === 'won' && !late.seats.find((s: any) => s.login === d.login).prize && late.seats[0].prize === 2, late?.seats);
+    const was = late.round; t = (await act(a, 'again', { size: 's' })).table; ok('ещё раз: новое чистое поле', t.phase === 'new' && t.round === was + 1 && t.cells === '.'.repeat(80) && t.seats.every((s: any) => !s.dug && !s.prize) && t.hearts === 3, t);
+    ok('ушла: у неё стола нет', (await act(a, 'quit')).table === null); ok('друг остался один и может позвать ещё кого-то', await until(() => tab(d).seats.length === 1 && tab(d).seats[0].side === 'b')); await act(d, 'call', { to: c.login }); ok('приглашение от него', await until(() => news(c).filter(q => q.call).at(-1)?.call.from === d.login)); const other = name('Виктория'); await c.c.post('rename', { login: other }); ok('позванная сменила имя: зовущий это видит', await until(() => tab(d).calls.join() === other), tab(d)?.calls); c.login = other;
+    await act(c, 'no', { room }); ok('отказалась: он это видит', await until(() => news(d).some(q => q.no === c.login) && !tab(d).calls.length)); ok('после отказа сразу снова не позвать', !!(await act(d, 'call', { to: c.login })).no); ok('стол закрыт: по старому приглашению не сесть', (await act(d, 'quit')).table === null && !!(await act(c, 'join', { room })).no);
+    a.e.stop(); await wait(250); a.e = await a.c.events(a.lease); await until(() => a.e.has('hello')); const prize = a.e.list.find(q => q.ev === 'hello')!.data.game.won; ok('о победе помнят, даже если за столом уже новая игра', prize?.key === `${room}/${was}` && prize.size === 's' && prize.prize === 2 && prize.sec >= 1, prize);
+    const lone = (await act(c, 'open', { size: 'нет такого' })).table; ok('одному тоже можно, странное поле становится обычным', lone.size === 's' && lone.seats.length === 1); const fast = await Promise.all(Array.from({ length: 120 }, () => raw(c, 'flag', { i: 3 }))); ok('слишком быстрые ходы не проходят', fast.some(r => r.no) && fast.some(r => r.table)); d.e.stop(); for (const w of [a, b, c]) w.e.stop();
   }
   // архив: только когда у проверки есть доступ к базе
   if (process.env.PGHOST) {

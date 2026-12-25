@@ -13,7 +13,7 @@ export const card = (login: string, s: Save): Card => ({ login, look: cleanLook(
 /** Хозяева, к которым пришли гости: самих их может и не быть в игре. */
 const hosts = new Map<number, Card>();
 /** Вкладка на связи или только что моргнула: перезагрузка страницы не должна выглядеть как уход. */
-const present = (l: Live | undefined): l is Live => !!l && (!!l.res || !!l.bye);
+export const present = (l: Live | undefined): l is Live => !!l && (!!l.res || !!l.bye);
 const inRoom = (room: number) => [...live].filter(([, l]) => l.room === room && present(l));
 
 function soul(id: number, l: Live, room: number): Soul {

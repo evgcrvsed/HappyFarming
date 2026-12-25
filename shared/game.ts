@@ -4,6 +4,7 @@ import { D, dia, info, itemName, itemPrice, neighbourCount, plural, xpNeed, type
 import { cleanDoll, DYES, EYES, fromLook, HAIRS, isHex, LEVEL, MUST, PRICE, PRIZE, SKINS, SLOTS, tint, WEAR, wear, type Doll, type Slot, type Wear } from './wear.ts';
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 import { cleanLook } from './live.ts';
+import { BOARDS, type Size } from './mines.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
@@ -29,6 +30,8 @@ export interface Save {
   birds: Record<string, number>;
   /** Гардероб: купленные вещи (место/вещь), цвета, в которые игрок перекрасил свои вещи, и сохранённые наряды. */
   wardrobe: string[]; dyes: Record<string, string>; outfits: Doll[];
+  /** Мини-игры: сколько побед, лучшее время на каждом поле в секундах, сколько побед было в день day и за какую игру уже заплачено. */
+  games: { won: number; best: Partial<Record<Size, number>>; day: string; n: number; key: string };
 }
 export const SCHEMA = 2;
 
@@ -48,6 +51,8 @@ export type Ev =
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
 
+/** За столько первых побед дня в мини-играх дают монеты: дальше играют ради рекорда. */
+export const WINS = 3;
 /** Сколько нарядов можно сохранить. */
 export const OUTFITS = 6;
 const KEYS = new Set(SLOTS.flatMap(s => WEAR[s].map(w => w.key)));
@@ -96,7 +101,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [],
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, day: '', n: 0, key: '' },
   };
 }
 
@@ -116,6 +121,8 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   out.helper = { ...n.helper, ...d.helper }; delete (out.helper as { sell?: boolean }).sell;
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   if (!out.birds || typeof out.birds !== 'object' || Array.isArray(out.birds)) out.birds = {};
+  const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']>, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '';
+  out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), day: text(m.day), n: whole(m.n), key: text(m.key) };
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
@@ -718,6 +725,15 @@ export class Game {
     return true;
   }
   bonusSum() { return 50 + 20 * this.s.level; }
+  /** Победа в мини-игре. key - которая это игра: за одну дважды не платят, даже если страницу перезагрузили. duo - играли вдвоём. null - эту победу уже засчитали. */
+  wonGame(key: string, size: Size, sec: number, duo: boolean, day: string): { gold: number; best: boolean } | null {
+    const m = this.s.games, was = m.best[size], gold = m.day === day && m.n >= WINS ? 0 : BOARDS[size].gold * (duo ? 2 : 1);
+    if (m.key === key) return null;
+    if (m.day !== day) { m.day = day; m.n = 0; }
+    m.key = key; m.won++; m.n++; if (was === undefined || sec < was) m.best[size] = sec;
+    this.touch(); if (gold) { this.earn(gold); this.sound('coin'); }
+    return { gold, best: was !== undefined && sec < was };
+  }
   takeBonus(day: string): boolean {
     if (this.s.bonus_day === day) return false;
     this.s.bonus_day = day;

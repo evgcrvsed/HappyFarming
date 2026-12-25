@@ -5,6 +5,8 @@ import { D, realTime, xpNeed } from '../shared/data.ts';
 import { Farm, seeded } from '../shared/farm.ts';
 import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
 import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
+import { around, BOARDS, Field, HEARTS, type Size } from '../shared/mines.ts';
+import { solve } from './solve.ts';
 import { cost } from '../shared/path.ts';
 import { cleanDoll, fromLook, LEVEL, MUST, paintOf, PRICE, PRIZE, SKINS, SLOTS, WEAR, wear, type Slot } from '../shared/wear.ts';
 
@@ -401,6 +403,41 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   g.s.tut = 2; g.bird(); ok('новичка птицами не отвлекаем', !heard.length); g.s.tut = 8; g.bird(); g.bird(); ok('Иван подскажет про птиц один раз', heard.join() === 'bird', heard);
   ok('первая встреча и вторая', g.meet('pigeon') && !g.meet('pigeon') && g.s.birds.pigeon === 2); ok('альбом сохраняется', upgrade(JSON.parse(JSON.stringify(g.dump())), 0).birds.pigeon === 2);
   const old = JSON.parse(JSON.stringify(newSave(0))); delete old.birds; ok('в старой ферме альбом пуст', JSON.stringify(upgrade(old, 0).birds) === '{}'); old.birds = [1]; ok('испорченный альбом не мешает войти', JSON.stringify(upgrade(old, 0).birds) === '{}');
+}
+{ // сапёр: первый ход, цифры, флажки, сердечки, победа
+  const sizes = Object.keys(BOARDS) as Size[], tiles = (f: Field) => [...f.toad.keys()];
+  for (const size of sizes) for (let seed = 1; seed <= 40; seed++) {
+    const { w, h, toads } = BOARDS[size], f = new Field(size), rnd = seeded('жабы' + seed), i = Math.floor(rnd() * w * h), d = f.dig(i, 10, rnd), v = f.view();
+    if (f.toad.filter(Boolean).length !== toads || v[i] !== '0' || !d || d.hit || d.dug < 4 || around(size, i).some(j => f.toad[j]) || f.t0 !== 10) ok('первый ход открывает полянку', false, [size, seed, v]);
+    if (tiles(f).some(j => f.open[j] && v[j] !== String(around(size, j).filter(k => f.toad[k]).length)) || tiles(f).some(j => v[j] === '0' && around(size, j).some(k => !f.open[k]))) ok('цифры верны, вокруг пустых открыто всё', false, [size, seed]);
+    if (/[*+]/.test(v)) ok('жаб на поле не видно', false, v);
+    for (const j of tiles(f)) if (!f.toad[j]) f.dig(j, 70);
+    if (f.phase !== 'won' || f.hearts !== HEARTS || f.t1 !== 70 || f.left || f.dig(0, 80) || f.mark(0, 'a')) ok('победа, когда открыто всё, кроме жаб', false, [size, seed, f.phase]);
+    if (f.view().replace(/[^+]/g, '').length !== toads) ok('после победы жабы видны', false, f.view());
+  }
+  ok('сапёр: 120 полей сыграны до победы', true);
+  const f = new Field('m'); f.dig(77, 0, seeded('поле')); const { toad } = f, bad = tiles(f).filter(j => toad[j]), num = tiles(f).find(j => f.open[j] && Number(f.view()[j]) > 1 && around('m', j).some(k => !toad[k] && !f.open[k]))!, near = around('m', num), hid = near.filter(k => toad[k]), calm = near.filter(k => !toad[k] && !f.open[k]);
+  ok('пока жабы не отмечены, цифра ничего не открывает', f.dig(num, 1) === null);
+  for (const k of hid) f.mark(k, 'b'); ok('флажок бережёт клетку', f.view()[hid[0]] === 'b' && f.dig(hid[0], 1) === null && f.left === BOARDS.m.toads - hid.length);
+  const r = f.dig(num, 1); ok('все отмечены: цифра открывает остальное', !!r && !r.hit && calm.every(k => f.open[k]), r);
+  ok('отметили вдвоём разом: флажок остаётся', !f.mark(hid[0], 'a', true) && f.view()[hid[0]] === 'b'); ok('чужой флажок можно убрать', f.mark(hid[0], 'a') && f.view()[hid[0]] === '.' && !f.mark(hid[0], 'a', false));
+  const wrong = tiles(f).find(j => !f.open[j] && !toad[j])!; f.mark(wrong, 'a'); const wake = bad.filter(j => !f.flag[j]).slice(0, HEARTS);
+  wake.forEach((j, n) => { const d = f.dig(j, 50 + n); ok(`жаба ${n + 1}: сердечек меньше`, d?.hit === 1 && f.hearts === HEARTS - 1 - n && f.view()[j] === '*'); });
+  ok('сердечки кончились: конец, зря стоявший флажок виден', f.phase === 'lost' && f.t1 === 52 && f.view()[wrong] === 'x' && f.view().includes('+'), f.phase);
+  const c = new Field('s'); c.dig(35, 0, seeded('цифра')); const n = tiles(c).find(j => c.open[j] && c.view()[j] === '1' && around('s', j).filter(k => !c.open[k]).length > 1)!, lie = around('s', n).find(k => !c.toad[k] && !c.open[k])!; c.mark(lie, 'a');
+  ok('флажок не там: цифра будит жабу', c.dig(n, 1)?.hit === 1 && c.hearts === HEARTS - 1); for (const q of [-1, 80, NaN, 1.5]) ok('мимо поля ходить нельзя', c.dig(q, 1) === null && !c.mark(q, 'a'), q);
+  for (const [size, least] of [['s', 27], ['m', 26], ['l', 24]] as const) {
+    let won = 0;
+    for (let k = 0; k < 30; k++) { const f = new Field(size), w = BOARDS[size].w; f.dig(w * (BOARDS[size].h >> 1) + (w >> 1), 1, seeded('партия' + k)); while (!f.over) { const s = solve(size, f.view()); f.dig(s.safe[0] ?? s.guess, 2); } if (f.phase === 'won') won++; }
+    ok(`внимательный игрок почти всегда выигрывает (${size})`, won >= least, won);
+  }
+  // награда: первые три победы дня, вдвоём вдвое больше, за одну игру один раз
+  const { g } = make(100, 5), won = (k: string, sec: number, duo: boolean, day = '2026-12-25') => g.wonGame(k, 'm', sec, duo, day);
+  ok('победа вдвоём', JSON.stringify(won('a/1', 90, true)) === '{"gold":90,"best":false}' && g.s.gold === 190 && g.s.games.best.m === 90, g.s.games);
+  ok('за ту же игру второй раз не платят', won('a/1', 90, true) === null && g.s.gold === 190); ok('рекорд', won('a/2', 80, false)?.best === true && g.s.gold === 235); ok('медленнее: не рекорд', won('a/3', 85, false)?.best === false && g.s.games.best.m === 80);
+  ok('четвёртая победа за день без монет', won('a/4', 85, true)?.gold === 0 && g.s.games.won === 4); ok('на следующий день снова с монетами', won('a/5', 85, false, '2026-12-26')?.gold === 45);
+  const back = upgrade(JSON.parse(JSON.stringify(g.dump())), 0).games; ok('победы пережили сохранение', JSON.stringify(back) === JSON.stringify(g.s.games), back);
+  const odd = upgrade({ ...g.dump(), games: { won: -3, best: { m: 'x', l: 12.7, z: 5 }, day: 7 } } as never, 0).games; ok('мусор в победах не ломает игру', JSON.stringify(odd) === JSON.stringify({ won: 0, best: { l: 12 }, day: '', n: 0, key: '' }), odd); ok('у старых ферм побед ещё нет', upgrade({ ...g.dump(), games: undefined } as never, 0).games.won === 0);
 }
 { // большая ферма: думать надо быстро
   const { g, sim } = make(1e7, 40, 18);

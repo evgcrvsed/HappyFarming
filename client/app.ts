@@ -4,6 +4,7 @@ import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
 import type { Closet } from './closet.ts';
 import { $, h, wait, weak } from './dom.ts';
+import { Games } from './games.ts';
 import { Guests } from './guests.ts';
 import { D } from '../shared/data.ts';
 import type { Say } from '../shared/live.ts';
@@ -17,7 +18,7 @@ import { World, type Quality } from './world.ts';
 import { Game, type Ev, type Player } from '../shared/game.ts';
 
 export class App {
-  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests;
+  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests; games!: Games;
   snd = new Sound();
   login: string;
   local: { quality: Quality; risky?: boolean; away: string[]; vol: Levels } = { quality: 'auto', away: [], vol: { sound: 1, music: 1, nature: 1 } };
@@ -46,6 +47,7 @@ export class App {
     document.addEventListener('visibilitychange', () => { if (this.local.risky !== undefined && this.local.quality === 'high') { this.local.risky = !document.hidden; this.store(); } });
     this.play = new Play(w, this.g, this.sim, null as never);                 // управление и окна знают друг о друге
     this.guests = this.play.guests = new Guests(this);
+    this.games = new Games(this);
     this.ui = this.play.ui = new Ui(this);
     this.play.sound = id => this.snd.play(id);
     this.link(); keeper.attach(this.g);
@@ -59,8 +61,9 @@ export class App {
     this.snd.opts = this.g.s.opts; this.snd.loud(this.local.vol);
     keeper.onTalk = (ev, d) => {
       if (ev === 'say') { this.ui.chat.hear(d as Say); return; }
+      if (ev === 'game') { this.games.hear(d as object); return; }
       if (ev === 'renamed') { this.renamed(d as { from: string; to: string }); return; }
-      if (ev === 'hello') { const { chat, near } = d as { chat?: Say[]; near?: Say[] }; this.ui.chat.hello(chat ?? [], near); }
+      if (ev === 'hello') { const { chat, near, game } = d as { chat?: Say[]; near?: Say[]; game?: Parameters<Games['hello']>[0] }; this.ui.chat.hello(chat ?? [], near); this.games.hello(game); }
       this.guests.hear(ev, d);
     };
     keeper.onFresh = v => { if (v !== document.documentElement.dataset.build) this.renew(v); };
@@ -112,7 +115,7 @@ export class App {
     const dt = this.last ? Math.min(.1, (now - this.last) / 1000) : .016;
     this.last = now;
     if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(dt); this.guests.tick(dt); }
-    this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
+    this.w.veiled = this.ui.win.full; this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
   };
 
   // ------------------------------------------------------------ ферма сменилась: гости, сервер, другое устройство
@@ -179,7 +182,7 @@ export class App {
     this.g.goHome(); this.sim.leaveVisit(); this.play.set('hand'); this.guests.leave();
     this.change();
   }
-  private change() { this.mist(); this.ui.shut(); this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
+  private change() { this.mist(); this.ui.shut(); if (!this.games.alive) this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
 
   // ------------------------------------------------------------ мелочи для окон
   /** Сегодняшнее число по часам игрока: по нему дают ежедневный бонус. */

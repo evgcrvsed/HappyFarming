@@ -29,6 +29,7 @@ create table if not exists guest_notes(
   user_id int not null references users on delete cascade, guest text not null, helped int not null default 0, at timestamptz not null default now(), primary key(user_id, guest));
 create table if not exists sound_marks(
   id text primary key, note text not null default '', marked_at timestamptz not null default now());
+create table if not exists kept(key text primary key, value jsonb not null);
 `;
 
 /** Ждёт, пока база поднимется, и создаёт таблицы. */
@@ -122,6 +123,10 @@ export async function replaceFarm(user: number, state: Save) {
   await backup(user, true);
   await q(`insert into farms(user_id, state) values($1, $2) on conflict (user_id) do update set state = excluded.state, version = farms.version + 1, saved_at = now(), lease = null, aids = '[]', archived_at = null`, [user, JSON.stringify(state)]);
 }
+
+/** Откладывает на время перезапуска то, что живёт в памяти. Забрать это можно один раз. */
+export const keep = (key: string, value: unknown) => q('insert into kept values($1, $2) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(value)]);
+export const kept = async (key: string) => (await q<{ value: unknown }>('delete from kept where key = $1 returning value', [key]))[0]?.value;
 
 export const marks = () => q<{ id: string; note: string }>('select id, note from sound_marks order by id');
 export const mark = (id: string, note: string) => q('insert into sound_marks(id, note) values($1, $2) on conflict (id) do update set note = excluded.note, marked_at = now()', [id, note]);

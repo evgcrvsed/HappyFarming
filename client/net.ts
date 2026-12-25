@@ -55,6 +55,9 @@ const draft = {
 export class Keeper {
   lease = '';
   status: Status = 'ok';
+  private cut = 0;                                // когда оборвалась постоянная связь, 0 - она есть
+  /** Доходят ли до нас известия. Короткий обрыв не считаем: такая связь возвращается сама. */
+  get linked() { return !this.cut || performance.now() - this.cut < 2500; }
   onStatus: (s: Status) => void = () => {};
   onTaken: () => void = () => {};
   onReplace: (o: Opened) => void = () => {};      // пришло новое состояние фермы
@@ -109,11 +112,12 @@ export class Keeper {
     const on = (ev: string, fn: (d: any) => void) => es.addEventListener(ev, e => { const d = JSON.parse((e as MessageEvent).data); this.soon(() => fn(d)); });
     es.addEventListener('handover', () => { this.save(true).catch(() => {}); });
     es.addEventListener('taken', () => { es.close(); this.soon(() => this.lost()); });
-    es.addEventListener('error', () => { if (es.readyState === EventSource.CLOSED) setTimeout(() => { if (es === this.es && this.status !== 'taken') this.listen(); }, 3000); });      // на ответ 502 браузер закрывает связь навсегда, открываем заново сами
+    es.addEventListener('open', () => { if (es === this.es) this.cut = 0; });
+    es.addEventListener('error', () => { if (es === this.es) this.cut ||= performance.now(); if (es.readyState === EventSource.CLOSED) setTimeout(() => { if (es === this.es && this.status !== 'taken') this.listen(); }, 3000); });      // на ответ 502 браузер закрывает связь навсегда, открываем заново сами
     on('hello', d => { if (document.hidden) this.away(true); if (d.art) this.onArt(d.art); if (typeof d.wear === 'string') this.onWear(d.wear); if (d.build) this.onFresh(d.build); });      // сервер могли перезапустить, пока игра свёрнута
     on('art', d => this.onArt(d.v));
     on('wear', d => this.onWear(d.v));
-    for (const t of ['hello', 'people', 'word', 'farm', 'help', 'say', 'renamed']) on(t, d => this.onTalk(t, d));
+    for (const t of ['hello', 'people', 'word', 'farm', 'help', 'say', 'renamed', 'game']) on(t, d => this.onTalk(t, d));
   }
   private lost() { this.es?.close(); this.set('taken'); this.onTaken(); }
 

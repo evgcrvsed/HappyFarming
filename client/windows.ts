@@ -14,7 +14,7 @@ import { thingPic } from './views.ts';
 import { Wardrobe } from './wardrobe.ts';
 import type { Quality } from './world.ts';
 
-const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Гардероб', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', birds: 'Альбом птиц', people: 'Соседи и друзья', settings: 'Настройки', account: 'Имя и пароль', help: 'Как играть', level: 'Новый уровень!', real: 'Обучение закончено!', helper: 'Иван помогает' };
+const TITLES: Record<string, string> = { shop: 'Магазин', store: 'Склад', bank: 'Банк', stylist: 'Гардероб', quests: 'Заказы соседей', gift: 'Подарки', awards: 'Награды', birds: 'Альбом птиц', games: 'Мини-игры', people: 'Соседи и друзья', settings: 'Настройки', account: 'Имя и пароль', help: 'Как играть', level: 'Новый уровень!', real: 'Обучение закончено!', helper: 'Иван помогает' };
 const PALETTE: Record<'hair' | 'shirt' | 'pants', [string, number[][]]> = {
   hair: ['Волосы', [[240, 200, 80], [120, 70, 36], [44, 36, 40], [206, 90, 40], [220, 220, 226]]],
   shirt: ['Рубашка', [[60, 150, 160], [206, 60, 60], [240, 190, 60], [130, 90, 190], [90, 170, 60], [240, 240, 240]]],
@@ -30,7 +30,9 @@ export class Windows {
   tab: Record<string, string> = { shop: 'crop', store: 'goods', people: '' };
   private app: App;
   private name = ''; private arg: unknown = null;
-  private sig = ''; private held = false;
+  private sig = '';
+  /** Палец или кнопка мыши сейчас на окне: под рукой ничего не меняем. */
+  held = false;
   private timers: (() => void)[] = [];
   private robe: Wardrobe;
 
@@ -39,9 +41,9 @@ export class Windows {
     // После нажатия окно открылось или в нём всё сдвинулось, и второе касание подряд в ту же точку попадёт уже в другое. Мимо окна оно закрыло бы его, а в гардеробе перекрасило бы вещь или сняло её.
     let t = -1e3, x = 0, y = 0;
     const twice = (e: MouseEvent) => e.timeStamp - t < 400 && Math.hypot(e.clientX - x, e.clientY - y) < 24;
-    this.el.addEventListener('pointerdown', e => { this.held = true; if (e.target === this.el && this.name !== 'real' && !twice(e)) this.close(); });
+    this.el.addEventListener('pointerdown', e => { this.held = true; if (e.target === this.el && this.name !== 'real' && !this.app.games.alive && !twice(e)) this.close(); });
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { this.held = false; }, 30));
-    addEventListener('keydown', e => { if (e.code === 'Escape' && this.isOpen) { e.stopPropagation(); this.close(); } else if (e.repeat && e.key === 'Enter' && this.robe.alive) e.preventDefault(); }, true);
+    addEventListener('keydown', e => { if (e.code === 'Escape' && this.isOpen) { e.stopPropagation(); if (!this.app.games.back()) this.close(); } else if (e.repeat && e.key === 'Enter' && this.robe.alive) e.preventDefault(); }, true);
     addEventListener('click', e => {
       if (!e.detail) return;                                                 // нажали с клавиатуры
       const q = e.target as Element;
@@ -50,11 +52,15 @@ export class Windows {
     }, true);
   }
   get isOpen() { return !this.el.hidden; }
+  /** Окно закрывает весь экран: так на телефоне, кроме двух окон поменьше. */
+  get full() { return this.isOpen && this.name !== 'real' && this.name !== 'bird' && document.body.classList.contains('phone'); }
   private get g() { return this.app.g; }
   private get art() { return this.app.art; }
-  open(name: string, arg: unknown = null) { this.app.snd.play(this.isOpen ? 'tab' : 'open'); if (name === 'people') this.look(); this.name = name; this.arg = arg; this.kept.clear(); this.robe.close(); this.el.hidden = false; this.draw(true); this.el.querySelector<HTMLElement>('.win')?.focus({ preventScroll: true }); }
-  close() { if (!this.isOpen) return; if (this.name === 'real') this.g.graduate(); this.el.hidden = true; this.robe.close(); this.el.replaceChildren(); this.timers = []; this.app.snd.play('close'); this.app.ui.refresh(); }
+  open(name: string, arg: unknown = null) { const was = this.isOpen ? this.name : ''; this.app.snd.play(was ? 'tab' : 'open'); if (name === 'people') this.look(); this.name = name; this.arg = arg; this.kept.clear(); this.robe.close(); if (was === 'games' && name !== was) this.app.games.shut(); this.el.hidden = false; this.draw(true); this.el.querySelector<HTMLElement>('.win')?.focus({ preventScroll: true }); }
+  close() { if (!this.isOpen) return; if (this.name === 'real') this.g.graduate(); this.el.hidden = true; if (this.name === 'games') this.app.games.shut(); this.robe.close(); this.el.replaceChildren(); this.timers = []; this.app.snd.play('close'); this.app.ui.refresh(); }
 
+  /** В окне name что-то изменилось: рисуем его заново, если оно открыто. */
+  again(name: string) { if (this.isOpen && this.name === name) this.draw(); }
   /** Ферму подменили свежей (вкладка проснулась): открытое окно работает уже с ней, здание ищем на том же месте. */
   renew() {
     if (!this.isOpen) return;
@@ -62,11 +68,12 @@ export class Windows {
     this.draw();
   }
   /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. */
-  private state() { if (this.name === 'account') return this.name; const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
+  private state() { if (this.name === 'account') return this.name; if (this.name === 'games') return JSON.stringify([this.name, this.app.games.sig]); const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
   tick() {
     if (!this.isOpen) return;
     for (const f of this.timers) f();
     if (this.robe.alive) this.robe.offer();
+    if (this.name === 'games') this.app.games.tick();
     if (this.name === 'people' && performance.now() - this.asked > 8000) this.look();
     this.afford();
     const a = document.activeElement;                                        // пока игрок печатает или выбирает из списка, окно под рукой не перерисовываем
@@ -74,11 +81,12 @@ export class Windows {
   }
   private afford() { const { gold, gems } = this.g.s; for (const p of this.el.querySelectorAll<HTMLElement>('.price.buy')) p.classList.toggle('poor', +p.dataset.cost! > (p.dataset.gem ? gems + 1e-9 : gold)); }
   private draw(fresh = false) {
+    if (!fresh && this.name === 'games' && this.app.games.alive) { this.sig = this.state(); return; }                            // и поле сапёра тоже
     if (!fresh && this.robe.alive) { this.sig = this.state(); this.robe.sync(); this.afford(); return; }      // гардероб меняет себя сам, по частям
     const body = this.el.querySelector('.body'), top = fresh ? 0 : body?.scrollTop ?? 0, side = this.el.querySelector('.tabs')?.scrollLeft ?? 0;
     this.timers = []; this.sig = this.state();
     const [kids, head, foot, cls] = this.content();
-    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : TITLES[this.name];
+    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : this.name === 'games' && this.app.games.table ? 'Сапёр' : TITLES[this.name];
     const win = h('section', { class: `win ${this.name} ${cls ?? ''}`, tabindex: -1, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.close() })), head, h('div', { class: 'body' }, kids), foot && h('footer', {}, foot));
     this.el.replaceChildren(win);
     win.querySelector('.body')!.scrollTop = top;
@@ -99,6 +107,7 @@ export class Windows {
       case 'birds': return this.birds();
       case 'bird': return this.bird(this.arg as string);
       case 'people': return this.people();
+      case 'games': return this.app.games.content();
       case 'build': return this.build(this.arg as Obj);
       case 'settings': return this.settings();
       case 'account': return this.account();
@@ -348,7 +357,7 @@ export class Windows {
   private help(): [Kid, Kid?, Kid?] {
     const touch = matchMedia('(pointer: coarse)').matches, tips: [string, string][] = [
       ['ui_hand', 'Нажми на грядку, дерево или зверя: фермер подойдёт и сделает, что нужно. Нажимай подряд, дела встанут в очередь.'], ['ui_cancel', 'Нажми на дело с номером ещё раз, и фермер его пропустит.'], ['ui_frame', 'Рамкой можно обвести сразу много грядок. Лопатой, лейкой и семенами можно просто провести по ним.'],
-      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
+      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['toad_sit_f1', 'В «Мини-играх» можно позвать друга и вдвоём сыграть в сапёра на одном поле.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
       ['ui_move', touch ? 'Проведи пальцем по земле, чтобы двигать карту. Двумя пальцами меняется масштаб.' : 'Тяни землю мышкой, чтобы двигать карту. Колесо меняет масштаб, правая кнопка отменяет, R поворачивает предмет, цифры 1–8 выбирают инструмент.']];
     return [h('div', { class: 'tips' }, tips.map(([p, t]) => h('div', { class: 'row' }, icon(this.art, p, 40), h('p', {}, t)))), null, h('button', { class: 'btn', type: 'button', onclick: () => this.close() }, 'За работу!')];
   }
