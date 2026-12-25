@@ -11,6 +11,7 @@ import * as chat from './chat.ts';
 import * as db from './db.ts';
 import * as farms from './farms.ts';
 import * as guests from './guests.ts';
+import { minigames } from './minigames.ts';
 
 const PORT = Number(process.env.PORT || 8080), DIST = process.env.DIST || '/app/dist', ART = process.env.ART || '/art';
 const br = promisify(brotliCompress), gz = promisify(gzip), ungz = promisify(gunzip);
@@ -253,6 +254,7 @@ const server = createServer(async (req, res) => {
     if (p.startsWith('/api/')) return await api(req, res, p.slice(5), url);
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refuse(405, 'так нельзя');
     if (p === '/healthz') return void res.end('ok');
+    if (/^\/minigames(\/|$)/.test(p) && await minigames(res, url)) return;
     if (p === '/' || p === '/art' || p === '/sounds') {
       res.setHeader('Content-Security-Policy', CSP);
       return give(req, res, pages[p.slice(1) || 'index'], 'no-cache');
