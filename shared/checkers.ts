@@ -17,7 +17,7 @@ const DIRS = [-17, -15, 15, 17];
 /** Тёмные клетки. */
 const DARK = Array.from({ length: 128 }, (_, i) => i).filter(i => !(i & 0x88) && ((i >> 4) + (i & 7)) % 2);
 /** Последний ряд, на котором шашка становится дамкой: у белых верхний, у чёрных нижний. */
-const crown = (i: number, side: number) => i >> 4 === (side ? 7 : 0);
+export const crown = (i: number, side: number) => i >> 4 === (side ? 7 : 0);
 /** Столько ходов подряд (считая за двоих) можно ходить одними дамками и никого не бить. Когда осталось по одной дамке, хватит и десяти. */
 const QUIET = 30, LONE = 10;
 
@@ -106,13 +106,13 @@ export function outcomeCheckers(t: { moves: string | string[]; end: CheckersEnd 
   return { game: 'checkers', score, gold: score > 0 && fair ? t.ivan ? PURSE.ivan[t.ivan - 1] : PURSE.friend : 0 };
 }
 
-/** Партия целиком: доска, запись ходов, сколько шашек съели белые и чёрные, и последний ход. */
-export interface CheckersStory { c: Checkers; notes: string[]; loot: [number, number]; last: Step | null }
+/** Партия целиком: доска, запись ходов, сколько шашек съели белые и чёрные, последний ход и на какой его остановке шашка стала дамкой (0 - не стала). */
+export interface CheckersStory { c: Checkers; notes: string[]; loot: [number, number]; last: Step | null; king: number }
 export function tale(moves: string): CheckersStory {
-  const c = new Checkers(), s: CheckersStory = { c, notes: [], loot: [0, 0], last: null };
+  const c = new Checkers(), s: CheckersStory = { c, notes: [], loot: [0, 0], last: null, king: 0 };
   for (const w of moves ? moves.split(' ') : []) {
     const m = c.legal().find(q => stepWord(q) === w); if (!m) break;
-    s.loot[c.turn >> 3] += m.prey.length; s.notes.push(nameOf(m.path[0]) + (m.prey.length ? ':' : '-') + nameOf(m.path.at(-1)!)); s.last = m; c.make(m);
+    s.loot[c.turn >> 3] += m.prey.length; s.notes.push(nameOf(m.path[0]) + (m.prey.length ? ':' : '-') + nameOf(m.path.at(-1)!)); s.last = m; s.king = (c.board[m.path[0]] & 7) === MAN ? Math.max(0, m.path.findIndex((i, n) => n > 0 && crown(i, c.turn))) : 0; c.make(m);
   }
   return s;
 }

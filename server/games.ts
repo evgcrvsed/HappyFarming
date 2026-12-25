@@ -45,6 +45,8 @@ function table(r: Room): Table {
 let dirty = false, stored = 0;
 /** За столом что-то изменилось: рассказываем всем, кто за ним сидит. */
 function changed(r: Room) { dirty = true; r.v++; const t = table(r); for (const s of r.sits) tell(s.id, { table: t }); }
+/** На столе новая партия: позванные видят, во что их теперь зовут. */
+function recall(r: Room) { for (const [k, c] of r.calls) { c.white = r.match?.white; tell(k, { call: callOf(r, c) }); } }
 /** Позванных больше не ждём: плашка с приглашением у них исчезает. */
 function hush(r: Room, id?: number) { for (const k of id === undefined ? [...r.calls.keys()] : [id]) if (r.calls.delete(k)) tell(k, { off: r.id }); }
 
@@ -122,6 +124,7 @@ export async function play(who: Who, b: Record<string, unknown>): Promise<Played
       if (palOf(to)) return no(`${h.card.login} уже играет с другом`);
       if (t - (rang.get(`${id} ${to}`) ?? -99) < 8) return no('Звать снова пока рано. Подожди немного');
       const q = r ?? open(id, l, b);
+      if (r && (f ? f.over : m!.phase === 'over' && !m!.ivan)) { deal(r, me!.side, { size: b.size }); recall(r); }          // зовут с доигранного стола: на нём сразу новая партия
       const c: Ask = { by: id, till: t + ASK, white: q.match ? next(q.match) : undefined };
       rang.set(`${id} ${to}`, t); q.calls.set(to, c); tell(to, { call: callOf(q, c, l.card) }); changed(q);
       break;
@@ -135,11 +138,10 @@ export async function play(who: Who, b: Record<string, unknown>): Promise<Played
     }
     case 'no': { const c = room?.calls.get(id); if (room && c) { room.calls.delete(id); rang.set(`${c.by} ${id}`, t + 22); for (const s of room.sits) tell(s.id, { no: l.card.login }); changed(room); } break; }
     case 'quit': leave(id); break;
-    // оба разом нажали «Ещё раз»: второе нажатие лишнее. А если выбрали другое поле, игру или уровень, важен последний выбор
-    case 'again': if (me && (b.round === undefined || b.round === r!.round || b.game !== undefined || b.size !== undefined || b.ivan !== undefined) && (f ? f.over || f.phase === 'new' : m!.phase !== 'play' || r!.sits.length < 2 && !m!.ivan)) {
+    // оба разом нажали «Ещё раз»: второе нажатие лишнее. А если выбрали другое поле, игру или уровень, важен последний выбор. Поле выбирали для той игры, что была на столе (of), другой оно не подходит
+    case 'again': if (me && (b.round === undefined || b.round === r!.round || b.game !== undefined || b.size !== undefined && b.of === (m?.game ?? 'mines') || b.ivan !== undefined) && (f ? f.over || f.phase === 'new' : m!.phase !== 'play' || r!.sits.length < 2 && !m!.ivan)) {
       deal(r!, me.side, b); if (r!.match?.ivan) hush(r!);
-      for (const [k, c] of r!.calls) { c.white = r!.match?.white; tell(k, { call: callOf(r!, c) }); }          // позванный видит, во что его теперь зовут
-      changed(r!);
+      recall(r!); changed(r!);
     } break;
     case 'dig': {
       if (b.first === true && f?.phase !== 'new') break;                               // двое копнули первыми разом: поляна уже открыта, и под вторым нажатием могла бы оказаться жаба

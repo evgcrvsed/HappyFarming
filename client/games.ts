@@ -76,7 +76,7 @@ export class Games {
   /** Отправляет дело и принимает ответ: стол, каким он стал. quiet - если не дошло, говорить об этом незачем. */
   async act(act: string, more: object = {}, quiet = false): Promise<boolean> {
     try {
-      const r = await post('game', { lease: this.app.keeper.lease, act, ...(act === 'again' ? { round: this.table?.round } : {}), ...more }, 9000);      // оба разом нажали «Ещё раз»: второе нажатие лишнее
+      const r = await post('game', { lease: this.app.keeper.lease, act, ...(act === 'again' ? { round: this.table?.round, of: this.table?.game } : {}), ...more }, 9000);      // оба разом нажали «Ещё раз»: второе нажатие лишнее
       if (r.no && !quiet && !(act === 'join' && r.table?.seats.length > 1)) this.tell(r.no, true);         // позвали друг друга и разом согласились: друг уже сел ко мне
       if ('table' in r) this.put(r.table);
       return !r.no && !r.taken;
@@ -127,8 +127,8 @@ export class Games {
     if (this.busy !== this.rung) for (const q of [...this.calls.values()]) this.ring(q.call);          // плашки предупреждают, что начатая партия закончится
     ui.chat.mark();
     if (!this.begun) return;
-    // очередь дошла до меня: соперник походил, пришёл за стол или начал новую партию. Свой возвращённый ход не в счёт
-    if (this.turn && !(mine && same && t!.round === old!.round && t!.game === old!.game && plies((t as DuelTable).moves) <= plies((old as DuelTable).moves))) this.buzz();
+    // очередь дошла до меня: соперник походил, пришёл за стол или начал новую партию. Свой возвращённый ход не в счёт: с Иваном его возвращают сразу, даже пока он думает
+    if (this.turn && !((mine || (t as DuelTable).ivan) && same && t!.round === old!.round && t!.game === old!.game && plies((t as DuelTable).moves) <= plies((old as DuelTable).moves))) this.buzz();
     this.spare(); this.ponder();
   }
   /** Мой ход: телефон коротко вибрирует, а доска вздрагивает, как только фигура соперника доедет. Если страница свёрнута, сделаем это, когда к ней вернутся. */
@@ -193,7 +193,7 @@ export class Games {
   async quit() { this.left = this.owed = this.table?.id ?? ''; this.table = null; this.asked = -1e9; this.app.ui.win.again('games'); await this.part(); }
   private async part(quiet = false) { const id = this.owed; if (await this.act('quit', {}, quiet) && this.owed === id) this.owed = ''; }
   /** За каким столом звать: за моим, а если его ещё нет, то за таким, какой выбран в окне. */
-  private get wish() { const { tab: game, color } = this; return game === 'xo' ? { game, color, size: this.grid } : game === 'mines' ? { game, size: this.size } : { game, color }; }
+  private get wish(): object { const { tab: game, color } = this; return this.table ? this.desk.wish : game === 'xo' ? { game, color, size: this.grid } : game === 'mines' ? { game, size: this.size } : { game, color }; }
 
   // ------------------------------------------------------------ окно
   /** Окно открыто на вкладке мини-игр: поле, если игра уже идёт, иначе выбор, с кем и во что играть. */
@@ -224,7 +224,7 @@ export class Games {
   private duelRoom(game: DuelGame): [Kid, Kid] {
     const { app } = this, { won, drawn, lost } = app.g.s.games[game], { friend, ivan } = prize(game, this.grid), pic = h('canvas', { width: 128, height: 128, class: 'mug ivan-mug' }), up = (s: string) => s[0].toUpperCase() + s.slice(1), again = () => app.ui.win.again('games');
     const [cover, about, which]: [Kid[], string, string] = game === 'chess' ? [[figure(KNIGHT, 66), figure(PAWN + BLACK, 52)], 'Партия с другом или с Иваном. Нажми на фигуру, и точки покажут, куда она может пойти. Думать можно сколько угодно: закрой окно, займись фермой и вернись, партия подождёт.', 'Какими фигурами играть']
-      : game === 'checkers' ? [[disc(DAME, 60), disc(MAN + BLACK, 60)], 'Русские шашки. Бить обязательно, простая шашка бьёт и назад, а дамка ходит через всю доску. Кому надо бить, того обведём. Партию можно отложить и вернуться к ней потом.', 'Какими шашками играть']
+      : game === 'checkers' ? [[disc(DAME, 60), disc(MAN + BLACK, 60)], 'Русские шашки. Бить обязательно, простая шашка бьёт и назад, а дамка ходит через всю доску. Шашки, которым надо бить, обведены рамкой. Партию можно отложить и вернуться к ней потом.', 'Какими шашками играть']
       : [[mark(CROSS, 62), mark(ZERO, 54)], 'Ставьте знаки по очереди. На обычном поле побеждает тот, кто первым соберёт три в ряд, а на большом надо собрать пять.', 'Чем играть'];
     this.chess.portrait(pic);
     return [[
@@ -258,9 +258,9 @@ export class Games {
   }
   private cards(): Kid {
     return this.mates?.map(m => {
-      const wait = !!this.table?.calls.includes(m.login), press = (text: string, cls: string, act: string, more: object = {}) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.act(act, { to: m.login, ...more }); } }, text);
+      const wait = !!this.table?.calls.includes(m.login), press = (text: string, cls: string, act: string) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.act(act, { to: m.login, ...(act === 'call' ? this.wish : {}) }); } }, text);
       return h('article', { class: 'item side' }, this.mug(m.look), h('div', {}, h('h3', {}, m.login), h('div', { class: 'lines' }, `уровень ${m.level}`, h('div', { class: 'seen' + (m.away || m.busy ? '' : ' on') }, m.busy ? 'уже играет с другом' : m.away ? 'игра свёрнута' : 'сейчас в игре')),
-        m.busy ? null : wait ? press('Не звать', 'gray', 'uncall') : press('Позвать', '', 'call', this.wish)));
+        m.busy ? null : wait ? press('Не звать', 'gray', 'uncall') : press('Позвать', '', 'call')));
     });
   }
   /** Раз в несколько секунд узнаём, кто сейчас в игре. */

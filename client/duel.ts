@@ -32,12 +32,14 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
   protected stale(_t: T) { return false; }
   /** Партия окончена или началась: выбранную фигуру отпускаем. */
   protected drop() {}
+  /** Ход начат, но ещё не сделан: отменяет его. Отвечает, было ли что отменять. */
+  protected undo() { return false; }
 
   get flight() { return 240; }
 
   // ------------------------------------------------------------ разметка
   protected build() {
-    const e = this.e!, small = (pic: string, name: string, what: string) => h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.app.snd.play('click'); this.games.act('ask', { what }); } }, svg(pic, 22, 40), h('span', {}, name));
+    const e = this.e!, small = (pic: string, name: string, what: string) => h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.app.snd.play('click'); if (what !== 'back' || !this.undo()) this.games.act('ask', { what }); } }, svg(pic, 22, 40), h('span', {}, name));
     this.drawn = this.sent = null; e.root.classList.add('duel');
     e.tools.className = 'asks'; e.tools.append(this.back = small(BACK, 'Вернуть ход', 'back'), this.draw = small(EVEN, 'Ничья', 'draw'));
     e.stat.append(e.time); e.mate.after(e.talk);
@@ -87,20 +89,18 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
         : t.calls.length ? [] : [this.games.levels(0, ivan => this.games.act('again', { ...wish, ivan }))])].filter(Boolean) as HTMLElement[];      // пока друга ждём, с Иваном не садимся: приглашение бы пропало
     again.hidden = !kids.length; again.replaceChildren(...kids);
   }
-  /** Что выбрано для новой партии. */
-  protected get wish(): object { return {}; }
   protected parting(t: T): [string, string, () => void] {
     const { pal } = this.games;
     if (t.phase === 'play' && (t.ivan || pal && pal.state !== 'off')) return ['Сдаться', 'Точно сдаться?', () => { this.games.act('resign'); }];
     return ['Выйти', t.phase === 'play' ? 'Точно выйти?' : '', () => { this.games.quit(); }];
   }
   protected words(t: T, me?: Seat, pal?: Seat): [string, string] {
-    const mine = mover(t) === me?.side, name = pal?.login ?? (t.ivan ? 'Иван' : 'Друг'), { prize } = this.games, more = pal ? 'Сыграете ещё?' : t.ivan ? 'Сыграем ещё?' : 'Сыграем со мной? Выбери уровень.', tail = pal ? '' : ` ${more}`, time = clock(took(t)), { are, by } = ROLES[t.game];
+    const mine = mover(t) === me?.side, name = pal?.login ?? (t.ivan ? 'Иван' : 'Друг'), { prize } = this.games, more = pal ? 'Сыграете ещё?' : t.ivan ? 'Сыграем ещё?' : 'Сыграешь со мной? Выбери уровень.', tail = pal ? '' : ` ${more}`, time = clock(took(t)), { are, by } = ROLES[t.game];
     if (t.phase === 'over') {
       if (t.end === 'left') return t.winner ? ['happy', `${name} уходит из игры, победа твоя! ${prize}${tail}`] : ['smile', `Друг ушёл, и партия осталась недоигранной. ${more}`];
       if (!t.winner) return ['smile', `${t.end === 'agreed' ? 'Согласились на ничью.' : this.ending(t)} ${more}`];
       if (t.end === 'resign') return t.winner === me?.side ? ['happy', `${name} сдаётся. Победа за ${time}! ${prize}${tail}`] : ['smile', `Бывает! ${more}`];
-      return t.winner === me?.side ? ['happy', `${this.ending(t)} Победа за ${time}. ${prize}${tail}`] : ['sad', `${this.ending(t)} ${pal ? `Эту партию выигрывает ${name}.` : 'Хорошая была партия.'} ${more}`];
+      return t.winner === me?.side ? ['happy', `${this.ending(t)} Победа за ${time}. ${prize}${tail}`] : ['sad', `${this.ending(t)} ${t.ivan ? 'На этот раз победа за мной.' : `Эту партию выигрывает ${pal?.login ?? 'друг'}.`} ${more}`];
     }
     if (t.ask) return t.ask.side === me?.side ? ['smile', `Жду, что ответит ${name}.`] : ['think', t.ask.what === 'draw' ? `${name} предлагает ничью. Согласимся?` : `${name} просит вернуть ход. Разрешим?`];
     if (!pal && !t.ivan) return t.calls.length ? ['smile', `Зову! ${t.white !== me?.side ? `Первыми ходят ${are[0]}, это друг.` : mine ? `Ты играешь ${by[0]}: можно уже сделать первый ход.` : 'Первый ход сделан, ждём друга.'}`] : ['smile', 'Позови друга или сыграй со мной: выбери уровень.'];
@@ -116,6 +116,6 @@ export abstract class Duel<T extends DuelTable> extends Desk<T> {
   protected send(text: string) {
     const t = this.t!, moves = `${t.moves} ${text}`.trim();
     this.sent = moves; this.paint(moves); this.lamp(t);
-    this.games.act('move', { m: text, n: plies(t.moves) }).finally(() => { if (this.sent === moves) { this.sent = null; if (this.e && this.t) { this.paint(this.t.moves, true); this.lamp(this.t); } } });
+    this.games.act('move', { m: text, n: plies(t.moves) }).finally(() => { if (this.sent === moves) { this.sent = null; if (this.e && this.t) { this.paint(this.t.moves, true); this.lamp(this.t); this.advise(); } } });
   }
 }

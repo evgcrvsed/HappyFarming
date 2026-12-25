@@ -79,7 +79,7 @@ export class Crosses extends Duel<XoTable> {
   protected parting(t: XoTable): [string, string, () => void] { return t.size === 'l' ? super.parting(t) : ['Выйти', t.phase === 'play' ? 'Точно выйти?' : '', () => { this.games.quit(); }]; }
   protected choice(t: XoTable): Kid { const now = !over(t); return this.games.grids(now ? t.size : this.size, k => { this.size = k; if (now) this.games.act('again', { size: k }); else this.offer(t); }, true); }
   /** Размер говорим, только если его сменили: когда оба разом нажмут «Ещё раз», второе нажатие должно остаться лишним. */
-  protected get wish() { return this.t && this.size !== this.t.size ? { size: this.size } : {}; }
+  get wish() { return this.t && this.size !== this.t.size ? { size: this.size } : {}; }
 
   // ------------------------------------------------------------ ходы
   private tap(i: number) {

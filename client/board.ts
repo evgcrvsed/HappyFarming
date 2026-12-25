@@ -32,14 +32,16 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   /** Отметки на клетках, съеденные фигуры и запись ходов. */
   protected abstract record(): void;
   protected abstract sound(): void;
-  /** Фигура переехала на новую клетку. */
-  protected ride(_m: Man, _i: number) {}
+  /** Как едет фигура, которой только что походили, если ехать надо не напрямик. */
+  protected ride() {}
   /** Съеденная фигура исчезает. */
   protected bury(m: Man, _i: number) { m.el.classList.add('gone'); setTimeout(() => m.el.remove(), 260); }
   /** Нажали на то, что лежит поверх доски. */
   protected cover(_q: Event) { return false; }
   /** Закрывает выбор, открытый поверх доски. Отвечает, был ли он открыт. */
   protected shut() { return false; }
+  /** «Вернуть ход», когда ход ещё не сделан до конца: отменяем только начатое. */
+  protected undo() { return this.shut(); }
   /** Этой фигурой сейчас ходить нельзя: показывает почему. */
   protected refuse(_i: number) { return false; }
 
@@ -53,7 +55,7 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   }
   protected fit() {
     const { board, field } = this.e!, c = Math.max(20, Math.min(92, Math.floor(Math.min(board.clientWidth, board.clientHeight) / 8 - 1)));
-    field.style.setProperty('--c', `${c}px`);
+    field.style.setProperty('--c', `${c}px`); this.list.scrollTop = 1e6;              // к партии вернулись: в записи видны последние ходы
   }
   protected stale(t: T) { return !this.sq.length || this.flip !== (t.white !== this.games.me?.side); }
   protected drop() { this.choose(-1); }
@@ -71,6 +73,8 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   /** Место клетки в долях размера фигуры: когда доска меняет размер, фигуры не разъезжаются. */
   protected place(i: number) { const [x, y] = this.spot(i); return `${x * 100}% ${y * 100}%`; }
   protected put(el: HTMLElement, i: number) { el.style.translate = this.place(i); }
+  /** Рисует на этом месте другую фигуру: пешка или шашка дошла до края. */
+  protected wear(m: Man, p: number) { if (m.p === p) return; const [pic, name] = this.dress(p); m.p = p; m.el.dataset.p = name; m.el.replaceChildren(pic); }
 
   // ------------------------------------------------------------ что изменилось
   /** Доска после этих ходов. Фигуры переезжают со старых клеток на новые, съеденные исчезают. */
@@ -89,11 +93,10 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
     for (const i of need) { const m = take(i, p => p === board[i]); if (m) got.set(i, m); }
     for (const i of need) {
       const p = board[i]; let m = got.get(i) ?? take(i, q => (q & BLACK) === (p & BLACK) && (this.grown(q, p) || this.grown(p, q)));      // пешка дошла до края, или это превращение вернули назад
-      const old = !!m;
       if (!m) { m = { el: h('div', { class: 'man' }), p: 0 }; field.append(m.el); this.put(m.el, i); }
-      if (m.p !== p) { const [pic, name] = this.dress(p); m.p = p; m.el.dataset.p = name; m.el.replaceChildren(pic); }
-      this.men.set(i, m); if (old && more) this.ride(m, i); this.put(m.el, i);
+      this.wear(m, p); this.men.set(i, m); this.put(m.el, i);
     }
+    if (more) this.ride();
     for (const [i, m] of spare) if (more) this.bury(m, i); else { m.el.classList.add('gone'); setTimeout(() => m.el.remove(), 260); }
     this.drawn = moves;
     if (more && !quiet) this.sound();
@@ -133,7 +136,7 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
     });
     const end = (q: PointerEvent, ok: boolean) => {
       const d = this.drag, i = this.at(q), { down } = this;
-      if (q.button > 0 || d && q.pointerId !== d.id) return;
+      if (d ? q.pointerId !== d.id : q.button > 0) return;                      // фигуру отпускаем, даже если последней отпустили правую кнопку
       this.down = -1;
       if (d) { this.letGo(); if (d.on) { if (ok && i >= 0) this.go(i, true); } else if (ok && d.again) this.choose(-1); }
       else if (ok && down >= 0 && i === down && this.sel >= 0 && !this.go(i)) this.choose(-1);

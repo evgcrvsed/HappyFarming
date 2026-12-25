@@ -43,6 +43,8 @@ export abstract class Desk<T extends Table> {
   /** Уйти: надпись на кнопке, о чём переспросить и что сделать. */
   protected parting(t: T): [string, string, () => void] { return ['Выйти', over(t) ? '' : 'Точно выйти?', () => this.games.quit()]; }
 
+  /** Что выбрано для новой партии: уходит вместе с «Ещё раз» и с приглашением. */
+  get wish(): object { return {}; }
   /** Сколько миллисекунд ещё едет фигура, которой походил соперник. */
   get flight() { return 0; }
   /** Мелко дрожит, как телефон. */

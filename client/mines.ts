@@ -24,6 +24,7 @@ export class Mines extends Desk<MinesTable> {
   private size: Size = 's';
 
   close() { super.close(); clearTimeout(this.press); }
+  get wish() { return { size: this.size }; }
 
   // ------------------------------------------------------------ разметка
   protected build() {
@@ -88,7 +89,7 @@ export class Mines extends Desk<MinesTable> {
     const { again } = this.e!, done = over(t), key = `${t.phase}${t.round}${this.size}`;
     if (again.dataset.key === key) return;
     again.dataset.key = key; again.hidden = !done && t.phase !== 'new';
-    again.replaceChildren(this.games.sizes(this.size, k => { this.size = k; if (done) this.again(t); else this.games.act('again', { size: k }); }, true), ...(done ? [h('button', { class: 'btn', type: 'button', onclick: () => { this.app.snd.play('click'); this.games.act('again', { size: this.size }); } }, 'Ещё раз')] : []));
+    again.replaceChildren(this.games.sizes(this.size, k => { this.size = k; if (done) this.again(t); else this.games.act('again', { size: k }); }, true), ...(done ? [h('button', { class: 'btn', type: 'button', onclick: () => { this.app.snd.play('click'); this.games.act('again', this.wish); } }, 'Ещё раз')] : []));
   }
   protected words(t: MinesTable, _me?: Seat, pal?: Seat): [string, string] {
     if (t.phase === 'won') return ['happy', `Победа за ${clock(took(t))}! ${this.games.prize}`];

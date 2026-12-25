@@ -75,7 +75,7 @@ const SIZE = 1 << 19, LOCK = new Int32Array(SIZE), DATA = new Int32Array(SIZE), 
 const HIST = new Int32Array(1024);
 let nodes = 0, limit = 0, stopped = false, seen: number[] = [], line = new Float64Array(DEEP + 8);
 const hash = (a: number, b: number, c: number, d: number, side: number) => { let h = Math.imul(a ^ b * 7, 0x9e3779b1) ^ Math.imul(c ^ d * 13, 0x85ebca77) ^ (side ? 0x5bd1e995 : 0); h = Math.imul(h ^ h >>> 15, 0xc2b2ae3d); h ^= Math.imul(b ^ c >>> 7, 0x27d4eb2f) ^ Math.imul(d ^ a >>> 9, 0x165667b1); return h ^ h >>> 13; };
-const lock = (a: number, b: number, c: number, d: number, side: number) => Math.imul(a, 0x2545f491) ^ Math.imul(b, 0x6c8e9cf5) ^ Math.imul(c, 0x1b873593) ^ Math.imul(d, 0x5f356495) ^ side;
+const lock = (a: number, b: number, c: number, d: number, side: number) => Math.imul(a ^ a >>> 15, 0x2545f491) ^ Math.imul(b ^ b >>> 15, 0x6c8e9cf5) ^ Math.imul(c ^ c >>> 15, 0x1b873593) ^ Math.imul(d ^ d >>> 15, 0x5f356495) ^ side;
 /** Ход одним числом: откуда и куда. */
 const route = (was: number, now: number) => { const gone = was & ~now, came = now & ~was; return (gone ? 31 - Math.clz32(gone) : 31) << 5 | (came ? 31 - Math.clz32(came) : 31); };
 
