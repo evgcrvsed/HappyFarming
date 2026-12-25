@@ -1,5 +1,5 @@
 // Мир на экране: камера, слои, трава, свет, предметы и всё, что над ними всплывает.
-import { Assets, BitmapText, CanvasSource, Container, Graphics, Sprite, TextStyle, Texture, WebGLRenderer } from 'pixi.js';
+import { Assets, BitmapText, CanvasSource, Container, GlProgram, Graphics, Sprite, TextStyle, Texture, WebGLRenderer } from 'pixi.js';
 import type { Obj } from '../shared/farm.ts';
 import { SCARE, type Ev, type Game } from '../shared/game.ts';
 import { D } from '../shared/data.ts';
@@ -48,6 +48,8 @@ type Bloom = Pic & { base0?: string; cell?: string; wait?: number };
 const FLORA = 64;
 const near = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
 const hex = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+/** Телефоны считают с половинной точностью, если не попросить иначе: на большом атласе место рисунка округляется до целой точки, и всё мылится. На компьютере этого не видно. */
+GlProgram.defaultOptions.preferredFragmentPrecision = 'highp';
 /** Сколько точек рисуем на точку страницы. Телефону столько, сколько есть у экрана: иначе он растянет картинку и всё станет мутным. Большому монитору больше двух не потянуть. */
 const dots = (low: boolean) => Math.min(devicePixelRatio || 1, low ? touch ? 2 : 1.25 : Math.max(2, Math.sqrt(4.7e6 / (innerWidth * innerHeight))));
 /** Насколько можно отъехать и приблизиться. */

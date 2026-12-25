@@ -237,8 +237,8 @@ export class Lawn {
     this.feet.slice(0, 8).forEach((f, i) => feet.set(f, i * 4));
     // показываем только куски, которые попадают на экран
     const x0 = Math.floor(view.x0 / TW), x1 = Math.floor(view.x1 / TW), y0 = Math.floor(Math.max(view.y0, HORIZON) / TH), y1 = Math.floor((view.y1 + 30) / TH);
-    // издалека трава реже и толще. Но у телефона точек втрое больше: там и мелкие травинки видны, а кусков на экран влезает немного
-    const k = zoom * this.density, lod = touch ? this.density > .7 && (x1 - x0 + 1) * (y1 - y0 + 1) < 24 ? 0 : 1 : k > .78 ? 0 : k > .5 ? 1 : 2, key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
+    // издалека трава реже и толще. Но у телефона точек втрое больше: там и мелкие травинки видны, а луга на экран влезает немного. Смотрим на размер вида, а не на число кусков: иначе густота прыгала бы, пока двигают поле
+    const k = zoom * this.density, lod = touch ? this.density > .7 && (view.x1 - view.x0) * (view.y1 - view.y0) < 14 * TW * TH ? 0 : 1 : k > .78 ? 0 : k > .5 ? 1 : 2, key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
     if (key === this.shown) return;
     this.shown = key;
     let n = 0;

@@ -172,7 +172,7 @@ class Glass {
     if (!gl || gl.isContextLost()) { this.canvas = document.createElement('canvas'); return null; }
     const p = gl.createProgram()!, add = (t: number, src: string) => { const s = gl.createShader(t)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); };
     add(gl.VERTEX_SHADER, '#version 300 es\nlayout(location=0) in vec2 a;layout(location=1) in vec2 b;uniform vec4 m;out vec2 v;void main(){v=b;gl_Position=vec4(a*m.xy+m.zw,0.,1.);}');
-    add(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;in vec2 v;uniform sampler2D t;out vec4 c;void main(){c=texture(t,v);}');
+    add(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;in vec2 v;uniform sampler2D t;out vec4 c;void main(){c=texture(t,v);}');
     gl.linkProgram(p); gl.useProgram(p); this.at = gl.getUniformLocation(p, 'm');
     this.buf = [0, 1, 2].map(() => gl.createBuffer()!); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return this.gl = gl;
