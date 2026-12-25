@@ -6,6 +6,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gunzip, gzip } from 'node:zlib';
 import { badNick, cleanNick } from '../shared/nick.ts';
+import { seasonOf } from '../shared/season.ts';
 import * as auth from './auth.ts';
 import * as chat from './chat.ts';
 import * as db from './db.ts';
@@ -71,6 +72,7 @@ async function watchArt() {
         if (!first) farms.broadcast('art', { v: json.v });
       }
     }
+    if (dressed !== seasonOf(new Date())) await makePages();               // наступил новый сезон
   } catch (e) { if (art === null && artStamp === 0) { artStamp = -1; console.log('жду картинки от службы art:', (e as Error).message); } }
   await watchWear();
   setTimeout(watchArt, 2000);
@@ -98,15 +100,18 @@ async function watchWear() {
 
 // ------------------------------------------------------------ страницы
 const pages: Record<string, Packed> = {};
+let dressed = '';                                                       // какой сезон на заставке
 let manifestWeb: Packed;
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 async function makePages() {
   const im = art?.json.images || {}, url = (k: string) => im[k] ? `/art/${im[k][0]}` : '';
-  const boot = { art: art?.v || '', cover: [url('cover'), url('cover_s')], eve: [url('cover_eve'), url('cover_eve_s')] };
+  const blurs: Record<string, string> = { ...art?.json.covers, cover: art?.json.cover || '' };
+  dressed = seasonOf(new Date());
+  const c = im['cover_' + dressed] ? 'cover_' + dressed : 'cover', boot = { art: art?.v || '', cover: [url(c), url(c + '_s')], eve: [url(c + '_eve'), url(c + '_eve_s')] };
   for (const name of ['index', 'art', 'sounds']) {
     const src = packed.get(name + '.html');
     if (!src) continue;
-    const html = src.body.toString().replace('{{BOOT}}', JSON.stringify(boot).replace(/</g, '\\u003c')).replaceAll('{{COVER}}', esc(art?.json.cover || 'data:,')).replaceAll('{{COVER_EVE}}', esc(art?.json.covers?.cover_eve || art?.json.cover || 'data:,')).replaceAll('{{GRASS}}', esc(art?.json.lawns?.summer || '#b9c287'))
+    const html = src.body.toString().replace('{{BOOT}}', JSON.stringify(boot).replace(/</g, '\\u003c')).replaceAll('{{COVER}}', esc(blurs[c] || 'data:,')).replaceAll('{{COVER_EVE}}', esc(blurs[c + '_eve'] || blurs[c] || 'data:,')).replaceAll('{{GRASS}}', esc(art?.json.lawns?.[dressed] || art?.json.lawns?.summer || '#b9c287'))
       .replaceAll('{{ICON48}}', url('icon_48') || 'data:,').replaceAll('{{ICON180}}', url('icon_180') || 'data:,');
     pages[name] = await pack(name + '.html', Buffer.from(html));
   }

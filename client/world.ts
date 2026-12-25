@@ -16,8 +16,9 @@ import { Tree, TreeView } from './trees.ts';
 import { Flocks, type Birdie } from './birds.ts';
 import { Wild } from './life.ts';
 import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
-import { skyAt, Weather } from './weather.ts';
-import { Seasons, Year, type Season } from './year.ts';
+import { Weather } from './weather.ts';
+import { Seasons, Year } from './year.ts';
+import type { Season } from '../shared/season.ts';
 
 export type Quality = 'auto' | 'high' | 'low';
 /** Что было до упрощения: листва через кадр, свет, густота травы, мелочи, частицы, точки. */
@@ -67,7 +68,7 @@ export class World {
   lawn = new Lawn(this.wind);
   light!: Light;
   sparks: Sparks;
-  year = new Year(); private home = new Year(); seasons!: Seasons; weather!: Weather;
+  year = new Year(); seasons!: Seasons; weather!: Weather;
   trees = new Set<Tree>();
   root = new Container(); over = new Container();
   dome = new Sky(); far = new Container(); sky = new Container(); soil = new Container(); soilTop = new Container(); flat = new Container(); things = new Container(); air = new Container(); glows = new Container(); signs = new Container(); floats = new Container();
@@ -156,7 +157,7 @@ export class World {
     for (const q of this.folk.values()) q.destroy();
     this.folk.clear(); this.sparks.clear();
     const f = this.g.farm, home = !this.g.visit;
-    this.now = this.clock(); this.year.mode = this.season; this.year.jump(); this.year.update(0, this.now, this.hours); this.dress(true);
+    this.now = this.clock(); this.year.update(this.g.day()); this.dress(true);
     this.size();
     this.house = new House(this); this.house.set(home ? this.g.s.level : this.g.visit!.level);
     for (const o of f.objs) this.show(o, 'add');
@@ -545,7 +546,7 @@ export class World {
     const field = this.art.man.lands?.[y.season()] ?? this.art.man.lands?.summer;
     this.lawn.colour(c, y.snow, field ? near(hex(field), c, .25) : null);
     this.lawn.dress(y.snow, .48 + .14 * y.fresh + .3 * y.gold - .1 * y.snow + .2 * this.g.farm.bloom, y.gold > .5 ? 1 : 0, p);
-    if (!now && this.dressed && y.season() !== this.dressed && !y.rush) this.scenery();
+    if (!now && this.dressed && y.season() !== this.dressed) this.scenery();
     if (!now) for (const q of this.meadow as (Pic & { base0?: string })[]) if (q.base0) { const n = y.pick(this.art, q.base0, (hash(q.x | 0, q.y | 0) - .5) * .8); if (n !== q.id) { this.ghostOf(q, 1.5); q.show(n); }
       // зимней картинки ещё нет: летние цветы и травку просто заносит снегом
       if (q.base0.startsWith('deco_')) { q.base = n.endsWith('!winter') || !y.snow ? 1 : Math.max(0, 1 - y.snow * 1.15); if (q.isReal) q.alpha = q.base; }
@@ -587,15 +588,12 @@ export class World {
   now = Date.now() / 1000; clock = () => Date.now() / 1000;
   /** Чья это ферма: по имени у неё свои птицы и бабочки. */
   place = () => this.g.visit?.name ?? '';
-  /** Время года на этой ферме. В гостях оно такое, какое выбрал хозяин. */
-  get season() { return this.g.visit?.real?.season || this.g.s.opts.season; }
-  private get hours() { return this.g.visit?.real?.hours ?? this.g.s.hours; }
   tick(dt: number) {
     this.t += dt; this.now += dt;
     const lag = this.clock() - this.now; this.now += Math.abs(lag) > 1.5 ? lag : lag * Math.min(1, dt * .7);
     const c = this.cam, t = this.t;
     this.measure(dt); this.focus(dt);
-    this.seasons.frame(); this.year.mode = this.season; this.year.update(dt, this.now, this.hours); this.dress();
+    this.seasons.frame(); this.year.update(this.g.day()); this.dress();
     if (this.goal) { const k = 1 - Math.exp(-dt * 5); c.x += (this.goal.x - c.x) * k; c.y += (this.goal.y - c.y) * k; if (this.goal.z) c.z += (this.goal.z - c.z) * k; if (Math.hypot(this.goal.x - c.x, this.goal.y - c.y) < .6) this.goal = null; this.clampCam(); }
     if (this.vel.x || this.vel.y) { c.x += this.vel.x * dt; c.y += this.vel.y * dt; const k = Math.exp(-dt * 5.5); this.vel.x *= k; this.vel.y *= k; if (Math.hypot(this.vel.x, this.vel.y) < 6) this.vel.x = this.vel.y = 0; this.clampCam(); }
     const hw = this.W / 2 / c.z, hh = this.H / 2 / c.z;
@@ -621,10 +619,8 @@ export class World {
     for (const q of this.grove) { q.hide(!this.seen(q.box.x, q.box.y - 50, 170)); q.tick(dt, t, 0, false); }
     if ((this.sweep -= dt) < 0) { this.sweep = 9; const live = new Set<Texture>(); for (const q of this.trees) { live.add(q.texture); if (q.past) live.add(q.past); } this.seasons.gc(live); }
     this.weather.tick(dt, t, this.now, this.year.season(), this.W, this.H, c.x, c.y, c.z, this.wind.gust(c.x, c.y), this.splash);
-    // дождь поливает грядки: там, где игрок, и у него дома, где может быть другое время года
-    const { rain, visit, s: mine } = this.g, own = this.home;
-    rain.here = this.weather.wet > .35; if (visit) { own.mode = mine.opts.season; own.jump(); own.update(0, this.now, mine.hours); }
-    rain.home = visit ? skyAt(own.season(), this.now) === 'rain' : rain.here;
+    // дождь поливает грядки и там, где игрок, и у него дома: погода у всех одна
+    const { rain } = this.g; rain.here = rain.home = this.weather.wet > .35;
     this.anims = this.anims.filter(f => f(dt));
     this.sparks.update(dt);
     // трава расступается под ногами и потом поднимается

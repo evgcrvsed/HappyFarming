@@ -1,7 +1,7 @@
 // Погода: снег, дождь, листопад и лепестки. На ферму влияет только дождь: он поливает грядки, правилам об этом говорит World.tick.
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Art } from './assets.ts';
-import type { Season } from './year.ts';
+import type { Season } from '../shared/season.ts';
 
 export type Sky = 'clear' | 'snow' | 'rain' | 'leaves' | 'petals';
 interface Drop { s: Sprite; u: number; v: number; z: number; ph: number; k: number; spin: number }

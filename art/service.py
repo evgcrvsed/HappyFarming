@@ -17,6 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import dress
 import flock
+import garden
 from atlas import CODE, blocks, look
 from clothes import BLOCKS as WARDROBE, SHEETS as CLOTHES
 from pictures import SHEETS
@@ -35,6 +36,8 @@ def slice_one(job):
         return dress.cut(job)
     if job[0] in flock.BY:                                     # птицы
         return flock.cut(job)
+    if job[0] in garden.BY:                                    # новые растения
+        return garden.cut(job)
     n, src, dst, ref, sig, out, marks = job
     s = SHEETS[n - 1]
     try:
@@ -67,7 +70,7 @@ def bake(dst, only=()):
 def shelf(folder):
     """Нарезанное раньше: {номер листа: результат}."""
     got = {}
-    for n in (*range(1, len(SHEETS) + 1), *flock.BY):
+    for n in (*range(1, len(SHEETS) + 1), *flock.BY, *garden.BY):
         p = os.path.join(folder, f"{n:03d}")
         if os.path.exists(p + ".json") and os.path.exists(p + ".npz"):
             try:
@@ -90,7 +93,7 @@ def scan(folder):
             continue
         m = NAME.fullmatch(stem.strip())
         n = int(m.group(1)) if m else 0
-        if not (1 <= n <= len(SHEETS) or n in dress.BY or n in flock.BY and n not in flock.FACES):
+        if not (1 <= n <= len(SHEETS) or n in dress.BY or n in garden.BY or n in flock.BY and n not in flock.FACES):
             if not DOLLS.fullmatch(stem.strip()):
                 odd.append(fn)
             continue
@@ -113,18 +116,18 @@ def run(baked, src, out, once=False):
             shutil.copy2(os.path.join(made, fn), os.path.join(out, fn))
     cells = os.path.join(out, "cells")
     os.makedirs(cells, exist_ok=True)
-    book, rack = flock.Book(out), dress.Rack(out)
+    book, rack = garden.Book(out), dress.Rack(out)
     book.temp, book.user = shelf(baked), shelf(cells)
     refs = {tone_ref(s) for s in SHEETS} - {0} | {*flock.REF.values()}
     have = lambda n: (rack.got if n in dress.BY else book.user).get(n)
-    stamp = lambda n, f, like: [dress.mark(n) if n in dress.BY else flock.mark(n) if n in flock.BY else CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
+    stamp = lambda n, f, like: [dress.mark(n) if n in dress.BY else flock.mark(n) if n in flock.BY else garden.mark(n) if n in garden.BY else CODE, os.path.basename(f[0]), round(f[1], 3), f[2], like]
     waiting, last, first = {}, None, True
     locked = {}                                                # занятые другой программой: {номер: (файл, сколько раз пробовали, когда снова)}
 
     def report(odd):
         book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
-                                              for s in SHEETS + CLOTHES + flock.SHEETS for u in [have(s["n"])]],
-                                      odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in WARDROBE + flock.BLOCKS], total=len(SHEETS) + len(CLOTHES) + len(flock.SHEETS), at=int(time.time())))
+                                              for s in SHEETS + CLOTHES + flock.SHEETS + garden.SHEETS for u in [have(s["n"])]],
+                                      odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in WARDROBE + flock.BLOCKS + garden.BLOCKS], total=len(SHEETS) + len(CLOTHES) + len(flock.SHEETS) + len(garden.SHEETS), at=int(time.time())))
 
     def want(found):
         """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""

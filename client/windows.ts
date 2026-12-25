@@ -1,8 +1,9 @@
 // Окна: магазин, склад, банк, гардероб, заказы, подарки, награды, соседи, здания, Иван, настройки.
 import { BIRDS, FLOCKS, RARE, whenSeen } from '../shared/birds.ts';
-import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Thing } from '../shared/data.ts';
+import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Crop, type Thing } from '../shared/data.ts';
 import { neighbourLevel, type Obj } from '../shared/farm.ts';
 import { PEST_LEVEL, REAL_LEVEL, prizeOf, type Look } from '../shared/game.ts';
+import { SAY, SEASONS, type Season } from '../shared/season.ts';
 import { LEVEL } from '../shared/wear.ts';
 import { cleanNick, NICK } from '../shared/nick.ts';
 import type { App } from './app.ts';
@@ -21,6 +22,8 @@ const PALETTE: Record<'hair' | 'shirt' | 'pants', [string, number[][]]> = {
   pants: ['Комбинезон', [[50, 80, 150], [90, 62, 40], [70, 74, 84], [190, 70, 110], [60, 120, 70]]],
 };
 const EXCHANGE = [[1, 500], [5, 2800], [20, 12000]];
+/** Группы семян: их выбирают и в магазине, и в «Что посадим?». */
+const SORTS = [['', 'Все'], ['bed', 'Огород'], ['flower', 'Цветы'], ['herb', 'Травы']], sortOf = (c: Crop) => c.kind === 'flower' || c.kind === 'sun' ? 'flower' : c.kind === 'herb' ? 'herb' : 'bed';
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** Игровые часы, округлённые до целых минут ожидания. Если ждать недолго, важны и секунды. */
 const minutes = (hours: number, speed: number) => { const m = hours * 60 / speed; return m < 5 ? hours : Math.round(m) * speed / 60; };
@@ -67,8 +70,8 @@ export class Windows {
     if (this.name === 'build') { const old = this.arg as Obj, o = this.g.home.at(old.x, old.y); if (!o || o.kind !== 'build' || o.id !== old.id) { this.close(); return; } this.arg = o; }
     this.draw();
   }
-  /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. */
-  private state() { if (this.name === 'account') return this.name; if (this.name === 'games') return JSON.stringify([this.name, this.app.games.sig]); const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], s.level, s.gems, this.name === 'helper' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
+  /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. Магазину склад не нужен: иначе он перерисовывался бы под пальцем, пока Иван носит урожай. */
+  private state() { if (this.name === 'account') return this.name; if (this.name === 'games') return JSON.stringify([this.name, this.app.games.sig]); const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], this.g.season, this.name === 'helper' ? this.app.ui.ivanWoe : 0, s.level, s.gems, this.name === 'helper' || this.name === 'shop' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
   tick() {
     if (!this.isOpen) return;
     for (const f of this.timers) f();
@@ -135,13 +138,26 @@ export class Windows {
     const now = this.tab[this.name];
     return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, pic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === now), onclick: () => { this.tab[this.name] = k; this.kept.clear(); this.app.snd.play('tab'); this.draw(true); } }, typeof pic === 'string' ? icon(this.art, pic, 26) : pic, h('span', {}, label))));
   }
-  private card(pic: string, name: string, lines: Kid[], foot: Kid, lock = 0, size = 72) {
-    return h('article', { class: 'item' + (lock ? ' locked' : '') }, h('h3', {}, name), icon(this.art, pic, size, size), h('div', { class: 'lines' }, lines.map(l => l && h('div', {}, l))), h('div', { class: 'foot' }, lock ? h('div', { class: 'lockline' }, icon(this.art, 'ui_lock', 20), `с ${lock} уровня`) : foot));
+  /** lock - с какого уровня или с какого дня это можно купить. */
+  private card(pic: string, name: string, lines: Kid[], foot: Kid, lock: number | string = 0, size = 72) {
+    return h('article', { class: 'item' + (lock ? ' locked' : '') }, h('h3', {}, name), icon(this.art, pic, size, size), h('div', { class: 'lines' }, lines.map(l => l && h('div', {}, l))), h('div', { class: 'foot' }, lock ? h('div', { class: 'lockline' }, icon(this.art, 'ui_lock', 20), typeof lock === 'number' ? `с ${lock} уровня` : lock) : foot));
   }
   /** Сначала доступное, новое сверху; потом то, что откроется следующим. */
   byLevel<T extends { lvl: number }>(o: Record<string, T>): [string, T][] {
     const all = Object.entries(o).sort((a, b) => a[1].lvl - b[1].lvl), lvl = this.g.s.level;
     return [...all.filter(x => x[1].lvl <= lvl).reverse(), ...all.filter(x => x[1].lvl > lvl)];
+  }
+  /** Растения по полкам магазина: сначала те, что сажают сейчас, потом обычные, потом то, что будет в следующие сезоны. */
+  private shelves(): [Season | undefined, [string, Crop][]][] {
+    const all = this.byLevel(D.CROPS), i = SEASONS.indexOf(this.g.season), now = SEASONS[i], open = all.some(([, c]) => c.season === now && c.lvl <= this.g.s.level);      // новичку сезонное ещё закрыто: сначала то, что ему уже можно
+    return [...open ? [now, undefined] : [undefined, now], ...[1, 2, 3].map(n => SEASONS[(i + n) % 4])].map(s => [s, all.filter(([, c]) => c.season === s)]);
+  }
+  crops() { return this.shelves().flatMap(([, list]) => list); }
+  private sort = '';
+  /** Растения выбранной группы. */
+  sorted(list: [string, Crop][]) { return this.sort ? list.filter(([, c]) => sortOf(c) === this.sort) : list; }
+  sorts(draw: () => void) {
+    return h('div', { class: 'pick sorts', role: 'group', 'aria-label': 'Какие семена показать' }, SORTS.map(([v, t]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v === this.sort), onclick: () => { this.sort = v; this.app.snd.play('click'); draw(); } }, t)));
   }
   private time(hours: number) { return realTime(hours, this.g.s.opts.speed); }
 
@@ -149,7 +165,14 @@ export class Windows {
   private shop(): [Kid, Kid?, Kid?, string?] {
     const { g, art } = this.app, s = g.s, tabs = this.tabs([['crop', 'Семена', 'item_carrot'], ['tree', 'Деревья', 'item_#apple'], ['animal', 'Животные', 'item_@hen'], ['decor', 'Украшения', 'decor_flowers'], ['build', 'Здания', 'mill_f'], ['tech', 'Техника', 'pic_tractor_dig'], ['land', 'Участок', 'ui_frame']]), tab = this.tab.shop;
     if (tab === 'land') return [this.land(), tabs];
-    if (tab === 'crop') return [h('div', { class: 'grid' }, this.byLevel(D.CROPS).map(([k, c]) => this.card('item_' + k, c.name, [['Растёт ', this.time(c.hours)], ['Доход ', num(c.income), ', опыт ', c.xp]], [this.price(c.cost, false, true), this.btn('Посадить', () => this.athome(() => { this.app.play.set('sow', { crop: k }); this.app.snd.play('buy'); }))], s.level < c.lvl ? c.lvl : 0))), tabs];
+    if (tab === 'crop') return [[this.sorts(() => this.draw()), this.shelves().map(([when, all]) => {
+      const list = this.sorted(all);
+      if (!list.length) return null;
+      const now = when === g.season, say = when && SAY[when];
+      return [say ? h('h3', { class: 'rack' }, icon(art, 'ui_' + when, 30), `${say.name} растения`, h('small', {}, now ? `сажают ${say.till}, дозреют и потом` : `сажают ${say.from}`)) : h('h3', { class: 'rack' }, 'Растут круглый год'),
+        h('div', { class: 'grid' }, list.map(([k, c]) => this.card('item_' + k, c.name, [['Растёт ', this.time(c.hours)], ['Доход ', num(c.income), ', опыт ', c.xp], c.about && h('small', {}, c.about)],
+          [this.price(c.cost, false, true), this.btn('Посадить', () => this.athome(() => { this.app.play.set('sow', { crop: k }); this.app.snd.play('buy'); }))], s.level < c.lvl ? c.lvl : g.timely(k) ? 0 : say!.from)))];
+    })], tabs];
     if (tab === 'tech') return [h('div', { class: 'grid' }, Object.entries(D.TRACTORS).map(([k, t]) => this.card(`pic_tractor_${k}`, t.name, [t.hint, '1 топливо за грядку'], s.tractors.includes(k) ? h('span', { class: 'own' }, 'Куплено') : [this.price(t.cost, false, true), this.btn('Купить', () => g.buyTractor(k) && this.app.ui.toolChanged())], s.level < t.lvl ? t.lvl : 0, 96)),
       this.card('ui_fuel', D.FUEL_CAN.name, [`+${D.FUEL_CAN.amount} топлива`, `Сейчас ${s.fuel} из ${D.FUEL_MAX}`], [this.price(D.FUEL_CAN.cost, false, true), this.btn('Купить', () => g.buyFuel(), '', s.fuel >= D.FUEL_MAX)])), tabs];
     const kind = tab as Thing;
@@ -298,7 +321,7 @@ export class Windows {
   private helper(): [Kid, Kid?, Kid?] {
     const { g, play } = this.app, a = g.s.helper, set = (fn: () => void) => { fn(); g.dirty++; this.app.snd.play('click'); this.draw(); };
     const check = (k: 'harvest' | 'water' | 'dig' | 'sow' | 'shoo', text: string, hint = '') => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a[k], onchange: (e: Event) => set(() => { a[k] = (e.target as HTMLInputElement).checked; }) }), h('span', {}, text, hint && h('small', {}, hint)));
-    const sel = h('select', { 'aria-label': 'Что сажать', onchange: () => set(() => { a.crop = sel.value; }) }, h('option', { value: 'same', selected: a.crop === 'same' }, 'То же, что росло'), Object.entries(D.CROPS).filter(([, c]) => c.lvl <= g.s.level).reverse().map(([k, c]) => h('option', { value: k, selected: a.crop === k }, `${c.name}, ${c.cost} ${plural(c.cost, 'монета', 'монеты', 'монет')}`)));
+    const sel = h('select', { 'aria-label': 'Что сажать', onchange: () => set(() => { a.crop = sel.value; }) }, h('option', { value: 'same', selected: a.crop === 'same' }, 'То же, что росло'), this.crops().filter(([k, c]) => c.lvl <= g.s.level && (g.timely(k) || k === a.crop)).map(([k, c]) => h('option', { value: k, selected: a.crop === k }, `${c.name}, ${g.timely(k) ? `${c.cost} ${plural(c.cost, 'монета', 'монеты', 'монет')}` : `сажают ${SAY[c.season!].when}`}`)));
     const keep = h('input', { type: 'number', min: 0, max: 9999999, step: 50, value: a.keep, inputmode: 'numeric', 'aria-label': 'Сколько монет оставлять', onchange: () => { set(() => { a.keep = Math.max(0, Math.min(9999999, Math.trunc(+keep.value) || 0)); }); } });
     const heart = h('div', { class: 'love', 'data-tip': 'Нажми на Ивана на ферме, чтобы погладить' }, icon(this.art, 'ui_heart', 30), h('div', { class: 'bar' }, h('i'), h('span'))), note = h('small', {});
     const beat = () => { const p = Math.round(a.love * 100), [i, t] = [heart.querySelector<HTMLElement>('.bar i')!, heart.querySelector('span')!], say = `Любовь ${p}%`; if (t.textContent === say) return; t.textContent = say; i.style.width = `${p}%`; note.textContent = p > 99 ? 'Гладь меня иногда, и я буду работать в полную силу.' : `${a.on ? 'Работаю' : 'Буду работать'} на ${Math.round(g.ivanPace * 100)}% скорости. Нажми на меня на ферме и погладь.`; };
@@ -324,7 +347,6 @@ export class Windows {
     };
     return [[h('h3', {}, 'Громкость'), h('div', { class: 'vols' }, volume('sound', 'Звуки', 'ui_sound'), volume('music', 'Музыка', 'ui_music'), volume('nature', 'Природа', 'ui_wind')),
       h('h3', {}, 'Время суток'), chips([[true, 'По моим часам'], [false, 'Всегда день']], o.evening, v => { o.evening = v; app.scene(); }),
-      h('h3', {}, 'Время года'), chips([['summer', 'Лето'], ['autumn', 'Осень'], ['winter', 'Зима'], ['spring', 'Весна'], ['calendar', 'По календарю'], ['game', 'Сменяется в игре']], o.season, v => { o.season = v; app.scene(); }),
       h('h3', {}, 'Гости'), chips([[true, 'Пускать'], [false, 'Не пускать']], o.guests, v => { o.guests = v; }), h('p', { class: 'note left' }, 'Другие игроки видят твоё имя и уровень и могут прийти посмотреть ферму, полить грядки и помахать тебе. Взять или сломать ничего не могут.'),
       h('h3', {}, 'Графика на этом устройстве'), chips<Quality>([['auto', 'Сама решит'], ['high', 'Красивее'], ['low', 'Быстрее']], local.quality, v => app.finery(v)),
       h('h3', {}, 'Помощь'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', onclick: () => app.ui.open('help') }, icon(this.art, 'ui_quest', 22), 'Как играть')),
@@ -357,7 +379,7 @@ export class Windows {
   private help(): [Kid, Kid?, Kid?] {
     const touch = matchMedia('(pointer: coarse)').matches, tips: [string, string][] = [
       ['ui_hand', 'Нажми на грядку, дерево или зверя: фермер подойдёт и сделает, что нужно. Нажимай подряд, дела встанут в очередь.'], ['ui_cancel', 'Нажми на дело с номером ещё раз, и фермер его пропустит.'], ['ui_frame', 'Рамкой можно обвести сразу много грядок. Лопатой, лейкой и семенами можно просто провести по ним.'],
-      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['toad_sit_f1', 'В «Мини-играх» с другом можно сыграть в сапёра на одном поле, в шахматы, шашки и крестики-нолики. А если друга в игре нет, во все, кроме сапёра, с тобой сыграет Иван.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
+      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_' + this.g.season, 'Времена года идут по календарю, как за окном. Некоторые семена сажают только в своё время года. Те, что сажают сейчас, стоят в магазине первыми.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['toad_sit_f1', 'В «Мини-играх» с другом можно сыграть в сапёра на одном поле, в шахматы, шашки и крестики-нолики. А если друга в игре нет, во все, кроме сапёра, с тобой сыграет Иван.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
       ['ui_move', touch ? 'Проведи пальцем по земле, чтобы двигать карту. Двумя пальцами меняется масштаб.' : 'Тяни землю мышкой, чтобы двигать карту. Колесо меняет масштаб, правая кнопка отменяет, R поворачивает предмет, цифры 1–8 выбирают инструмент.']];
     return [h('div', { class: 'tips' }, tips.map(([p, t]) => h('div', { class: 'row' }, icon(this.art, p, 40), h('p', {}, t)))), null, h('button', { class: 'btn', type: 'button', onclick: () => this.close() }, 'За работу!')];
   }
@@ -371,7 +393,7 @@ export class Windows {
   }
   /** Что открывается на этом уровне. */
   unlocked(lvl: number): [string, string][] {
-    const out: [string, string][] = Object.entries(D.CROPS).filter(([, c]) => c.lvl === lvl).map(([k, c]) => ['item_' + k, c.name]);
+    const out: [string, string][] = this.crops().filter(([k, c]) => c.lvl === lvl && this.g.timely(k)).map(([k, c]) => ['item_' + k, c.name]);
     const things = (kind: 'tree' | 'animal' | 'build' | 'decor') => { for (const [k, i] of Object.entries(table(kind))) if (i.lvl === lvl && i.cost) out.push([thingPic(this.art, kind, k), i.name]); };
     things('tree'); things('animal'); things('build');
     for (const [k, t] of Object.entries(D.TRACTORS)) if (t.lvl === lvl) out.push([`pic_tractor_${k}`, t.name]);

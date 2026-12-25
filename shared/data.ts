@@ -1,7 +1,10 @@
 // Баланс игры: числа лежат в balance.json и перенесены из старого data.py один в один.
 import B from './balance.json' with { type: 'json' };
+import MORE from './plants.json' with { type: 'json' };
+import type { Season } from './season.ts';
 
-export interface Crop { name: string; xp: number; lvl: number; hours: number; cost: number; income: number; kind: string; color: number[] }
+/** season - в какое время года это сажают, у обычных растений его нет. about - строчка для магазина, glow - каким цветом светится вечером. */
+export interface Crop { name: string; xp: number; lvl: number; hours: number; cost: number; income: number; kind: string; color: number[]; season?: Season; about?: string; glow?: string }
 export interface Tree extends Crop { product: string; shape: string; size: [number, number] }
 export interface Animal { name: string; xp: number; lvl: number; hours: number; cost: number; income: number; product: string; size: [number, number] }
 export interface Decor { name: string; lvl: number; cost: number; dia: boolean; size: [number, number]; xp: number }
@@ -18,6 +21,8 @@ interface Balance {
   AWARDS: Record<string, [string, string, number[]]>; TUTORIAL: [string, string, number, number][];
 }
 export const D = B as unknown as Balance;
+/** Этих растений в старой игре не было. Их листы описаны в art/plants.py. */
+Object.assign(D.CROPS, MORE);
 /** Улья в старой игре не было, поэтому он здесь, а не в balance.json. Мёд созревает за hours, если цветов вокруг средне. */
 D.ANIMALS.bee = { name: 'Улей', xp: 40, lvl: 2, hours: 24, cost: 400, income: 45, product: 'Мёд', size: [1, 1] };
 

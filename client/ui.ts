@@ -1,6 +1,7 @@
 // Панели поверх фермы: карточка игрока, меню, инструменты, очередь, подсказки и Иван с обучением.
 import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
 import { helperStuck, REAL_LEVEL, type Ev } from '../shared/game.ts';
+import { SAY } from '../shared/season.ts';
 import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { icon, setIcon } from './assets.ts';
@@ -36,6 +37,8 @@ const LINES: Record<string, string> = {
   orders: 'Соседи платят за урожай больше, чем склад. Выполни один заказ в «Квестах».',
 };
 
+const and = (a: string[]) => a.length > 1 ? `${a.slice(0, -1).join(', ')} и ${a.at(-1)}` : a[0];
+
 export class Ui implements Face {
   app: App;
   win: Windows;
@@ -55,6 +58,7 @@ export class Ui implements Face {
   private seedBox = h('div', { class: 'seeds panel', hidden: true });
   private more = h('div', { class: 'more panel', hidden: true });
   private stuckAt = -99;
+  private season = ''; private spot?: { x: number; y: number };      // какой сезон на панели и для какой грядки открыт выбор семян
   private left = '';                            // сколько грядок ждёт инструмента в руках
   private calm = 1.2;                           // раньше этого времени окно Ивана не показываем
   private advice = '';                          // разовая подсказка Ивана, которая сейчас на экране
@@ -133,6 +137,10 @@ export class Ui implements Face {
       .map(([w, label, pic]) => this.badge(w, h('button', { class: 'mi ' + w, type: 'button', onclick: () => { this.app.snd.play('click'); this.open(w); } }, pic ? icon(a, pic, 42) : svg(PAD, 42, 40), h('span', {}, label)))));
     e.dock = h('div', { class: 'dock' }, quick, e.box, e.dockP); e.top = h('div', { class: 'top' }, e.card);
     this.tuck('top', e.top, 'карточку', 'up'); this.badge('all', this.tuck('menu', e.menu, 'меню', 'up')); this.badge('all', this.tuck('dock', e.dock, 'инструменты', 'down'));
+    this.seedBox.addEventListener('wheel', w => {                    // колесо мыши листает семена вбок
+      const r = this.seedBox.querySelector('.row'); if (!r || r.scrollWidth <= r.clientWidth || Math.abs(w.deltaX) > Math.abs(w.deltaY)) return;
+      r.scrollLeft += w.deltaY * (w.deltaMode ? 30 : 1); w.preventDefault();
+    }, { passive: false });
     add(this.root, [
       e.top, e.menu, e.guest, e.tut, e.level,
       h('div', { class: 'corner' }, e.people, e.chat, e.play, e.menuV, e.sprout), e.nav,
@@ -160,6 +168,7 @@ export class Ui implements Face {
     if (el === this.more) el.hidden = open; else el.classList.toggle('open', !open);
   }
   /** Закрывает всё, что раскрыто над панелью инструментов. */
+  get popped() { return !this.more.hidden || !this.seedBox.hidden; }
   shut() { this.more.hidden = true; this.seedBox.hidden = true; this.e.box.classList.remove('open'); }
   private layout() {
     const w = innerWidth, hh = innerHeight, phone = Math.min(w, hh) < 540 || w < 860, c = document.body.classList;
@@ -174,7 +183,7 @@ export class Ui implements Face {
   busy() { return this.win.isOpen; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
-    if (name === 'store' && this.advice === 'sell' || name === 'bird' && this.advice === 'bird') this.heeded();
+    if (name === { sell: 'store', bird: 'bird', season: 'shop' }[this.advice]) this.heeded();
     this.win.open(name, arg);
   }
   toolChanged() {
@@ -210,18 +219,20 @@ export class Ui implements Face {
   seeds(then?: { x: number; y: number }) {
     if (this.g.visit) return;
     if (!this.seedBox.hidden && !then && this.seedBox.dataset.of === 'seeds') { this.seedBox.hidden = true; return; }
-    this.shut(); this.seedBox.dataset.of = 'seeds';
-    const { play } = this.app, s = this.g.s, ids = this.win.byLevel(D.CROPS).filter(([, c]) => c.lvl <= s.level).map(([k]) => k);      // всегда в том же порядке, что в магазине
+    this.shut(); this.seedBox.dataset.of = 'seeds'; this.spot = then; this.seedBox.hidden = false; this.sowing(then);
+  }
+  private sowing(then?: { x: number; y: number }) {
+    const { play } = this.app, s = this.g.s, own = (q: [string, { lvl: number }][]) => q.filter(([, c]) => c.lvl <= s.level).map(([k]) => k);
+    const all = this.win.crops().filter(([k]) => this.g.timely(k)), many = own(all).length > 10, now = many ? this.win.sorted(all) : all, ids = own(now);      // всегда в том же порядке, что в магазине
     if (s.tut < D.TUTORIAL.length) ids.reverse();              // новичку сначала то, что растёт быстрее
-    const next = Object.values(D.CROPS).find(c => c.lvl > s.level);
-    this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что посадим?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
-      h('div', { class: 'row' }, ids.map(k => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(k === play.crop), onclick: () => {
+    const next = now.map(([, c]) => c).filter(c => c.lvl > s.level).sort((a, b) => a.lvl - b.lvl)[0];
+    this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что посадим?'), many && this.win.sorts(() => this.sowing(then)), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
+      h('div', { class: ids.length > 10 ? 'row two' : 'row' }, ids.map(k => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(k === play.crop), onclick: () => {
         this.app.snd.play('click'); this.seedBox.hidden = true; play.set('sow', { crop: k });
         if (then) { this.app.sim.add('sow', then.x, then.y, k); this.app.snd.play('queue'); }
-      } }, icon(this.art, 'item_' + k, 46), h('b', {}, D.CROPS[k].name), h('small', {}, realTime(D.CROPS[k].hours, s.opts.speed)), this.win.price(D.CROPS[k].cost))),
+      } }, D.CROPS[k].season && h('i', { class: 'when' }, icon(this.art, 'ui_' + D.CROPS[k].season, 22)), icon(this.art, 'item_' + k, 46), h('b', {}, D.CROPS[k].name), h('small', {}, realTime(D.CROPS[k].hours, s.opts.speed)), this.win.price(D.CROPS[k].cost))),
         next && h('div', { class: 'seed soon' }, icon(this.art, 'ui_lock', 30), h('small', {}, `${next.name} с ${next.lvl} уровня`))));
-    this.seedBox.hidden = false;
-    this.seedBox.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });      // выбранное видно, даже если оно в конце
+    this.seedBox.querySelector('[aria-pressed=true].seed')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });      // выбранное видно, даже если оно в конце
   }
   /** Выбор для серпа: срезать грядки по одной или весь вид, который растёт. */
   cuts() {
@@ -234,7 +245,7 @@ export class Ui implements Face {
     const pick = (only: string | null, pic: string, name: string, about: string) => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(play.tool === 'cut' && play.only === only), onclick: () => { this.app.snd.play('click'); this.seedBox.hidden = true; play.set('cut', { only }); } }, icon(this.art, pic, 46), h('b', {}, name), h('small', {}, about));
     this.seedBox.dataset.of = 'cuts';
     this.seedBox.replaceChildren(h('header', {}, h('b', {}, 'Что срежем?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => { this.seedBox.hidden = true; } })),
-      h('div', { class: 'row' }, pick(null, 'ui_sickle', 'По клеткам', 'любые грядки'), this.win.byLevel(D.CROPS).filter(([k]) => n.has(k)).map(([k, c]) => pick(k, 'item_' + k, c.name, `${n.get(k)} ${plural(n.get(k)!, 'грядка', 'грядки', 'грядок')}`))),
+      h('div', { class: 'row' }, pick(null, 'ui_sickle', 'По клеткам', 'любые грядки'), this.win.crops().filter(([k]) => n.has(k)).map(([k, c]) => pick(k, 'item_' + k, c.name, `${n.get(k)} ${plural(n.get(k)!, 'грядка', 'грядки', 'грядок')}`))),
       h('p', { class: 'note' }, 'Грядка освободится под новые семена. Монеты за срезанное не вернутся, а созревшее попадёт на склад.'));
     this.seedBox.hidden = false;
   }
@@ -319,14 +330,16 @@ export class Ui implements Face {
   }
   private levelT = 0;
   /** Случилось впервые: Иван один раз объясняет, что с этим делать. Пока он говорит, обучение ждёт. */
-  private advise(id: 'pest' | 'sell' | 'bird') {
-    const { helper } = this.g.s;
+  private advise(id: 'pest' | 'sell' | 'bird' | 'season') {
+    const { helper } = this.g.s, now = SAY[this.g.season], fresh = this.g.seasonal.map(k => D.CROPS[k].name.toLowerCase());
     if (id === 'pest' && helper.on && helper.shoo) { this.toast('Прилетела ворона! Не волнуйся, я её прогоню', false, 'ivan_face_happy'); return; }
-    if (id === 'bird' && (this.advice || this.win.isOpen)) return;
+    if (id === 'bird' && (this.advice || this.win.isOpen)) { this.g.unsaid(id); return; }      // расскажет следующая птица
+    if (this.advice && this.advice !== id) this.g.unsaid(this.advice);                        // один совет вытеснил другой: про тот расскажем потом
     const { text, yes, go, no } = {
       pest: { text: 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.', yes: 'Позвать Ивана', go: () => this.toggleIvan(true), no: 'Прогоню сам' },
       sell: { text: 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.', yes: 'Открыть склад', go: () => this.open('store'), no: 'Понятно' },
       bird: { text: 'Смотри, птичка прилетела! Нажми на неё, и она появится в альбоме. В каждое время года птицы разные, а редкие прилетают совсем нечасто.', yes: 'Открыть альбом', go: () => this.open('birds'), no: 'Понятно' },
+      season: { text: `Сейчас ${now.now.toLowerCase()}, и в магазине появились новые семена: ${and(fresh.length > 4 ? [...fresh.slice(0, 3), `ещё ${fresh.length - 3}`] : fresh)}. Сажать их можно только ${now.till}, а дозреют они и потом.`, yes: 'Посмотреть семена', go: () => { this.win.tab.shop = 'crop'; this.open('shop'); }, no: 'Понятно' },
     }[id];
     const btn = (t: string, cls: string, fn: () => void) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.heeded(); fn(); } }, t);
     this.advice = id;
@@ -337,8 +350,8 @@ export class Ui implements Face {
   private heeded() { this.advice = ''; this.greeted = ''; this.e.tut.hidden = true; }
   /** Почему Иван стоит, хотя грядки просят работы. Пусто - всё в порядке. */
   get ivanWoe(): string {
-    const { g } = this.app, h = g.s.helper, why = h.on && !this.app.sim.chore ? helperStuck(g) : '';
-    return why === 'seeds' ? 'Не знаю, что сажать. Выбери в моих настройках' : why !== 'money' ? '' : `Монет на семена не хватает${h.keep ? `, запас ${num(h.keep)} я не трогаю` : ''}. ` + (Object.keys(g.s.items).some(k => g.s.items[k] > 0) ? 'Продай что-нибудь на складе' : 'Помоги соседям, они заплатят');
+    const { g } = this.app, h = g.s.helper, why = h.on && !this.app.sim.chore ? helperStuck(g) : '', off = why.startsWith('season/') && D.CROPS[why.slice(7)];
+    return off ? `${off.name}: сажают только ${SAY[off.season!].when}. Выбери в моих настройках, что посадить` : why === 'seeds' ? 'Не знаю, что сажать. Выбери в моих настройках' : why !== 'money' ? '' : `Монет на семена не хватает${h.keep ? `, запас ${num(h.keep)} я не трогаю` : ''}. ` + (Object.keys(g.s.items).some(k => g.s.items[k] > 0) ? 'Продай что-нибудь на складе' : 'Помоги соседям, они заплатят');
   }
   /** Что случилось, пока игрока не было. */
   welcome(away: number, news: { guest: string; helped: number }[] = []) {
@@ -431,9 +444,10 @@ export class Ui implements Face {
     const woe = sim.resting > 0 ? this.ivanWoe : '';
     for (const el of [e.ivan, e.face2]) { el.style.setProperty('--love', s.helper.love.toFixed(2)); el.classList.toggle('on', s.helper.on); el.classList.toggle('work', s.helper.on && !!sim.chore); }
     e.ivan.setAttribute('aria-pressed', String(s.helper.on)); set('ivan', woe ? '!' : 0); this.app.w.woe = !!woe;
-    // сколько грядок ждёт инструмента. Весь вид срезан, и серп больше не нужен
-    const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost].join();
-    if (play.tool === 'cut' && !play.grown(play.only).length) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
+    // сколько грядок ждёт инструмента. Весь вид срезан, и серп больше не нужен. Кончился сезон, и семена тоже
+    const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost, play.crop].join();
+    if (this.season !== g.season) { this.season = g.season; if (!this.seedBox.hidden && this.seedBox.dataset.of === 'seeds') this.sowing(this.spot); }
+    if (play.tool === 'cut' && !play.grown(play.only).length || play.tool === 'sow' && !play.crop) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
     e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.turn || !!this.app.games.plea);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - там ждут твоего хода или ответа
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
@@ -474,6 +488,8 @@ export class Ui implements Face {
     }
     // десятый уровень: обучение позади, время становится настоящим. Пока игрок не закрыл это окно, оно вернётся и после перезагрузки
     if (s.level >= REAL_LEVEL && !s.seen.includes('real') && this.t > this.calm && !this.win.isOpen && !this.app.play.held) this.open('real');
+    // новый сезон: Иван рассказывает о новых семенах, когда на экране ничего другого нет
+    if (this.t > Math.max(4, this.calm) && !this.advice && this.e.tut.hidden && !this.win.isOpen && this.seedBox.hidden && !this.app.play.held) this.g.seasonNews();
     // стрелка обучения появляется, если игрок задумался
     this.idle = this.app.sim.jobs.length || this.win.isOpen ? 0 : this.idle + dt;
     const to = this.idle > 1.6 && s.tut < D.TUTORIAL.length ? this.target() : null, shy = to instanceof HTMLElement && to.closest('.away');

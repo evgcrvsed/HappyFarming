@@ -1,8 +1,9 @@
 // Проверка очереди, ходьбы, Помощника и трактора без графики:  node tests/sim.ts
+import { existsSync, readFileSync } from 'node:fs';
 import { Far, moveOf, Sim } from '../client/sim.ts';
 import { BIRDS, FLOCKS, inSeason, whenSeen, whoComes } from '../shared/birds.ts';
 import { D, realTime, xpNeed } from '../shared/data.ts';
-import { Farm, seeded } from '../shared/farm.ts';
+import { Farm, neighbourFarm, seeded } from '../shared/farm.ts';
 import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
 import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
 import { Chess, Match, outcome, replay, story, word, write } from '../shared/chess.ts';
@@ -16,6 +17,7 @@ import { around, BOARDS, Field, HEARTS, type Size } from '../shared/mines.ts';
 import { judge, OPENINGS, solve as ponder, think } from '../shared/think.ts';
 import { solve } from './solve.ts';
 import { cost } from '../shared/path.ts';
+import { daysLeft, seasonOf, SEASONS, yearPos } from '../shared/season.ts';
 import { cleanDoll, fromLook, LEVEL, MUST, paintOf, PRICE, PRIZE, SKINS, SLOTS, WEAR, wear, type Slot } from '../shared/wear.ts';
 
 let bad = 0, good = 0;
@@ -500,6 +502,91 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   const kept = JSON.parse(JSON.stringify(w.m)); ok('партию можно сохранить и прочитать', !('a' in kept) && Object.assign(new XoMatch(kept.size, kept.white), kept).end === 'line' && kept.game === 'xo');
   for (const size of ['s', 'l'] as const) for (const level of [1, 2, 3] as const) { let bad = 0; const rnd = seeded('xo' + size + level); for (let k = 0; k < (size === 's' ? 40 : 6); k++) { const m = new XoMatch(size, 'a'); while (m.phase !== 'over') { const free = [...cells(m.moves, size).keys()].filter(i => !cells(m.moves, size)[i]), w = (m.moves.length + k) % 2 ? thinkXo(m.moves.join(' '), size, level, 20, rnd) : String(free[Math.floor(rnd() * free.length)]); if (!m.play(mover(m), w, 1)) { bad++; break; } } } ok(`Иван ходит по правилам (${size}, ${level})`, !bad, bad); }
 }
+{ // времена года по календарю и растения, которые сажают только в своё время
+  const at = (m: number, d: number, y = 2027) => new Date(y, m - 1, d, 12), J = JSON.stringify;
+  const edge: [number, number, string][] = [[1, 1, 'winter'], [2, 28, 'winter'], [3, 1, 'spring'], [5, 31, 'spring'], [6, 1, 'summer'], [8, 31, 'summer'], [9, 1, 'autumn'], [11, 30, 'autumn'], [12, 1, 'winter'], [12, 31, 'winter']];
+  ok('сезон меняется первого числа', edge.every(([m, d, s]) => seasonOf(at(m, d)) === s), edge.map(([m, d]) => seasonOf(at(m, d))));
+  ok('високосный февраль весь зимний', seasonOf(at(2, 29, 2028)) === 'winter' && daysLeft(at(2, 29, 2028)) === 1 && daysLeft(at(2, 28, 2028)) === 2);
+  ok('сколько дней осталось', J([[12, 25, 2026], [2, 28], [3, 1], [8, 31], [11, 30], [12, 1]].map(([m, d, y]) => daysLeft(at(m, d, y)))) === '[66,1,92,1,1,91]', [[12, 25, 2026], [2, 28], [3, 1], [8, 31], [11, 30], [12, 1]].map(([m, d, y]) => daysLeft(at(m, d, y))));
+  const year = Array.from({ length: 365 }, (_, i) => yearPos(new Date(2027, 2, 1 + i, 12))); ok('год идёт ровно вперёд', year[0] === 0 && year[364] < 16 && year.every((v, i) => !i || v > year[i - 1] && v - year[i - 1] < .06), [year[0], year[364]]);
+  const on = (m: number, d: number, gold = 1e6, level = 40) => { const x = make(gold, level), say: string[] = []; let day = at(m, d); x.g.day = () => day; x.g.on = e => { if (e.t === 'toast') say.push(e.msg); if (e.t === 'advice') say.push('совет ' + e.id); }; return { ...x, say, go: (mm: number, dd: number, y = 2027) => { day = at(mm, dd, y); } }; };
+  const odd = Object.keys(D.CROPS).filter(k => D.CROPS[k].season), months = [[4, 10], [7, 10], [10, 10], [1, 10]];
+  ok('у каждого сезона свои растения', SEASONS.every(s => odd.filter(k => D.CROPS[k].season === s).length >= 4 && odd.some(k => D.CROPS[k].season === s && D.CROPS[k].lvl <= 3)), odd.length);
+  ok('сезонное сажают только в своё время, обычное всегда', months.every(([m, d], i) => { const { g } = on(m, d); return Object.keys(D.CROPS).every((k, n) => { const o = g.home.at(0, 0) ?? g.home.plot(0, 0); o.state = 'dug'; o.id = ''; const gold = g.s.gold, done = g.perform('sow', 0, 0, k), want = !D.CROPS[k].season || D.CROPS[k].season === SEASONS[i]; return done === want && g.s.gold === gold - (want ? D.CROPS[k].cost : 0) && n >= 0; }); }));
+  { const q = on(7, 1); q.g.home.plot(0, 0); q.g.perform('sow', 0, 0, 'kale'); ok('игра говорит, когда это сажают', q.say.join().includes('Кудрявая капуста: сажают только зимой'), q.say); }
+  { const q = on(2, 28), o = q.g.home.plot(0, 0); q.g.perform('sow', 0, 0, 'mandarin'); q.go(3, 1); q.g.home.advance(D.CROPS.mandarin.hours); ok('посаженное вовремя дозревает и потом', o.ready && q.g.perform('harvest', 0, 0) && q.g.s.items.mandarin === 1); }
+  { // Иван: «то же, что росло» после конца сезона
+    const q = on(2, 20), beds = [0, 2, 4].map(x => q.g.home.plot(x, 4)); for (const o of beds) o.prev = 'kale'; q.g.s.helper.on = true;
+    run(q.sim, () => beds.every(o => o.state === 'crop'), 60); ok('зимой Иван сажает зимнее', beds.every(o => o.id === 'kale'), beds.map(o => o.id));
+    q.go(3, 2); for (const o of beds) { o.state = 'dug'; o.id = ''; o.age = 0; } const gold = q.g.s.gold; run(q.sim, () => false, 20);
+    ok('весной зимнее не сажает и говорит почему', beds.every(o => o.state === 'dug') && q.g.s.gold === gold && helperStuck(q.g) === 'season/kale' && !q.say.length, [helperStuck(q.g), q.say]);
+    beds[0].prev = ''; ok('грядка без прошлого не прячет причину', helperStuck(q.g) === 'season/kale'); q.g.s.helper.crop = 'radish'; run(q.sim, () => beds.every(o => o.state === 'crop'), 60); ok('скажешь другое, посадит', beds.every(o => o.id === 'radish') && !helperStuck(q.g));
+    const w = on(2, 28); w.g.home.plot(0, 4); w.sim.add('sow', 0, 4, 'kale'); w.go(3, 1); run(w.sim, () => !w.sim.jobs.length, 30); ok('очередь с прошлого сезона снимается', w.g.home.at(0, 4)!.state === 'dug' && w.say.length === 1, w.say);
+    const t = on(3, 1); t.g.home.plot(0, 4); t.g.home.plot(2, 4); t.g.s.fuel = 5; t.sim.startRig('sow', [[0, 4], [2, 4]], 'kale'); run(t.sim, () => !t.sim.rig, 30); ok('сеялка не жжёт топливо зря', t.g.s.fuel === 5 && t.say.length === 1, [t.g.s.fuel, t.say]);
+  }
+  { // опоздавшая капуста не тянет за собой редис
+    const w = on(2, 28), beds = [0, 2, 4, 6].map(x => w.g.home.plot(x, 4)); beds.forEach((o, i) => w.sim.add('sow', o.x, o.y, i ? 'radish' : 'kale')); w.go(3, 1); run(w.sim, () => !w.sim.jobs.length, 40);
+    ok('капуста опоздала, а редис посажен', beds.map(o => o.id).join() === ',radish,radish,radish' && w.say.length === 1, [beds.map(o => o.id), w.say]);
+    const t = on(2, 28), row = [0, 2, 4, 6].map(x => t.g.home.plot(x, 4)); t.g.s.fuel = 9; t.sim.startRig('sow', row.map(o => [o.x, o.y] as [number, number]), 'kale'); t.sim.rig!.cells.forEach((c, i) => { if (i) c.arg = 'radish'; }); t.go(3, 1); run(t.sim, () => !t.sim.rig, 40);
+    ok('и сеялка тоже сеет дальше', row.filter(o => o.id === 'radish').length === 3 && t.g.s.fuel === 6, [row.map(o => o.id), t.g.s.fuel]);
+    const p = on(3, 1, 30), poor = [0, 2, 4, 6].map(x => p.g.home.plot(x, 4)); for (const o of poor) p.sim.add('sow', o.x, o.y, 'tomato'); run(p.sim, () => !p.sim.jobs.length, 40); ok('кончились монеты: очередь снимается вся', p.say.length === 1 && poor.some(o => !o.id), [p.say, poor.map(o => o.id), p.g.s.gold]);
+    const c = on(3, 1, 60), mix = [0, 2, 4].map(x => c.g.home.plot(x, 4)); mix.forEach((o, i) => c.sim.add('sow', o.x, o.y, i ? 'radish' : 'melon')); run(c.sim, () => !c.sim.jobs.length, 40); ok('на дыню не хватило, а редис посажен', mix.map(o => o.id).join() === ',radish,radish', [mix.map(o => o.id), c.say]);
+  }
+  { // Иван жалуется на деньги, только когда их нет
+    const q = on(3, 2, 5000), o = q.g.home.plot(0, 4), h = q.g.s.helper; h.on = true; h.keep = 100; h.crop = 'snowdrop'; ok('денег хватает: жалобы нет', !helperStuck(q.g), helperStuck(q.g));
+    q.g.s.gold = 105; ok('денег не хватает: говорит о деньгах', helperStuck(q.g) === 'money'); o.state = 'used'; q.g.s.gold = 122; ok('на вскопку с семенами хватает: жалобы нет', !helperStuck(q.g)); q.g.s.gold = 121; ok('монетой меньше: не хватает', helperStuck(q.g) === 'money', helperStuck(q.g));
+  }
+  { // совет, который не показали, приходит ещё раз
+    const q = on(12, 25); q.g.s.tut = 99; q.g.s.seen = ['pest']; q.g.seasonNews(); q.g.seasonNews(); ok('о сезоне один раз', q.say.join() === 'совет season', q.say); q.g.unsaid('season'); q.g.seasonNews(); ok('не показали: расскажет ещё', q.say.length === 2 && q.g.s.seen.length === 2 && q.g.s.seen[0] === 'pest', [q.say, q.g.s.seen]);
+    q.g.bird(); q.g.unsaid('bird'); q.g.bird(); q.g.bird(); ok('и о птицах', q.say.filter(t => t === 'совет bird').length === 2, q.say);
+  }
+  { // два соседа просят одно и то же, а урожая на одного: выбирает игрок, а чего уже не выполнить, того больше не просят
+    const q = on(2, 28), s = q.g.s; q.g.update(.1); s.tut = 99; s.items = { kale: 6 }; const ask = (item: string, n: number) => ({ who: 'Юлька', item, n, gold: 9, xp: 1, gems: 0 }) as typeof s.orders[number]; s.orders = [ask('kale', 5), ask('kale', 6), ask('radish', 3)]; q.go(3, 1); q.g.update(.1);
+    ok('оба заказа по силам: остались на выбор', s.orders.map(o => o.item + o.n).join() === 'kale5,kale6,radish3', s.orders); q.g.deliver(0); ok('отдал один, второй уже не выполнить: заменён', s.items.kale === 1 && !s.orders.some(o => o.item === 'kale') && s.orders[2].item === 'radish', s.orders);
+    s.items = { kale: 6 }; s.orders = [ask('kale', 5), ask('radish', 3), ask('radish', 4)]; q.g.sell('kale', 1); ok('продал лишнее: заказ остался', s.orders[0].item === 'kale'); q.g.sell('kale', 1); ok('продал и нужное: заказ сменился', !s.orders.some(o => o.item === 'kale') && s.orders[1].item === 'radish', s.orders);
+    const r = on(2, 28), z = r.g.s; r.g.update(.1); z.tut = 99; z.items = { kale: 11 }; z.orders = [ask('kale', 5), ask('kale', 6), ask('radish', 3)]; r.go(3, 1); r.g.update(.1); ok('на оба хватает: оба остались', z.orders.filter(o => o.item === 'kale').length === 2, z.orders);
+  }
+  { // заказы соседей
+    const many = (q: ReturnType<typeof on>) => { q.g.rnd = seeded('заказы'); return Array.from({ length: 2000 }, () => D.CROPS[q.g.makeOrder().item]); }, share = (l: typeof D.CROPS[string][]) => l.filter(c => c.season).length / l.length;
+    const w = many(on(1, 10)); ok('зимой просят и зимнее', Math.abs(share(w) - .25) < .04 && w.every(c => !c.season || c.season === 'winter'), share(w));
+    ok('чего игроку ещё не посадить, того не просят', many(on(1, 10, 1e6, 5)).every(c => c.lvl <= 5)); ok('под конец сезона сезонного уже не просят', share(many(on(2, 26))) === 0 && share(many(on(2, 25))) > .2);
+    const novice = on(1, 10); novice.g.s.tut = 7; ok('в обучении просят только обычное', share(many(novice)) === 0);
+    const q = on(2, 20), ask = (item: string, n: number) => ({ who: 'Баба Нюра', item, n, gold: 1, xp: 1, gems: 0 }); q.g.s.orders = [ask('kale', 5), ask('kale', 6), ask('radish', 9)]; q.g.s.items.kale = 3; q.g.home.plot(0, 0, 'crop', 'kale'); q.g.home.plot(2, 0, 'crop', 'kale'); q.g.update(.1); ok('в сезон заказы не меняются', J(q.g.s.orders.map(o => o.n)) === '[5,6,9]');
+    q.go(3, 1); q.g.update(.1); const [a, b, c] = q.g.s.orders; ok('сезон кончился: выполнимое осталось, остальное сменилось', a.item === 'kale' && a.n === 5 && b.item !== 'kale' && q.g.timely(b.item) && c.item === 'radish', q.g.s.orders.map(o => o.item + o.n));
+    const s = q.g.dump(); s.orders = [ask('kale', 9), ask('нет такого', 1), ask('radish', 2)]; const again = new Game(JSON.parse(J(s)), () => at(3, 1)); ok('и при входе в игру тоже', again.s.orders.length === 3 && again.s.orders.every(o => again.timely(o.item)) && again.s.orders[2].n === 2, again.s.orders.map(o => o.item));
+  }
+  for (const how of ['срезали', 'засохла', 'цела']) {
+    const q = on(2, 28), ask = (item: string, n: number) => ({ who: 'Баба Нюра', item, n, gold: 1, xp: 1, gems: 0 }); q.g.s.orders = [ask('kale', 2), ask('radish', 9), ask('radish', 8)]; for (const x of [0, 2]) q.g.home.plot(x, 0, 'crop', 'kale');
+    q.go(3, 1); q.g.update(.1); const kept = q.g.s.orders[0].item === 'kale';
+    if (how === 'срезали') q.g.perform('cut', 0, 0); if (how === 'засохла') { const o = q.g.home.at(0, 0)!; o.age = o.hours * 2; }
+    for (let i = 0; i < 40; i++) q.g.update(.1); const now = q.g.s.orders[0].item;
+    ok(`последняя капуста ${how}: заказ ${how === 'цела' ? 'остаётся' : 'сменился'}`, kept && (now === 'kale') === (how === 'цела') && q.g.s.orders[1].n === 9 && q.g.timely(q.g.s.orders[1].item), [kept, now]);
+  }
+  { // Иван рассказывает о новых семенах один раз за сезон
+    const q = on(12, 20, 1e6, 5), tell = () => { q.say.length = 0; q.g.seasonNews(); return q.say.length; };
+    ok('о зимних семенах', tell() === 1 && q.say[0] === 'совет season' && J(q.g.seasonal) === '["kale","sprouts","poinsettia"]', [q.say, q.g.seasonal]); q.go(1, 15, 2028); ok('в январе та же зима', tell() === 0); q.go(3, 1, 2028); ok('весной снова', tell() === 1); q.go(12, 5, 2028); ok('и следующей зимой', tell() === 1 && q.g.s.seen.filter(k => k.startsWith('season/')).length === 1, q.g.s.seen);
+    const n = on(1, 5, 1e6, 1); n.g.seasonNews(); ok('новичку на первом уровне говорить не о чем', !n.say.length && !n.g.s.seen.length); n.g.s.level = 2; n.g.s.tut = 3; n.g.seasonNews(); ok('пока идёт обучение, молчит', !n.say.length);
+  }
+  { // цена каждого нового растения: опечатка в одном числе не должна пройти незаметно
+    const own = Object.keys(JSON.parse(readFileSync(new URL('../shared/plants.json', import.meta.url), 'utf8'))), gain = (c: typeof D.CROPS[string]) => c.income - c.cost - D.DIG_COST;
+    const strange = own.filter(k => {
+      const c = D.CROPS[k], rest = Object.values(D.CROPS).filter(q => q !== c && q.lvl <= c.lvl && (!q.season || q.season === c.season)), top = c.lvl < 4 ? 2.1 : 1.6;
+      return gain(c) < 4 || [gain, (q: typeof c) => q.xp].some(f => f(c) / c.hours > top * Math.max(...rest.map(q => f(q) / q.hours)));
+    });
+    ok('каждое новое растение окупается, но не затмевает остальные', own.length === 41 && !strange.length, strange);
+  }
+  { // новые растения на весь год: сажаются в любой месяц, их просят соседи, а цветы и травы зовут пчёл
+    const all = Object.keys(D.CROPS).filter(k => !D.CROPS[k].season), fresh = ['mint', 'dill', 'basil', 'cauliflower', 'physalis', 'artichoke', 'cotton', 'pineapple', 'dandelion', 'peony', 'iris', 'cactus', 'lily', 'hydrangea', 'strelitzia', 'scarlet'];
+    ok('на весь год растений пятьдесят три', all.length === 53 && fresh.every(k => all.includes(k)), all.length);
+    ok('их сажают в любой месяц', [1, 4, 7, 10].every(m => { const q = on(m, 10, 1e6, 40); return fresh.every((k, i) => { q.g.home.plot((i % 6) * 2, (i / 6 | 0) * 2, 'dug'); return q.g.perform('sow', (i % 6) * 2, (i / 6 | 0) * 2, k); }); }));
+    ok('соседи их тоже просят', (() => { const q = on(7, 10, 1e6, 40); q.g.rnd = seeded('соседи'); const got = new Set(Array.from({ length: 4000 }, () => q.g.makeOrder().item)); return fresh.every(k => got.has(k)); })());
+    ok('чаще просят то, что открылось недавно', [10, 20, 30, 40].every(l => { const q = on(7, 10, 1e6, l); q.g.rnd = seeded('новинки'); const top = new Set(all.filter(k => D.CROPS[k].lvl <= l).sort((a, b) => D.CROPS[b].lvl - D.CROPS[a].lvl).slice(0, 9)); let n = 0, m = 0; for (let i = 0; i < 1500; i++) { const c = q.g.makeOrder().item; if (!D.CROPS[c].season) { m++; if (top.has(c)) n++; } } return n / m > .68; }));
+    const f = new Farm(8), at2 = (k: string) => { const o = f.plot(0, 0, 'crop', k); o.age = o.hours * .5; const b = o.blooms; f.remove(o); return b; }; ok('мята, укроп и пион цветут, а ананас нет', at2('mint') && at2('dill') && at2('peony') && !at2('pineapple'));
+    ok('чем выше уровень, тем выгоднее лучшее растение', (() => { const best = (l: number) => Math.max(...Object.values(D.CROPS).filter(c => c.lvl <= l).map(c => (c.income - c.cost) / c.hours)); return best(40) / best(35) < 1.15 && best(5) < 5.4 && best(3) < 5.4; })());
+  }
+  ok('у придуманных соседей растёт только обычное', D.NEIGHBOURS.every(n => neighbourFarm(n, 40).objs.every(o => o.kind !== 'plot' || !D.CROPS[o.id].season)));
+  const old = upgrade({ ...newSave(0), opts: { ...newSave(0).opts, season: 'summer' } } as never, 0); ok('выбранное раньше время года забыто', !('season' in old.opts) && old.opts.evening === true);
+}
 { // большая ферма: думать надо быстро
   const { g, sim } = make(1e7, 40, 18);
   for (let y = 0; y < 36; y += 2) for (let x = 0; x < 36; x += 2) { const o = g.home.plot(x, y, 'crop', 'radish'); o.age = o.hours; }
@@ -509,6 +596,13 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   for (let i = 0; i < 3600; i++) { const a = performance.now(); sim.update(1 / 60); worst = Math.max(worst, performance.now() - a); }
   const ms = (performance.now() - t0) / 3600;
   ok('минута на поле 18x18 считается быстро', ms < 1.5, ms); console.log(`кадр ${ms.toFixed(3)} мс, худший ${worst.toFixed(1)} мс, собрано за минуту: ${g.s.stats.harvest}`);
+}
+{ // у каждого растения есть готовая картинка: без неё на новом сервере грядка казалась бы пустой
+  const f = new URL('../art/ready/manifest.json', import.meta.url);
+  if (existsSync(f)) {
+    const have = JSON.parse(readFileSync(f, 'utf8')).sprites, lost = Object.keys(D.CROPS).flatMap(k => [...Array.from({ length: 16 }, (_, i) => `crop_${k}_g${i + 1}`), `crop_${k}_dry`, `item_${k}`]).filter(n => !have[n]);
+    ok('картинки есть у всех растений', !lost.length, lost.slice(0, 5));
+  }
 }
 console.log(bad ? `Ошибок: ${bad}, верно: ${good}` : `Движение и очередь: всё верно, ${good} проверок`);
 process.exit(bad ? 1 : 0);

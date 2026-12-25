@@ -16,7 +16,7 @@ import type { World } from './world.ts';
 const resting = (s: Soul) => s.host && (s.state === 'off' || s.state === 'away');
 interface People { room: string; list: Soul[]; home: number }
 interface Said extends Word { who: string }
-interface Full { who: string; farm: FarmDump; n: number; level: number; speed: number; season?: string; hours?: number }
+interface Full { who: string; farm: FarmDump; n: number; level: number; speed: number }
 
 /** Человек с другого экрана и табличка с его именем. */
 export class Folk {
@@ -215,7 +215,7 @@ export class Guests {
   private full(d: Full) {
     const { app } = this, v = app.g.visit;
     if (!v?.real || !d.farm || d.who !== v.name) return;
-    v.real.speed = d.speed; v.real.season = d.season; v.real.hours = d.hours; v.level = d.level;
+    v.real.speed = d.speed; v.level = d.level;
     if (d.farm.size !== v.farm.size) { v.farm = Farm.load(d.farm); this.fresh.clear(); app.w.load(); return; }
     const later = (x: number, y: number) => (this.fresh.get(x + ',' + y) ?? 0) > d.n, keep = new Set(d.farm.objs.map(r => r[2] + ',' + r[3]));
     for (const o of [...v.farm.objs]) if (!keep.has(o.x + ',' + o.y) && !later(o.x, o.y)) { v.farm.remove(o); app.w.event({ t: 'obj', o, how: 'remove' }); }

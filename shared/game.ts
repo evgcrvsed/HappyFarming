@@ -5,6 +5,7 @@ import { cleanDoll, DYES, EYES, fromLook, HAIRS, isHex, LEVEL, MUST, PRICE, PRIZ
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 import { cleanLook } from './live.ts';
 import { BOARDS, type Size } from './mines.ts';
+import { daysLeft, SAY, seasonOf } from './season.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
@@ -13,8 +14,8 @@ export interface NbState { t: number; shoo: number; water: number[]; fert: numbe
 /** own - игрок собрал своего человека (doll); иначе показываем прежнего нарисованного фермера. */
 /** Прежний нарисованный фермер и свой человек doll, own - кем игрок ходит. born - каким был фермер, когда с него собрали человека: по нему «Как было» знает первые цвета. */
 export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean; own?: boolean; doll?: Doll; born?: Look }
-/** evening - вечер по часам игрока, season - время года: своё, по календарю (calendar) или сменяется в игре (game), guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
-export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; season: string; guests: boolean; mute: string[] }
+/** evening - вечер по часам игрока, guests - пускать ли других игроков посмотреть ферму, mute - кого не слышно в чате. */
+export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; guests: boolean; mute: string[] }
 export interface Helper {
   on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; love: number;
   crop: string;                // 'same' - то же, что росло, иначе культура
@@ -45,7 +46,7 @@ export type Ev =
   | { t: 'obj'; o: Obj; how: 'add' | 'change' | 'remove' }
   | { t: 'level'; level: number }
   | { t: 'tut'; done: number }
-  | { t: 'advice'; id: 'pest' | 'sell' | 'bird' }                      // случилось впервые: Иван подскажет, что делать
+  | { t: 'advice'; id: 'pest' | 'sell' | 'bird' | 'season' }           // случилось впервые: Иван подскажет, что делать
   | { t: 'award'; id: string; tier: number }
   | { t: 'size' }
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
@@ -106,7 +107,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, chess: noScore(), checkers: noScore(), xo: noScore(), day: '', paid: [], keys: [] },
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, chess: noScore(), checkers: noScore(), xo: noScore(), day: '', paid: [], keys: [] },
   };
 }
 
@@ -114,7 +115,7 @@ export function newSave(now: number): Save {
 export function upgrade(d: Partial<Save>, now: number): Save {
   if (!d || typeof d !== 'object' || !d.farm || !Array.isArray(d.farm.objs) || typeof d.gold !== 'number') throw new Error('это не сохранение фермы');
   const n = newSave(now), out = { ...n, ...d, schema: SCHEMA } as Save;
-  out.opts = { ...n.opts, ...d.opts };
+  out.opts = { ...n.opts, ...d.opts }; delete (out.opts as { season?: string }).season;      // раньше время года выбирали в настройках
   if (!Array.isArray(out.opts.mute)) out.opts.mute = [];
   const { own, doll, ...look } = cleanLook(d.look), self = cleanDoll(d.look?.doll), list = (v: unknown): unknown[] => Array.isArray(v) ? v : [];
   out.look = self ? { ...look, own: own === true, doll: self, born: cleanLook({ ...(d.look!.born ?? d.look), own: false }) } : look;
@@ -135,9 +136,9 @@ export function upgrade(d: Partial<Save>, now: number): Save {
 }
 
 /** real - это настоящий игрок: ферма растёт с его скоростью, а пока его нет в игре (live), созревшее ждёт. */
-export interface Visit { name: string; farm: Farm; level: number; st: NbState; real?: { speed: number; live: boolean; season?: string; hours?: number } }
+export interface Visit { name: string; farm: Farm; level: number; st: NbState; real?: { speed: number; live: boolean } }
 /** Ферма другого игрока, какой её прислал сервер. */
-export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean; season?: string; hours?: number }
+export interface Player { login: string; level: number; speed: number; farm: FarmDump; live: boolean }
 /** Чем гость помогает на грядке. */
 export type Aid = 'shoo' | 'water' | 'fert';
 const AIDS = ['shoo', 'water', 'fert'] as const;
@@ -161,11 +162,21 @@ export class Game {
   private pollen = POLLEN_HOURS;
   private flight: { o: Obj; t: number } | null = null;                       // к какой грядке летит пчела и через сколько секунд сядет
 
-  constructor(s: Save) {
-    this.s = s;
+  /** Какое сейчас число: по нему время года. */
+  day: () => Date;
+  private turn: string;                        // какой сезон был в прошлый раз
+
+  constructor(s: Save, day = () => new Date()) {
+    this.s = s; this.day = day; this.turn = this.season;
     this.home = Farm.load(s.farm);
+    this.freshen();
     while (s.orders.length < 3) s.orders.push(this.makeOrder());
   }
+  get season() { return seasonOf(this.day()); }
+  /** Сажают ли это сейчас: у сезонных растений своё время года, остальные растут круглый год. */
+  timely(crop: string) { const c = D.CROPS[crop]; return !!c && (!c.season || c.season === this.season); }
+  /** Сезонные растения, которые игрок может посадить прямо сейчас. */
+  get seasonal() { return Object.keys(D.CROPS).filter(k => D.CROPS[k].season && D.CROPS[k].lvl <= this.s.level && this.timely(k)); }
   dump(): Save { return { ...this.s, farm: this.home.dump() }; }
   get farm() { return this.visit ? this.visit.farm : this.home; }
 
@@ -267,10 +278,25 @@ export class Game {
     this.emit({ t: 'money' });
     return true;
   }
+  /** Начался сезон, и есть что посадить: Иван один раз об этом расскажет. */
+  seasonNews() {
+    const s = this.s, d = this.day(), key = `season/${this.season}/${d.getFullYear() - (d.getMonth() < 2 ? 1 : 0)}`;      // январь и февраль - та же зима, что и декабрь
+    if (this.visit || s.tut < D.TUTORIAL.length || s.seen.includes(key) || !this.seasonal.length) return;
+    s.seen = [...s.seen.filter(k => !k.startsWith('season/')), key]; this.touch(); this.emit({ t: 'advice', id: 'season' });
+  }
+  /** Совет не успели показать: расскажем в другой раз. */
+  unsaid(id: string) { this.s.seen = this.s.seen.filter(k => id === 'season' ? !k.startsWith('season/') : k !== id); this.touch(); }
   makeOrder(): Order {
-    const lvl = this.s.level, pool = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= lvl);
-    const crop = this.pick(this.rnd() < .7 ? pool.slice(-8) : pool), n = this.int(3, 6 + Math.min(12, Math.floor(lvl / 2))), c = D.CROPS[crop];
+    const s = this.s, lvl = s.level, pool = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= lvl && !D.CROPS[k].season).sort((a, b) => D.CROPS[a].lvl - D.CROPS[b].lvl);      // чаще просят то, что открылось недавно
+    const now = s.tut < D.TUTORIAL.length || daysLeft(this.day()) < 4 ? [] : this.seasonal;                            // сезонное просят, пока его ещё успеют посадить
+    const crop = now.length && this.rnd() < .25 ? this.pick(now) : this.pick(this.rnd() < .7 ? pool.slice(-8) : pool), n = this.int(3, 6 + Math.min(12, Math.floor(lvl / 2))), c = D.CROPS[crop];
     return { who: this.pick(D.NEIGHBOURS), item: crop, n, gold: Math.trunc(c.income * n * 1.5) + 10, xp: n * 2 + lvl * 2, gems: this.rnd() < .15 ? .5 : 0 };
+  }
+
+  /** Сезон кончился: чего уже не посадить и не собрать, того соседи больше не просят. */
+  private freshen() {
+    const { s, home } = this, have = (k: string) => (s.items[k] || 0) + home.objs.filter(o => o.kind === 'plot' && o.id === k && !o.withered).length;
+    s.orders.forEach((o, i) => { if (!this.timely(o.item) && have(o.item) < o.n) { s.orders[i] = this.makeOrder(); this.touch(); } });
   }
 
   // ------------------------------------------------------------ действия на ферме
@@ -304,6 +330,7 @@ export class Game {
     const farm = home ? this.home : this.farm, o = farm.at(x, y);
     if (!this.can(act, o, x, y, farm)) return false;
     if (act === 'sow' && !(arg && D.CROPS[arg])) return false;
+    if (act === 'sow' && !this.timely(arg!)) return this.fail(`${D.CROPS[arg!].name}: сажают только ${SAY[D.CROPS[arg!].season!].when}`);
     const cx = o ? o.cx : x + 1, cy = o ? o.cy : y + 1;
     if (this.visit && !home) return this.helpNeighbour(act, o!, cx, cy);
     const s = this.s;
@@ -426,7 +453,7 @@ export class Game {
   }
   /** В гости к настоящему игроку. Отметки о помощи ему свои, чтобы не спутать с соседом, которого зовут так же. */
   goPlayer(p: Player) {
-    this.visit = { name: p.login, farm: Farm.load(p.farm), level: p.level, st: this.nbState('@' + p.login), real: { speed: p.speed, live: p.live, season: p.season, hours: p.hours } };
+    this.visit = { name: p.login, farm: Farm.load(p.farm), level: p.level, st: this.nbState('@' + p.login), real: { speed: p.speed, live: p.live } };
     this.touch();
   }
   /** Гость помог на моей ферме. */
@@ -520,6 +547,8 @@ export class Game {
     this.pour.here = v && this.rain.here ? this.pour.here + dt : 0;
     if (v && this.rain.here) this.soak(v.farm, this.pour.here);
     this.athome(() => { this.live(dt); this.wet(dt); });
+    if (this.season !== this.turn) { this.turn = this.season; this.touch(); }
+    this.freshen();
   }
   /** Идёт ли дождь там, где игрок сейчас, и на его ферме. Погоду знает картинка, она и говорит об этом правилам. */
   rain = { here: false, home: false };
@@ -690,7 +719,7 @@ export class Game {
   sell(item: string, n: number) {
     n = Math.min(n, this.s.items[item] || 0);
     if (n <= 0) return;
-    this.s.items[item] -= n;
+    this.s.items[item] -= n; this.freshen();
     this.earn(itemPrice(item) * n);
     this.count('sold', n);
   }
@@ -776,7 +805,7 @@ export class Game {
     const o = this.s.orders[n];
     if ((this.s.items[o.item] || 0) < o.n) return false;
     this.s.items[o.item] -= o.n;
-    this.s.orders[n] = this.makeOrder();
+    this.s.orders[n] = this.makeOrder(); this.freshen();                          // другой сосед мог просить то же самое, а нового уже не вырастить
     this.s.gems += o.gems;
     this.sound('sell');
     this.earn(o.gold);
@@ -954,7 +983,7 @@ export function helpSaved(s: Save, act: Aid, x: number, y: number): boolean {
 // ------------------------------------------------------------ Помощник
 /** Во сколько обойдётся Помощнику вскопать и засеять эту грядку и какие нужны семена. null - денег она не просит. */
 function price(g: Game, o: Obj): { cost: number; crop: string } | null {
-  const h = g.s.helper, crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level ? c.cost : 0;
+  const h = g.s.helper, crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level && g.timely(crop) ? c.cost : 0;
   if (h.dig && g.can('dig', o, o.x, o.y, g.home)) return { cost: D.DIG_COST + seed, crop: seed ? crop : '' };
   return seed && o.state === 'dug' ? { cost: seed, crop } : null;
 }
@@ -993,10 +1022,17 @@ export function withinLimit(g: Game, c: Chore): boolean {
   const price = c.act === 'dig' ? D.DIG_COST : c.act === 'sow' && c.arg ? D.CROPS[c.arg].cost : 0;
   return !price || g.s.gold - price >= g.s.helper.keep;
 }
-/** Почему Помощник стоит без дела, хотя грядки просят работы. */
+/** Почему Помощник стоит без дела, хотя грядки просят работы: money - не хватает монет, seeds - не знает, что сажать, season/растение - его сейчас не сажают. */
 export function helperStuck(g: Game): string {
-  let seeds = false;
-  for (const o of plots(g)) if (price(g, o)) return 'money'; else if (g.s.helper.sow && o.state === 'dug') seeds = true;
-  return seeds ? 'seeds' : '';
+  const h = g.s.helper; let why = '', poor = false;
+  for (const o of plots(g)) {
+    const p = price(g, o);
+    if (p && g.s.gold - h.keep >= p.cost) return '';                               // на эту грядку денег хватает: сейчас возьмётся
+    if (p) { poor = true; continue; }
+    if (!h.sow || o.state !== 'dug') continue;
+    const crop = h.crop === 'same' ? o.prev : h.crop;
+    why = D.CROPS[crop] && !g.timely(crop) ? 'season/' + crop : why || 'seeds';
+  }
+  return poor ? 'money' : why;
 }
 export { itemName, itemPrice };

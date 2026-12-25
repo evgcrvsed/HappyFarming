@@ -2,45 +2,22 @@
 // Поэтому за сезон дерево меняется 16 раз: где-то пожелтело, где-то облетело, где-то лёг снег.
 import { Container, Geometry, GlProgram, Mesh, MeshGeometry, RenderTexture, Shader, State, Texture, type Renderer } from 'pixi.js';
 import type { Art, Rec } from './assets.ts';
+import { SEASONS, yearPos, type Season } from '../shared/season.ts';
 import type { Wind } from './shaders.ts';
 
-export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
-export type Season = typeof SEASONS[number];
-/** Где бродит год, если время года выбрано навсегда: туда и обратно, чтобы деревья всё равно жили. */
-const STAY: Record<string, [number, number]> = { spring: [1, 3], summer: [5, 7.5], autumn: [8.9, 11.2], winter: [13.3, 15.2] };
-const LAP = 1500, wrap = (v: number) => ((v % 16) + 16) % 16;
+const wrap = (v: number) => ((v % 16) + 16) % 16;
 const ramp = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Year {
-  pos = 6; mode = 'summer';
-  /** Время года сейчас меняется на глазах: шаги покрупнее, чтобы успевать. */
-  rush = false;
-  private t = 0;
-  private first = true;
-  private goal(hours: number, now: Date): number {
-    const s = STAY[this.mode];
-    if (s) return (s[0] + s[1]) / 2 - Math.cos(this.t / LAP * 2 * Math.PI) * (s[1] - s[0]) / 2;
-    if (this.mode === 'game') return wrap(5 + hours / 60);                        // сезон длится 240 игровых часов
-    const m = now.getMonth(), days = new Date(now.getFullYear(), m + 1, 0).getDate();
-    return wrap(((m + 10) % 12 + (now.getDate() - 1) / days) / 12 * 16);          // 1 марта это начало весны
-  }
-  /** Пришли на другую ферму: там своё время года, и оно наступает сразу. */
-  jump() { this.first = true; }
-  /** now - общие часы: у всех на ферме деревья одинаково зелёные. */
-  update(dt: number, now: number, hours: number) {
-    this.t = now % LAP;
-    const g = this.goal(hours, new Date()), d = wrap(g - this.pos);
-    if (this.first) { this.first = false; this.pos = g; return; }
-    this.rush = d > .3 && d < 15.7;
-    this.pos = this.rush ? wrap(this.pos + Math.min(d, dt * 2.2)) : g;             // год всегда идёт вперёд
-  }
+  pos = 6;
+  update(day: Date) { this.pos = yearPos(day); }
   /** Место в году для одного предмета: у каждого свой небольшой сдвиг, чтобы лес не менялся разом. */
-  at(shift: number) { const k = this.rush ? 2 : 4; return wrap(Math.floor((this.pos + shift) * k) / k); }
+  at(shift: number) { return wrap(Math.floor((this.pos + shift) * 4) / 4); }
   season(shift = 0): Season { return SEASONS[Math.floor(wrap(this.pos + shift) / 4) & 3]; }
   private bump(a: number, b: number, c: number, d: number) { const p = this.pos < a - 4 ? this.pos + 16 : this.pos; return ramp(p, a, b) * (1 - ramp(p, c, d)); }
   /** Сколько снега на земле, сколько вокруг золота и сколько весенней свежести, 0..1. */
-  get snow() { return this.bump(12.5, 14, 15.1, 16.5); }
-  get gold() { return this.bump(8, 9.8, 12.2, 13.4); }
+  get snow() { return this.bump(11.5, 12.5, 15.4, 16.5); }                 // первый снег в конце ноября, к десятому декабря бело, тает с середины февраля
+  get gold() { return this.bump(8, 9.8, 11.9, 12.9); }
   get fresh() { return this.bump(15.9, 17.4, 19.4, 21); }
   /** Рисунок предмета для его времени года, если он есть. */
   pick(art: Art, name: string, shift = 0): string { const s = this.season(shift), n = `${name}!${s}`; return s !== 'summer' && art.has(n) ? n : name; }

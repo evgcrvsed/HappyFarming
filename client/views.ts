@@ -102,7 +102,7 @@ export abstract class View {
 // ------------------------------------------------------------ грядка
 export class PlotView extends View {
   private soil: Pic; private wet: Pic | null = null; private used: Pic | null = null; plant: Pic | null = null; private breeze: Breeze | null = null; private shade: Shade;
-  private wetA = 0; private usedA = 0; private pest: PestView | null = null; private look = ''; private twinkle = rnd(1, 9); private land = ''; private look2 = rnd(0, 1);
+  private halo: Sprite | null = null; private crowd = 0; private wetA = 0; private usedA = 0; private pest: PestView | null = null; private look = ''; private twinkle = rnd(1, 9); private land = ''; private look2 = rnd(0, 1);
   constructor(w: World, o: Obj) {
     super(w, o);
     this.soil = this.keep(new Pic(w.art)); w.soil.addChild(this.soil);
@@ -131,6 +131,8 @@ export class PlotView extends View {
       this.plant.dir = hash(o.x, o.y, 5) < .5 ? -1 : 1;
       if (!was && how === 'change') this.spring.kick(5); else if (was !== this.look && how === 'change') this.spring.kick(o.ready ? 3 : 1);
     } else if (this.plant) { this.drop(this.breeze); this.breeze = null; this.drop(this.plant); this.plant = null; }
+    const shine = this.look && !o.withered ? D.CROPS[o.id].glow : '';                       // сказочные растения вечером светятся
+    if (shine && !this.halo) { this.halo = this.keep(w.glow(110, parseInt(shine, 16))); this.halo.visible = false; } else if (!shine && this.halo) { this.drop(this.halo); this.halo = null; }
     if (how === 'add') { this.wetA = o.wet > 0 && o.growing ? 1 : 0; this.usedA = o.state === 'used' || o.withered ? 1 : 0; this.tint(); }
     if (!!o.pest !== !!this.pest) { if (o.pest) this.pest = new PestView(w, this, o.pest as 'crow' | 'toad', how === 'change'); else { this.pest!.leave(); this.pest = null; } }
   }
@@ -147,7 +149,10 @@ export class PlotView extends View {
     const { o, w } = this, wet = o.wet > 0 && o.growing ? 1 : 0, used = o.state === 'used' || o.withered ? 1 : 0;
     if (wet !== this.wetA || used !== this.usedA) { const s = dt * 2.4; this.wetA += Math.max(-s, Math.min(s, wet - this.wetA)); this.usedA += Math.max(-s, Math.min(s, used - this.usedA)); this.tint(); }
     if (o.state === 'crop' && cropPic(o) !== this.look) this.sync('change');
-    if ((this.look2 -= dt) < 0) { this.look2 = 1; if (this.earth('soil_dry') !== this.land) { w.ghostOf(this.soil); this.put(); } }
+    if ((this.look2 -= dt) < 0) {
+      this.look2 = 1; if (this.earth('soil_dry') !== this.land) { w.ghostOf(this.soil); this.put(); }
+      if (this.halo) this.crowd = [[2, 0], [-2, 0], [0, 2], [0, -2]].filter(([a, b]) => { const q = w.g.farm.at(o.x + a, o.y + b); return q?.kind === 'plot' && q.state === 'crop' && !!D.CROPS[q.id].glow; }).length;
+    }
     this.shade.alpha = this.plant ? .3 * (o.ready || o.withered ? 1 : Math.min(1, .15 + o.age / o.hours)) : 0;
     const p = this.plant;
     if (p && w.seen(this.bx, this.by)) {
@@ -155,7 +160,11 @@ export class PlotView extends View {
       const big = .96 + hash(o.x, o.y, 3) * .09, h = p.rec ? p.rec.s[1] : 40;
       p.kx = big * (1 - this.spring.x * .6); p.ky = big * (1 + this.spring.x); p.fit();
       this.breeze!.tick(w.wind, this.bx, this.by, this.phase, (o.withered ? .4 : .62) * Math.min(1, .25 + h / 60), w.rest(o.x + o.y >> 1));
-      if (o.ready && (this.twinkle -= dt) < 0) { this.twinkle = rnd(5, 14); w.sparks.twinkle(this.bx, this.by - h * .5, 1, 18); }
+      const { halo } = this;
+      if (halo) {                                              // соседние сияния складываются, поэтому в толпе каждое тише: иначе цветов за светом не видно
+        halo.position.set(this.bx, this.by + 11 - h * .6); halo.alpha = w.light.eve * Math.min(1, o.age / o.hours) * (.48 + .1 * Math.sin(t * 1.4 + this.phase * 9)) / (1 + .5 * this.crowd); halo.visible = halo.alpha > .01;
+      }
+      if ((o.ready || halo && w.light.eve > .5 && o.age > o.hours * .4) && (this.twinkle -= dt) < 0) { this.twinkle = halo ? rnd(2, 6) : rnd(5, 14); w.sparks.twinkle(this.bx, this.by - h * .5, 1, 18); }
     }
     this.pest?.tick(dt, t);
   }

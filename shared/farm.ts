@@ -55,7 +55,7 @@ export class Obj {
   }
 }
 
-const BLOOM = new Set(['flower', 'sun', 'berry', 'vine', 'bush']), NOFLOWER = new Set(['spruce', 'oak', 'hazel', 'honey_fungus']);
+const BLOOM = new Set(['flower', 'herb', 'sun', 'berry', 'vine', 'bush']), NOFLOWER = new Set(['spruce', 'oak', 'hazel', 'honey_fungus']);
 /** За столько игровых часов пчёлы одного улья превращают луг в цветущий. */
 const MEADOW_HOURS = 48;
 
@@ -157,7 +157,7 @@ export function neighbourFarm(name: string, level: number): Farm {
   const r = seeded(name), choice = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)], int = (a: number, b: number) => a + Math.floor(r() * (b - a));
   const f = new Farm(choice([8, 10, 10, 12])), n = f.n;
   const upTo = (t: Record<string, { lvl: number }>, l: number) => Object.keys(t).filter(k => t[k].lvl <= l && k !== 'bee');
-  const trees = upTo(D.TREES, level + 6), beasts = upTo(D.ANIMALS, level + 10), crops = upTo(D.CROPS, level + 6);
+  const trees = upTo(D.TREES, level + 6), beasts = upTo(D.ANIMALS, level + 10), crops = upTo(D.CROPS, level + 6).filter(k => !D.CROPS[k].season);
   const t = choice(trees);
   for (let i = 0; i < n; i++) { const o = f.place('tree', t, i, 0); o.age = o.hours * r(); }
   for (let i = 2; i < n - 2; i += 2) f.place('decor', choice(['fence', 'flowers', 'bush']), 0, i);

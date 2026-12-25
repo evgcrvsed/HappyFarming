@@ -78,8 +78,6 @@ export async function players(user: number) {
 /** Скорость времени на ферме. Самодельная вкладка могла прислать что угодно. */
 const pace = (s: Save) => D.SPEEDS.some(([v]) => v === s.opts?.speed) ? s.opts.speed : 1;
 /** Прийти на ферму игрока to. Пустое имя - вернуться к себе, звёздочка - к соседу, которого придумала игра: там его никто не видит. */
-/** Время года на ферме: гости видят его таким же, как хозяин. */
-const sky = (s: Save) => ({ season: String(s.opts?.season ?? 'summer'), hours: Number(s.hours) || 0 });
 export async function visit(who: Who, b: { lease?: unknown; to?: unknown }) {
   const l = await known(who, b.lease), to = typeof b.to === 'string' ? b.to.slice(0, 400) : '';
   if (!l) return { taken: true };
@@ -98,7 +96,7 @@ export async function visit(who: Who, b: { lease?: unknown; to?: unknown }) {
   const t = now(), s = upgrade((await db.farm(host.id))!.state, t);
   catchUp(s, t);
   const objs = s.farm.objs.map(r => cleanRow(r, s.farm.size * 2)).filter(r => r !== null);
-  return { login: host.login, level: s.level, speed: pace(s), ...sky(s), farm: { ...s.farm, objs }, n: h?.n ?? 0, ...people(who.id, l) };
+  return { login: host.login, level: s.level, speed: pace(s), farm: { ...s.farm, objs }, n: h?.n ?? 0, ...people(who.id, l) };
 }
 
 /** Не чаще пятнадцати известий в секунду: больше живому человеку не нужно. */
@@ -125,7 +123,7 @@ export function saved(user: number, l: Live, s: Save, n: unknown) {
   l.card = card(l.card.login, s); l.n = Number(n) || 0;
   const near = [...live].filter(([id, q]) => id !== user && q.room === user);
   if (s.opts?.guests === false) { list = null; for (const [id, q] of near) go(id, q, id); }                          // закрыл двери: кто был внутри, тоже уходит
-  else for (const [, q] of near) if (q.res) send(q.res, 'farm', { who: l.card.login, farm: s.farm, n: l.n, level: l.card.level, speed: pace(s), ...sky(s) });
+  else for (const [, q] of near) if (q.res) send(q.res, 'farm', { who: l.card.login, farm: s.farm, n: l.n, level: l.card.level, speed: pace(s) });
   if (JSON.stringify(l.card) !== old) { if (hosts.has(user)) hosts.set(user, l.card); crowd(l.room); }
 }
 
@@ -145,7 +143,7 @@ export async function help(who: Who, b: { lease?: unknown; act?: unknown; x?: un
     if (!helpSaved(s, act, x as number, y as number) || !await db.patchFarm(host, s, f.version, { who: who.login, act, x: x as number, y: y as number, since })) return {};
     await db.note(host, who.login, 1);
     const farm = Farm.load(s.farm).dump();
-    for (const [id, q] of live) if (id !== who.id && id !== host && q.room === host && q.res) send(q.res, 'farm', { who: hosts.get(host)?.login ?? '', farm, n: h?.n ?? 0, level: s.level, speed: pace(s), ...sky(s) });
+    for (const [id, q] of live) if (id !== who.id && id !== host && q.room === host && q.res) send(q.res, 'farm', { who: hosts.get(host)?.login ?? '', farm, n: h?.n ?? 0, level: s.level, speed: pace(s) });
     return {};
   });
 }

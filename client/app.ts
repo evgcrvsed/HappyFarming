@@ -28,7 +28,7 @@ export class App {
 
   constructor(keeper: Keeper, art: Art, o: Opened) {
     this.keeper = keeper; this.art = art; this.login = o.login;
-    this.g = new Game(o.state); this.sim = new Sim(this.g); this.w = new World(art, this.g, this.sim);
+    this.g = this.rules(o); this.sim = new Sim(this.g); this.w = new World(art, this.g, this.sim);
     try { Object.assign(this.local, JSON.parse(localStorage.getItem('local') || '{}')); } catch { /* настройки устройства не обязательны */ }
   }
 
@@ -121,7 +121,7 @@ export class App {
   // ------------------------------------------------------------ ферма сменилась: гости, сервер, другое устройство
   /** Сервер прислал свежее состояние: подменяем правила, а фермер, очередь и гости остаются на месте. */
   private replace(o: Opened) {
-    const old = this.g, g = new Game(o.state);
+    const old = this.g, g = this.rules(o);
     if (old.visit) { g.visit = old.visit; g.visit.st = g.nbState((old.visit.real ? '@' : '') + old.visit.name); }
     this.g = this.sim.g = this.w.g = this.play.g = g;
     this.snd.opts = g.s.opts;
@@ -185,10 +185,12 @@ export class App {
   private change() { this.mist(); this.ui.shut(); if (!this.games.alive) this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
 
   // ------------------------------------------------------------ мелочи для окон
-  /** Сегодняшнее число по часам игрока: по нему дают ежедневный бонус. */
-  today() { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
-  /** Время суток и время года из настроек. */
-  scene() { this.w.evening = this.g.s.opts.evening; this.w.year.mode = this.w.season; }
+  /** Какое сейчас число: часы сервера, потому что на устройстве они могут врать. По нему идут времена года и ежедневный бонус. */
+  day = () => new Date(this.keeper.time * 1000);
+  private rules(o: Opened) { return new Game(o.state, () => this.day()); }
+  today() { const d = this.day(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+  /** Время суток из настроек. */
+  scene() { this.w.evening = this.g.s.opts.evening; }
   /** Насколько красиво рисовать. Слабому телефону крупные картинки могут оказаться не по силам, поэтому помним, что пробовали: упадёт страница, начнём с обычных. */
   finery(q: Quality) { this.local.quality = q; this.local.risky = weak && q === 'high' || undefined; this.store(); this.w.setQuality(q); }
   store() { try { localStorage.setItem('local', JSON.stringify(this.local)); } catch { /* приватный режим */ } }

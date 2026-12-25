@@ -237,8 +237,9 @@ export class Sim {
       if (!this.hit && w.t >= w.dur * .58) {
         this.hit = true;
         const o = f.at(j.x, j.y);
-        if (g.can(j.act, o, j.x, j.y, f) && !g.perform(j.act, j.x, j.y, j.arg)) {        // не хватило денег: такие же дела дальше бессмысленны
-          this.jobs = this.jobs.filter((q, i) => !i || q.act !== j.act && q.then?.act !== j.act);
+        if (g.can(j.act, o, j.x, j.y, f) && !g.perform(j.act, j.x, j.y, j.arg)) {        // не хватило денег или кончился сезон: такие же дела дальше бессмысленны, а другое растение ещё можно посадить
+          const same = (q: { act: Act; arg?: string | null }) => q.act === j.act && q.arg === j.arg;
+          this.jobs = this.jobs.filter((q, i) => !i || !same(q) && !(q.then && same(q.then)));
           this.on({ t: 'queue' });
         }
       }
@@ -343,7 +344,7 @@ export class Sim {
     if (d > .02) { turn(dx, dy); r.x += dx / d * s; r.y += dy / d * s; r.dist += s; }
     if (d - s > .05) return;
     if (g.s.fuel < 1) { r.cells = []; g.fail('Кончилось топливо: помоги соседям или купи канистру'); return; }
-    if (g.perform(c.kind, c.x, c.y, c.arg, true)) { g.s.fuel--; g.on({ t: 'money' }); r.work = .16; } else r.cells = [];
+    if (g.perform(c.kind, c.x, c.y, c.arg, true)) { g.s.fuel--; g.on({ t: 'money' }); r.work = .16; } else r.cells = r.cells.filter(q => q.kind !== c.kind || q.arg !== c.arg);
   }
 
   // ------------------------------------------------------------ питомец

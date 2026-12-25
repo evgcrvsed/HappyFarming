@@ -1,21 +1,22 @@
 # Картинки для «Любимой фермы»
 
-Всего листов: 366, рисунков на них: 5254. Каждый лист рисуется одним промптом.
+Всего листов: 414, рисунков на них: 5992. Каждый лист рисуется одним промптом.
 
 ## Инструкция художнику (ChatGPT или Codex)
 
 Ты художник этой игры. Как только тебе дали этот файл и написали «сделай» (или любое другое слово, чтобы начать), сразу рисуй. Вопросов не задавай, разрешения не жди.
 
 1. **Один лист это одна картинка.** Бери промпт из раздела листа целиком и передавай его генератору изображений без изменений: ни сетку, ни фон, ни формат не меняй. Листы не объединяй и не пропускай.
-2. **Порядок:** сначала пробные 09, 11, 25, 64, затем все остальные по порядку номеров, начиная с 03.
+2. **Порядок:** все листы уже нарисованы. Рисуй только те, о которых просят.
 3. **Не останавливайся.** Закончил лист, сразу рисуй следующий. Если за один ответ у тебя получается только одна картинка, закончи ответ строкой «Готово: 10.png. Напиши „дальше“» и на любое следующее сообщение рисуй следующий лист.
 4. **Если ты умеешь сохранять файлы** (Codex или другой агент, открытый в папке игры), сохраняй каждую картинку в папку `art/sheets` под именем из раздела листа, например `art/sheets/10.png`: в исходном размере, без обрезки, сжатия и вырезания фона. Листы, которые там уже лежат, пропускай: тогда после обрыва или конца лимита достаточно снова написать «сделай». Папка `legacy` не нужна, её не смотри. Рисуй только генератором изображений, не кодом. Другие файлы не меняй.
 5. **Образцы обязательны.** Стиль всем листам задаёт `art/sheets/01.png`: человек выбрал эту картинку сам. В разделе каждого листа есть строка «Образцы»: эти картинки прикладывай к промпту, если генератор их принимает. По ним персонаж, растение и дерево остаются теми же самыми на всех листах. Вечер (`02.png`) образец только для цельных вечерних картинок, предметы всегда рисуются при дневном свете.
    **Листы одежды (260–341) рисуются иначе.** Это правка готовой картинки: `art/sheets/mannequin.png` или `art/sheets/head.png`. Приложи её первой, как исходную, и попроси генератор изменить именно её: все манекены остаются на своих местах, того же размера, цвета и в той же позе, меняется только то, что на них надето. Второй приложи `art/sheets/09.png` для стиля, а `01.png` к ним не нужна. Если манекены сдвинулись, стали крупнее или у них появились лица, лист надо перерисовать.
    **Листы птиц (342–366).** Один лист это одна птица и четыре её движения по рядам. Она одного размера во всех шестнадцати клетках, а узнать её должно быть легко: форма, хохолок, хвост и пятна как у настоящей.
+   **Листы новых растений (367–414).** Это такие же растения, как на листах 25–61: рост в 16 шагов, та же мягкость и тот же размер в клетке, но листья, цветы и урожай у каждого свои. Последний лист каждого этапа другой: сверху урожай крупно, снизу те же растения, но засохшие.
 6. **Кадры движения.** На листах с движением 16 кадров, сетка 4 на 4. Они читаются как текст: слева направо, потом следующий ряд. Соседние кадры отличаются совсем чуть-чуть, как в мультфильме, а рост, голова, цвета и одежда одинаковы во всех шестнадцати.
 7. **Проверяй себя.** Посмотри на готовый лист: рисунков ровно столько, сколько в сетке; фон везде ровный розовый #FF00FF без теней, травы и рамок (игра его вырежет); рисунки не касаются друг друга и краёв; там, где написано «со спины», лица не видно; персонаж нигде не стал крупнее или мельче. Если что-то не так, перерисуй этот лист, но не больше двух раз.
-8. На «лист 17» рисуй лист с этим номером. На «повтори» перерисуй последний лист и учти замечание. На «сделай зиму», «сделай осень», «сделай весну», «сделай одежду» или «сделай птиц» рисуй листы только этого этапа.
+8. На «лист 17» рисуй лист с этим номером. На «повтори» перерисуй последний лист и учти замечание. На «сделай зиму», «сделай осень», «сделай весну», «сделай одежду», «сделай птиц», «сделай зимние растения», «сделай весенние растения», «сделай летние растения», «сделай осенние растения», «сделай травы и овощи», «сделай новые цветы», «сделай сезонные цветы» рисуй листы только этого этапа.
 9. Что должно получиться по цвету, свету, форме и движению, подробно описано в `docs/style-guide.md`. Прочитай его один раз перед началом, если он у тебя есть.
 
 ## Для человека
@@ -26,7 +27,7 @@
 
 Игра сама заметит новые файлы и покажет их. Пока листа нет, она показывает временную картинку. Какие листы приняты, а какие лучше перерисовать, видно на странице игры `/art`.
 
-Листы `01.png` и `02.png` уже готовы: это картинки, которые понравились, день и вечер. Остальные 364 рисуются заново.
+Все листы уже нарисованы.
 
 ### Этапы
 
@@ -43,6 +44,13 @@
 | Одежда: много | 312–326 | 15 | по 24 вида каждой вещи |
 | Одежда: всё | 327–341 | 15 | по 32 вида каждой вещи |
 | Птицы | 342–366 | 25 | голуби, синицы, скворцы и редкие гости для альбома птиц |
+| Зимние растения | 367–372 | 6 | кудрявая капуста, брюссельская капуста, морозник, мандарин, ледяная роза |
+| Весенние растения | 373–377 | 5 | подснежник, нарцисс, ревень, черемша |
+| Летние растения | 378–382 | 5 | василёк, мак, смородина, лаванда |
+| Осенние растения | 383–387 | 5 | репка, хризантема, клюква, озимый чеснок |
+| Травы и овощи | 388–396 | 9 | мята, базилик, укроп, цветная капуста, артишок, физалис, хлопок, ананас |
+| Новые цветы | 397–405 | 9 | одуванчик, пион, ирис, лилия, гортензия, кактус, стрелиция, аленький цветочек |
+| Сезонные цветы | 406–414 | 9 | пуансеттия, цикламен, крокус, незабудка, львиный зев, мальва, астра, георгин |
 
 После любого этапа можно остановиться: игра уже будет работать с тем, что есть.
 
@@ -72,6 +80,13 @@
 | `docs/prompts/20-sheets-312-326.md` (одежда много) | 312–326 | mannequin.png, head.png, 09.png |
 | `docs/prompts/21-sheets-327-341.md` (одежда всё) | 327–341 | mannequin.png, head.png, 09.png |
 | `docs/prompts/22-sheets-342-366.md` (птицы) | 342–366 | 01, 213.png |
+| `docs/prompts/23-sheets-367-372.md` (зимние растения) | 367–372 | 01, 28, 29, 31, 46, 57, 62, 165 |
+| `docs/prompts/24-sheets-373-377.md` (весенние растения) | 373–377 | 01, 42, 60, 62, 165 |
+| `docs/prompts/25-sheets-378-382.md` (летние растения) | 378–382 | 01, 49, 56, 61, 62, 165 |
+| `docs/prompts/26-sheets-383-387.md` (осенние растения) | 383–387 | 01, 25, 40, 51, 57, 62, 165 |
+| `docs/prompts/27-sheets-388-396.md` (травы и овощи) | 388–396 | 01, 28, 37, 45, 50, 54, 56, 62, 165 |
+| `docs/prompts/28-sheets-397-405.md` (новые цветы) | 397–405 | 01, 31, 43, 57, 60, 62, 165 |
+| `docs/prompts/29-sheets-406-414.md` (сезонные цветы) | 406–414 | 01, 29, 43, 46, 56, 57, 60, 61, 62, 165 |
 
 ## Лист 01. Заставка и образец стиля, день
 
@@ -14512,6 +14527,1930 @@ STYLE: soft hand-painted game art that looks like gentle gouache. No outlines an
 LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
 
 CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 367. Зимнее растение: кудрявая капуста, рост в 16 шагов
+
+Файл `367.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `31.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, листья почти ровные | края завиваются |
+| ряд 4 | листья кудрявые | очень кудрявая | первый иней | созрела: кудри в инее |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: curly kale.
+
+PLANT: one and the same curly kale plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. It is a leafy cabbage without a head: never draw a round cabbage ball. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 31.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a tall lush rosette of blue-green leaves on a short thick stalk, the leaf edges are only slightly wavy; 12) the leaf edges begin to curl.
+Row 4: 13) the leaves are curly, the blue-green colour gets deeper; 14) the leaves are ruffled like lace, a fresh light-green heart opens in the middle; 15) the same dense ruffled plant, thin white hoarfrost on some of the curls; 16) fully ripe: a big dense fountain of deeply ruffled blue-green leaves with a bright light-green heart, every curl is edged with clean white hoarfrost.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 368. Зимнее растение: брюссельская капуста, рост в 16 шагов
+
+Файл `368.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `29.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая: стебель и листья | крошечные почки |
+| ряд 4 | кочанчики с треть | наполовину | почти готово | созрела: стебель в кочанчиках |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: Brussels sprouts.
+
+PLANT: one and the same Brussels sprouts plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The plant is one tall straight column, like a small tree. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 29.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: one thick upright pale-green stalk with round blue-green leaves and a crown of leaves on top, nothing else on the stalk; 12) tiny pale buds sit in rows along the stalk, between the leaves.
+Row 4: 13) the buds have become little round sprouts, a third of their size; 14) the sprouts are half of their size, the lower leaves are gone, so that the stalk can be seen; 15) the sprouts are almost full size and sit tightly side by side; 16) fully ripe: the whole stalk is thickly covered from bottom to top with big round bright-green little cabbages, a crown of blue-green leaves on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 369. Зимнее растение: морозник, рост в 16 шагов
+
+Файл `369.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `46.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, маленькие бутоны | бутоны крупнее |
+| ряд 4 | бутоны белеют | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: hellebore, the Christmas rose.
+
+PLANT: one and the same hellebore plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 46.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a low bush of dark green leathery leaves divided into long fingers, small round green buds on short thick stems; 12) the buds are bigger and stand above the leaves.
+Row 4: 13) the buds turn creamy white with pink tips; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush low bush covered with big open snow-white flowers, five round petals with a soft pink blush and a ring of golden stamens in the middle.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 370. Зимнее растение: мандарин, рост в 16 шагов
+
+Файл `370.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `28.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | цветёт |
+| ряд 4 | завязь | мандарины зелёные | желтеют | созрели |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: mandarin shrub.
+
+PLANT: one and the same mandarin shrub plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 28.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a small round mandarin shrub with a short trunk and glossy dark green leaves, small white buds; 12) the same shrub in bloom: many small white star-shaped flowers.
+Row 4: 13) the flowers are gone, tiny dark green fruits have set; 14) the fruits are half of their size and still green; 15) the fruits are almost full size and turn from green to yellow-orange; 16) fully ripe: the same round shrub covered with many big bright orange mandarins, a little flat at the top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 371. Зимнее растение: ледяная роза, рост в 16 шагов
+
+Файл `371.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый куст | бутоны |
+| ряд 4 | лепестки видны | первые розы | почти всё цветёт | расцвела ледяная роза |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: magical ice rose.
+
+PLANT: one and the same magical ice rose plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. It is a plant from a fairy tale: a rose made of ice. The ice is painted opaque, like milky light-blue glass with soft white highlights; nothing is transparent and nothing glows over the background. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a rose bush with silvery blue-green leaves and pale blue stems, small tight buds; 12) fat closed buds, pale blue like ice.
+Row 4: 13) the buds show light-blue petals; 14) the first two roses are half open; 15) most roses are open, white frost lies on the petal edges; 16) fully ripe: a lush bush of big open roses with light-blue petals like polished ice, white frosted edges, a pale lilac heart and a few tiny white sparkles painted on the petals.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 372. Зимние растения: урожай и засохшие
+
+Файл `372.png`, формат 3:2, сетка: 5 в ряд, рядов 2. Верхний ряд: урожай для склада. Нижний: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| ряд 1 | Кудрявая капуста | Брюссельская капуста | Морозник | Мандарин | Ледяная роза |
+| ряд 2 | Кудрявая капуста, засохло | Брюссельская капуста, засохло | Морозник, засохло | Мандарин, засохло | Ледяная роза, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROW 1: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROW 2: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) a bunch of curly kale leaves tied with a string; 2) three fresh green Brussels sprouts; 3) one white hellebore flower with golden stamens and a dark green leaf; 4) two bright orange mandarins with a green leaf; 5) one big light-blue ice rose with frosted petal edges and two silvery leaves.
+Row 2, left to right: 1) curly kale, brown ruffled leaves hang down; 2) a Brussels sprout stalk with a few shrivelled brown sprouts; 3) hellebore, brown flowers hang down; 4) a mandarin shrub with a few wrinkled brown mandarins; 5) a magical ice rose that has lost its magic: pale grey-blue drooping stems, a few dull melted petals.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 10 separate sprites in a strict grid of 5 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Landscape picture, aspect ratio 3:2 (1536x1024).
+```
+
+## Лист 373. Весеннее растение: подснежник, рост в 16 шагов
+
+Файл `373.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, первые стебельки | бутоны |
+| ряд 4 | бутоны склонились | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: snowdrop.
+
+PLANT: one and the same snowdrop plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a dense tuft of narrow bluish-green leaves, the first thin stems with tiny closed buds that point up; 12) white drop-shaped buds, they still point up.
+Row 4: 13) the buds are bigger and bend down; 14) the first few buds open like little bells; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush cushion of many big nodding snow-white snowdrops, each with three long petals and a tiny green mark inside.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 374. Весеннее растение: нарцисс, рост в 16 шагов
+
+Файл `374.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны зелёные | бутоны пожелтели |
+| ряд 4 | бутоны склонились | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: daffodil.
+
+PLANT: one and the same daffodil plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a dense tuft of tall flat blue-green leaves, slim stems with closed green buds; 12) the buds are fat and turn yellow.
+Row 4: 13) the buds bend to the side, the yellow petals begin to part; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a bunch of big open golden-yellow daffodils, six petals around a long ruffled orange-yellow trumpet.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 375. Весеннее растение: ревень, рост в 16 шагов
+
+Файл `375.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `42.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, стебли зелёные | стебли розовеют снизу |
+| ряд 4 | розовые на треть | наполовину | почти готов | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: rhubarb.
+
+PLANT: one and the same rhubarb plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The harvest is the stalks: there are no roots, no bulbs and no fruits. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 42.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: huge wavy round leaves on thick pale green stalks; 12) the stalks show the first pink at the base.
+Row 4: 13) the lower third of the stalks is pink, the stalks get thicker; 14) the stalks are thick and pink up to the middle; 15) the stalks are pink-red almost up to the leaves; 16) fully ripe: many thick shiny ruby-red stalks stand in a fan, clearly visible below the huge wavy green leaves.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 376. Весеннее растение: черемша, рост в 16 шагов
+
+Файл `376.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три свёрнутых ростка | ростки разворачиваются | первые широкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | бутоны крупнее |
+| ряд 4 | бутоны раскрываются | первые цветы | почти вся цветёт | созрела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: wild garlic, ramson.
+
+PLANT: one and the same wild garlic plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny rolled light-green tips close together, just out of the ground; 2) the tips unroll into small pointed leaves; 3) a few short broad pointed leaves; 4) a small tuft of broad pointed leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a lush tuft of broad smooth bright-green leaves with pointed tips, slim stems with pointed pale buds; 12) the buds are bigger, like little white-green lanterns.
+Row 4: 13) the buds open, small white stars peep out; 14) the first two round clusters of white starry flowers are open; 15) most clusters are open; 16) fully ripe: a thick fresh tuft of big broad bright-green leaves and many round clusters of white starry flowers above them.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 377. Весенние растения: урожай и засохшие
+
+Файл `377.png`, формат 3:2, сетка: 4 в ряд, рядов 2. Верхний ряд: урожай для склада. Нижний: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Подснежник | Нарцисс | Ревень | Черемша |
+| ряд 2 | Подснежник, засохло | Нарцисс, засохло | Ревень, засохло | Черемша, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROW 1: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROW 2: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) a little bunch of white snowdrops; 2) one golden-yellow daffodil with an orange trumpet; 3) three thick ruby-red rhubarb stalks tied together; 4) a bunch of broad green wild garlic leaves with one round cluster of white starry flowers.
+Row 2, left to right: 1) snowdrops, limp straw-coloured stems and flowers; 2) daffodils, crumpled brown flowers hang from bent stems; 3) rhubarb, thin brown stalks lie to the sides under torn leaves; 4) wild garlic, limp yellow-brown leaves lie flat.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 8 separate sprites in a strict grid of 4 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Landscape picture, aspect ratio 3:2 (1536x1024).
+```
+
+## Лист 378. Летнее растение: василёк, рост в 16 шагов
+
+Файл `378.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `61.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны | бутоны крупнее |
+| ряд 4 | синие кончики | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: cornflower.
+
+PLANT: one and the same cornflower plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The leaves are thin and narrow, not broad. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 61.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a light airy bush of thin branching stems and narrow grey-green leaves, small green buds; 12) the buds are fat, like tiny cones.
+Row 4: 13) blue tips show from the buds; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush airy bush of many big cornflowers, bright clear blue with fringed petals and a violet heart.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 379. Летнее растение: мак, рост в 16 шагов
+
+Файл `379.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `61.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны висят | бутоны поднялись |
+| ряд 4 | алые щёлочки | первые маки | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: red poppy.
+
+PLANT: one and the same red poppy plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 61.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a bush of soft toothed light-green leaves, thin stems with nodding oval green buds; 12) the buds are bigger and lift up.
+Row 4: 13) the buds split, a line of scarlet shows in each; 14) the first two poppies are half open, the petals are still crumpled; 15) most flowers are open, a few buds are left; 16) fully ripe: a bunch of big open scarlet poppies, wide silky petals thin as paper, a dark violet-brown heart with a light-green seed crown.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 380. Летнее растение: смородина, рост в 16 шагов
+
+Файл `380.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `49.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | цветёт |
+| ряд 4 | завязь | ягоды зелёные | ягоды темнеют | созрела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: blackcurrant bush.
+
+PLANT: one and the same blackcurrant bush plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The currants are smooth separate round berries that hang one below another like beads on a string, never lumpy like blackberries. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 49.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round blackcurrant bush with three-lobed leaves, small hanging strings of buds; 12) the same bush in bloom: short hanging strings of tiny cream-pink bells.
+Row 4: 13) the flowers are gone, hanging strings of tiny green berries have set; 14) the berries are half of their size and still green; 15) the berries are almost full size and turn red-violet; 16) fully ripe: many long hanging strings of big shiny blue-black currants, a soft highlight on every berry.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 381. Летнее растение: лаванда, рост в 16 шагов
+
+Файл `381.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `56.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, колоски зелёные | колоски крупнее |
+| ряд 4 | колоски сиреневеют | первые цветы | почти вся цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: lavender.
+
+PLANT: one and the same lavender plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 56.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round bush of narrow silvery grey-green leaves, thin straight stems with small green spikes; 12) the spikes are longer, with the first hint of violet.
+Row 4: 13) the spikes are pale violet; 14) a third of the spikes is in bloom; 15) most spikes are in bloom; 16) fully ripe: a dense round cushion of many long thick flower spikes in soft bright violet above the silvery leaves.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 382. Летние растения: урожай и засохшие
+
+Файл `382.png`, формат 3:2, сетка: 4 в ряд, рядов 2. Верхний ряд: урожай для склада. Нижний: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Василёк | Мак | Смородина | Лаванда |
+| ряд 2 | Василёк, засохло | Мак, засохло | Смородина, засохло | Лаванда, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROW 1: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROW 2: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) one blue cornflower with fringed petals and a narrow leaf; 2) one big scarlet poppy flower; 3) a hanging string of shiny black currants with a green leaf; 4) a small bunch of violet lavender tied with a cream ribbon.
+Row 2, left to right: 1) cornflowers, pale straw-coloured heads on dry stems; 2) poppies, a few dry round seed heads on bent brown stems; 3) a blackcurrant bush with a few wrinkled berries; 4) a lavender bush with grey-brown spikes.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 8 separate sprites in a strict grid of 4 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Landscape picture, aspect ratio 3:2 (1536x1024).
+```
+
+## Лист 383. Осеннее растение: репка, рост в 16 шагов
+
+Файл `383.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `25.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | листья во всю силу | показалась макушка |
+| ряд 4 | репка с треть | наполовину | почти готова | выросла большая-пребольшая |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: giant turnip.
+
+PLANT: one and the same giant turnip plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. This is the huge turnip from the famous Russian fairy tale: there is always exactly ONE turnip, never two or three. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 25.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a big upright tuft of rough lobed green leaves, nothing at the base; 12) the small pale-yellow top of one single turnip shows at the base.
+Row 4: 13) the one turnip is a third of its size, pale yellow; 14) the turnip is half of its size and lifts the leaves up; 15) the turnip is almost full size, golden yellow; 16) fully ripe: one giant round golden-yellow turnip, shiny and a little flat, wider than the tuft of leaves that sits on its top like a funny hairdo.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 384. Осеннее растение: хризантема, рост в 16 шагов
+
+Файл `384.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | бутоны крупнее |
+| ряд 4 | цвет в бутонах | первые цветы | почти всё цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: chrysanthemum bush.
+
+PLANT: one and the same chrysanthemum bush plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Every flower is a pompon: a dense ball of thin petals that curl inwards, no yellow heart is visible. It must not look like a daisy or a gerbera. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a dense round bush of lobed dark green leaves, many small round green buds; 12) the buds are bigger, like green buttons.
+Row 4: 13) wine-pink petals show in the buds; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush round bush covered with big fluffy wine-pink chrysanthemums, every flower is a dense ball of very many thin petals.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 385. Осеннее растение: клюква, рост в 16 шагов
+
+Файл `385.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `51.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | цветёт |
+| ряд 4 | завязь | ягоды зелёные | ягоды краснеют | созрела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: cranberry shrub.
+
+PLANT: one and the same cranberry shrub plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. It stays low and wide, it creeps along the ground, much lower than a normal bush. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 51.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a low wide cushion of thin arching stems with tiny oval dark green leaves, tiny pink buds; 12) the same low cushion in bloom: tiny pink flowers with petals bent back.
+Row 4: 13) the flowers are gone, tiny pale green berries have set; 14) the berries are half of their size, pale green with a pink cheek; 15) the berries are almost full size and turn red; 16) fully ripe: the low cushion is covered with many big round shiny deep-red cranberries.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 386. Осеннее растение: озимый чеснок, рост в 16 шагов
+
+Файл `386.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `40.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | листья во всю силу | показались макушки |
+| ряд 4 | луковицы с треть | наполовину | почти готов | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: garlic.
+
+PLANT: one and the same garlic plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 40.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a fan of long flat pointed blue-green leaves on straight stems, nothing at the base; 12) the small pale tops of three bulbs show at the base.
+Row 4: 13) the bulbs are a third of their size; 14) the bulbs are half of their size, creamy white; 15) the bulbs are almost full size, the first violet stripes show, the leaf tips turn yellow; 16) fully ripe: three big round creamy-white garlic bulbs with violet stripes at the base, the shape of the cloves can be seen.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 387. Осенние растения: урожай и засохшие
+
+Файл `387.png`, формат 3:2, сетка: 4 в ряд, рядов 2. Верхний ряд: урожай для склада. Нижний: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Репка | Хризантема | Клюква | Озимый чеснок |
+| ряд 2 | Репка, засохло | Хризантема, засохло | Клюква, засохло | Озимый чеснок, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROW 1: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROW 2: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) one big round golden-yellow turnip with a tuft of green leaves; 2) one big fluffy wine-pink chrysanthemum flower; 3) a handful of round deep-red cranberries with two tiny leaves; 4) two creamy-white garlic bulbs with violet stripes.
+Row 2, left to right: 1) a giant turnip, wrinkled and pale brown, its leaves hang down; 2) a chrysanthemum bush with crumpled brown flowers; 3) a low cranberry cushion with a few wrinkled berries; 4) garlic, yellow-brown leaves lie down, grey papery bulbs.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 8 separate sprites in a strict grid of 4 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Landscape picture, aspect ratio 3:2 (1536x1024).
+```
+
+## Лист 388. Растение: мята, рост в 16 шагов
+
+Файл `388.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `50.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, только листья | молодые верхушки |
+| ряд 4 | крошечные бутоны | первые колоски | почти вся цветёт | созрела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: mint.
+
+PLANT: one and the same mint plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The leaves are the harvest: they stay big, crisp and bright green, the little flowers are only a decoration. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 50.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a dense round tuft of straight stems with pairs of bright fresh-green toothed leaves, no flowers; 12) the tips of the stems get fresh light-green young leaves.
+Row 4: 13) tiny pale buds sit on top of a few stems; 14) the first small fluffy pale-lilac flower spikes; 15) most stems carry a small pale-lilac spike; 16) fully ripe: a lush cushion of big bright-green toothed leaves with clear veins and many small fluffy pale-lilac flower spikes on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 389. Растение: базилик, рост в 16 шагов
+
+Файл `389.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `45.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, только листья | верхушки растут |
+| ряд 4 | бутоны | первые цветы | почти весь цветёт | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: purple basil.
+
+PLANT: one and the same purple basil plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Only the first sprouts are green: from step 3 on the leaves are deep aubergine violet with a green shine, never pink. The leaves are the harvest. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 45.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round bush of big smooth spoon-shaped shiny leaves, no flowers; 12) the tips of the stems grow longer, with young lighter leaves.
+Row 4: 13) short spikes with tiny green buds rise from the tips; 14) the first tiny white flowers open on the spikes; 15) most spikes carry tiny white flowers, the leaves are bigger and shinier; 16) fully ripe: a lush round bush of very big smooth shiny leaves with a few spikes of tiny white flowers on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 390. Растение: укроп, рост в 16 шагов
+
+Файл `390.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `56.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, пышный | стебли вытянулись |
+| ряд 4 | зонтики раскрываются | первые жёлтые зонтики | почти весь цветёт | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: dill.
+
+PLANT: one and the same dill plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Paint the feathery leaves as soft fluffy bunches, not as single hairs. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 56.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a tall airy bush of feathery blue-green leaves on several slim stems, no flowers; 12) the stems are taller, with small closed green umbrellas of buds at the tips.
+Row 4: 13) the umbrellas open, they are pale green; 14) the first umbrellas turn yellow; 15) most umbrellas are yellow; 16) fully ripe: a tall lush feathery bush with many round flat golden-yellow flower umbrellas on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 391. Растение: цветная капуста, рост в 16 шагов
+
+Файл `391.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `37.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | листья во всю силу | показалась головка |
+| ряд 4 | головка с треть | наполовину | почти готова | созрела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: cauliflower.
+
+PLANT: one and the same cauliflower plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 37.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a big rosette of broad blue-green leaves, the heart is still closed; 12) a small creamy-white head shows deep between the leaves.
+Row 4: 13) the white head is a third of its size; 14) the head is half of its size, the leaves open wider; 15) the head is almost full size, dense and creamy white; 16) fully ripe: one big dense round head of creamy-white curls like a cloud, framed by a ring of broad blue-green leaves.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 392. Растение: артишок, рост в 16 шагов
+
+Файл `392.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `45.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, только листья | маленькие бутоны |
+| ряд 4 | бутоны с треть | наполовину | почти готов | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: artichoke.
+
+PLANT: one and the same artichoke plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 45.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a wide fountain of long deeply toothed silvery-green leaves, no buds; 12) thick stems rise from the middle with small tight green buds.
+Row 4: 13) the buds are a third of their size, covered with green scales; 14) the buds are half of their size and round; 15) the buds are almost full size, the tips of the scales turn violet; 16) fully ripe: several big round artichokes of thick overlapping green scales with violet tips stand on strong stems above the silvery leaves.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 393. Растение: физалис, рост в 16 шагов
+
+Файл `393.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `28.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | цветёт |
+| ряд 4 | зелёные фонарики | фонарики растут | желтеют | созрел: полный куст фонариков |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: physalis, also called Chinese lantern.
+
+PLANT: one and the same physalis plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The lanterns are closed papery husks with a pointed tip, painted matt orange. They do not glow. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 28.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a bushy plant with soft heart-shaped green leaves, tiny cream buds; 12) the same bush in bloom: small cream-white star-shaped flowers.
+Row 4: 13) the flowers are gone, small green paper lanterns hang under the leaves; 14) the lanterns are bigger and light green; 15) the lanterns are almost full size and turn yellow-orange; 16) fully ripe: many big bright orange paper lanterns with soft ribs hang all over the bush.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 394. Растение: хлопок, рост в 16 шагов
+
+Файл `394.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `28.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | цветёт |
+| ряд 4 | зелёные коробочки | коробочки выросли | раскрываются | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: cotton.
+
+PLANT: one and the same cotton plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The cotton balls have a clean soft rounded edge, like small solid clouds: no loose hairs, nothing half-transparent. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 28.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a bushy plant with three-lobed green leaves on reddish stems, small green buds; 12) the same plant in bloom: big pale-yellow cup-shaped flowers.
+Row 4: 13) the flowers are gone, small green egg-shaped bolls have set; 14) the bolls are full size and turn brown; 15) the first bolls burst, white fluff peeps out; 16) fully ripe: the whole plant is covered with big fluffy snow-white cotton balls like little clouds.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 395. Растение: ананас, рост в 16 шагов
+
+Файл `395.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `54.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | листья во всю силу | цветёт |
+| ряд 4 | завязь | ананас наполовину | желтеет | созрел |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: pineapple.
+
+PLANT: one and the same pineapple plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. There is always exactly ONE pineapple. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 54.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a wide rosette of long stiff pointed grey-green leaves, the heart is reddish, no fruit; 12) a small red cone with tiny violet flowers sits in the heart on a short stem.
+Row 4: 13) the cone has become a small green pineapple with a tiny tuft of leaves on top; 14) the pineapple is half of its size, dark green with clear scales; 15) the pineapple is almost full size, its lower half is yellow; 16) fully ripe: one big golden-orange pineapple with a crown of green leaves stands upright in the middle of the rosette.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 396. Травы и овощи: урожай и засохшие
+
+Файл `396.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Два верхних ряда: урожай для склада. Два нижних: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Мята | Базилик | Укроп | Цветная капуста |
+| ряд 2 | Артишок | Физалис | Хлопок | Ананас |
+| ряд 3 | Мята, засохло | Базилик, засохло | Укроп, засохло | Цветная капуста, засохло |
+| ряд 4 | Артишок, засохло | Физалис, засохло | Хлопок, засохло | Ананас, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROWS 1 and 2: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROWS 3 and 4: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) a bunch of fresh mint sprigs tied with a string; 2) a bunch of purple basil leaves tied with a string; 3) a bunch of fresh feathery dill with one small yellow umbrella, tied with a string; 4) one fresh cauliflower: a creamy-white head in a ring of short green leaves.
+Row 2, left to right: 1) one big green artichoke with violet tips; 2) two orange physalis lanterns, one of them open with a round golden berry inside; 3) a branch with two big fluffy white cotton balls; 4) one golden pineapple with a green crown.
+Row 3, left to right: 1) mint, curled grey-brown leaves on bent stems; 2) purple basil, crumpled brown leaves hang down; 3) dill, dry brown stems with empty umbrellas; 4) cauliflower, limp yellow-brown leaves around a shrunken brown head.
+Row 4, left to right: 1) an artichoke plant with brown drooping leaves and dry brown heads; 2) a physalis bush with pale torn lanterns; 3) a cotton plant with bare brown stems and flat dirty-grey tufts; 4) a pineapple plant, a limp brown rosette with a small shrivelled fruit in the middle.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 397. Растение: одуванчик, рост в 16 шагов
+
+Файл `397.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `43.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | бутоны | первые жёлтые |
+| ряд 4 | весь жёлтый | закрылся | первые пушистые шары | созрел: пушистые шары |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: dandelion.
+
+PLANT: one and the same dandelion plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The fluff balls are painted as solid soft white globes with a clean round edge and a fine star pattern inside: nothing is transparent, no seeds fly away. The harvest is the white fluff of step 16. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 43.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a low rosette of long jagged green leaves, several closed round green buds on short stems; 12) the first two buds are open, fluffy and sunny yellow.
+Row 4: 13) the plant is covered with big fluffy sunny-yellow flowers; 14) the flowers have closed again, a little white fluff peeps out of their tips; 15) half of the heads have become round white fluff balls; 16) fully ripe: many big perfectly round white fluff balls on straight stems and two late yellow flowers between them.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 398. Растение: пион, рост в 16 шагов
+
+Файл `398.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, тугие бутоны | бутоны розовеют |
+| ряд 4 | бутоны раскрываются | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: peony.
+
+PLANT: one and the same peony plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The pink is always pale and warm like powder, never a bright pink. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round bush of dark green divided leaves, big tight round buds like green marbles; 12) the buds are fat and show pale pink stripes.
+Row 4: 13) the outer petals of the buds open; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush round bush with many huge ball-shaped flowers of countless soft ruffled petals, pale powder pink outside and creamy in the middle.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 399. Растение: ирис, рост в 16 шагов
+
+Файл `399.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны | бутоны синеют |
+| ряд 4 | бутоны раскрываются | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: iris.
+
+PLANT: one and the same iris plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a fan of flat sword-shaped blue-green leaves, straight stems with slim pointed green buds; 12) the buds show blue-violet tips.
+Row 4: 13) the buds unroll, the first petals hang down; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a bunch of big open irises: three petals stand up, three hang down like velvet tongues, blue-violet with a golden-yellow stripe.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 400. Растение: лилия, рост в 16 шагов
+
+Файл `400.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны зелёные | бутоны вытянулись |
+| ряд 4 | бутоны раскрываются | первые цветы | почти всё цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: lily.
+
+PLANT: one and the same lily plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: several straight stems densely covered with narrow shiny green leaves, long closed green buds on top; 12) the buds are long, fat and pale orange.
+Row 4: 13) the tips of the buds split open; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a bunch of huge star-shaped lilies, soft apricot-orange with small brown freckles, the petals are bent back, long stamens with brown tips.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 401. Растение: гортензия, рост в 16 шагов
+
+Файл `401.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | шапки растут |
+| ряд 4 | шапки голубеют | первые шапки | почти вся цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: hydrangea.
+
+PLANT: one and the same hydrangea plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round bush of big oval toothed green leaves, flat clusters of tiny green buds; 12) the clusters are bigger, round and greenish-white.
+Row 4: 13) the clusters turn pale blue at the edge; 14) the first two big round flower heads are light blue; 15) most flower heads are open and round; 16) fully ripe: a lush bush covered with huge round balls of many small four-petalled flowers, sky blue with a touch of lilac.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 402. Растение: кактус, рост в 16 шагов
+
+Файл `402.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `31.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | зелёная горошина | шарик подрос | маленький кактус | первые колючки |
+| ряд 2 | молодой кактус | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослый | взрослый | бутоны |
+| ряд 4 | бутоны крупнее | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: round cactus.
+
+PLANT: one and the same round cactus plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. It has no leaves at all. The spines are short, soft and painted inside the shape, so that the silhouette stays round and smooth. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 31.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) one tiny green ball like a pea, just out of the ground; 2) the ball is twice as big, with the first soft cream dots; 3) a small round cactus with a few soft ribs; 4) the ribs are clear, short cream-coloured spines sit on them like neat little stars.
+Row 2: 5) a young round cactus, about a quarter of the final size; 6) a little bigger, more ribs; 7) almost half of the final size, a tiny baby cactus shows at its side; 8) more than half of the final size, the baby cactus is bigger.
+Row 3: 9) three quarters of the final size, a second baby cactus on the other side; 10) almost full-grown, no buds; 11) full-grown: one big round cactus with soft ribs and two baby cactuses at its sides, no buds; 12) a ring of small woolly buds sits on the top.
+Row 4: 13) the buds are long and coral-coloured; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: the big round cactus wears a crown of large open coral-peach flowers with yellow hearts, each baby cactus has one flower.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 403. Растение: стрелиция, рост в 16 шагов
+
+Файл `403.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три свёрнутых ростка | ростки разворачиваются | первые широкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | клювики выросли |
+| ряд 4 | показался хохолок | первые цветы | почти вся цветёт | расцвела: райские птицы |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: strelitzia, the bird of paradise flower.
+
+PLANT: one and the same strelitzia plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. They are flowers, not real birds: no eyes and no feathers. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny rolled light-green tips close together, just out of the ground; 2) the tips unroll into small pointed leaves; 3) a few short broad pointed leaves; 4) a small tuft of broad pointed leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a fan of big upright paddle-shaped grey-green leaves on long stalks, closed green flower beaks on stems between them; 12) the beaks are longer, pointed, turned to the side, with a red edge.
+Row 4: 13) a first orange petal peeps out of each beak; 14) the first two flowers have spread their orange crests; 15) most flowers have spread their crests; 16) fully ripe: a fan of leaves with several big flowers that look like the heads of exotic birds: a green-red beak, a bright orange crest and a blue tongue.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 404. Растение: аленький цветочек, рост в 16 шагов
+
+Файл `404.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, один бутон | бутон покраснел |
+| ряд 4 | бутон алый | раскрывается | почти раскрылся | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: Scarlet Flower, the magical flower from an old Russian fairy tale.
+
+PLANT: one and the same Scarlet Flower plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. It is a plant from a fairy tale: there is always ONE big flower. Its magic is shown only by the golden edges and veins: no glow and no sparkles around it. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a graceful plant with curved velvety dark green leaves with golden veins and one closed green bud on a strong stem in the middle; 12) the bud is fat and shows a scarlet stripe.
+Row 4: 13) the bud is big and all scarlet, the tips of its petals part; 14) the flower is a quarter open; 15) the flower is half open, golden stamens can be seen; 16) fully ripe: one huge open scarlet flower like a bowl of silky petals with golden edges and a golden heart, two small scarlet buds at its sides.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 405. Новые цветы: урожай и засохшие
+
+Файл `405.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Два верхних ряда: урожай для склада. Два нижних: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Одуванчик | Пион | Ирис | Лилия |
+| ряд 2 | Гортензия | Кактус | Стрелиция | Аленький цветочек |
+| ряд 3 | Одуванчик, засохло | Пион, засохло | Ирис, засохло | Лилия, засохло |
+| ряд 4 | Гортензия, засохло | Кактус, засохло | Стрелиция, засохло | Аленький цветочек, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROWS 1 and 2: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROWS 3 and 4: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) one round white dandelion clock next to one yellow dandelion flower; 2) one huge pale-pink peony flower with two leaves; 3) one blue-violet iris flower with a golden stripe; 4) one big apricot-orange lily flower with freckles.
+Row 2, left to right: 1) one big round sky-blue hydrangea flower head with two leaves; 2) a small round cactus with one coral flower on top, without a pot; 3) one strelitzia flower with an orange crest and a blue tongue; 4) one big open scarlet fairy-tale flower with golden petal edges.
+Row 3, left to right: 1) a dandelion with flat brown leaves and bare stems, the fluff is gone; 2) a peony bush with brown crumpled flower balls; 3) irises, brown bent leaves and shrivelled flowers; 4) lilies, brown stems with hanging withered petals.
+Row 4, left to right: 1) a hydrangea bush with brown papery flower balls; 2) a cactus, shrunken, wrinkled and yellow-brown, leaning to one side; 3) a strelitzia with torn brown leaves and drooping grey flowers; 4) the Scarlet Flower that has lost its magic: a bent brown stem with hanging grey-red petals.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 406. Зимнее растение: пуансеттия, рост в 16 шагов
+
+Файл `406.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `57.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, вся зелёная | верхние листья краснеют по краю |
+| ряд 4 | первая красная звезда | две звезды | почти вся красная | созрела: рождественские звёзды |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: poinsettia, the Christmas star.
+
+PLANT: one and the same poinsettia plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The red stars are leaves, not round flowers. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 57.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a bush of big pointed dark green leaves, tiny yellow-green beads in the middle of the top leaves; 12) the top leaves get a red edge.
+Row 4: 13) one star of top leaves is red; 14) two stars of red leaves; 15) most of the top leaves have become red stars; 16) fully ripe: a lush bush covered with big bright red stars of pointed velvet leaves with tiny yellow beads in the middle, dark green leaves below.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 407. Зимнее растение: цикламен, рост в 16 шагов
+
+Файл `407.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `46.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны | бутоны крупнее |
+| ряд 4 | бутоны порозовели | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: cyclamen.
+
+PLANT: one and the same cyclamen plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 46.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a low mound of heart-shaped dark green leaves with a silver pattern, thin stems with nodding pointed buds; 12) the buds are bigger, twisted like little candles.
+Row 4: 13) the buds turn pale coral; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: many flowers stand above the silvery leaves like a flock of butterflies: soft coral-peach petals bent straight up, white at the tips.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 408. Весеннее растение: крокус, рост в 16 шагов
+
+Файл `408.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `60.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три острых ростка | ростки вытянулись | первые узкие листья | маленький пучок |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны | бутоны крупнее |
+| ряд 4 | бутоны лиловые | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: crocus.
+
+PLANT: one and the same crocus plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 60.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny pointed green tips close together, just out of the ground; 2) the tips are twice as tall and begin to part into narrow leaves; 3) a few short narrow upright leaves; 4) a small tuft of narrow leaves.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a low tuft of thin dark green leaves with a white stripe, slim pale buds close to the ground; 12) the buds are taller and pale lilac.
+Row 4: 13) the buds are fat, violet with darker stripes; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a dense low bunch of big open cup-shaped violet crocuses with soft stripes and bright orange hearts.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 409. Весеннее растение: незабудка, рост в 16 шагов
+
+Файл `409.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `46.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | бутоны голубеют |
+| ряд 4 | первые голубые цветы | цветёт на треть | почти вся цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: forget-me-not.
+
+PLANT: one and the same forget-me-not plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw the flowers bigger than in nature, so that they can be seen from afar. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 46.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a soft cushion of small oval light-green leaves, curled sprays of tiny pale buds; 12) the sprays uncurl, the buds are bigger and pale blue.
+Row 4: 13) a few sky-blue flowers are open; 14) a third of the flowers is open; 15) most flowers are open; 16) fully ripe: a dense round cushion covered with many round sky-blue five-petalled flowers with yellow hearts, like a little blue cloud.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 410. Летнее растение: львиный зев, рост в 16 шагов
+
+Файл `410.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `56.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, зелёные колосья | бутоны желтеют |
+| ряд 4 | первые цветы снизу | раскрылся наполовину | почти весь цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: snapdragon.
+
+PLANT: one and the same snapdragon plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. They are flowers: no animal faces, no eyes. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 56.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a bush of narrow green leaves with several upright spikes of small green buds; 12) the lower buds are fat and pale yellow.
+Row 4: 13) the first flowers open at the bottom of the spikes; 14) the spikes are in bloom up to the middle; 15) the spikes are in bloom almost to the tips; 16) fully ripe: a lush bunch of thick tall spikes full of puffy two-lipped flowers, sunny yellow with peach-coloured lips.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 411. Летнее растение: мальва, рост в 16 шагов
+
+Файл `411.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `29.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | бутоны крупнее |
+| ряд 4 | первый цветок | цветёт до половины | почти вся цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: hollyhock, a tall garden mallow.
+
+PLANT: one and the same hollyhock plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. The plant is one tall straight column. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 29.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: one tall straight stem with big round lobed green leaves at the bottom and a column of round green buds above; 12) the buds are fat, the lowest show a peach-coloured tip.
+Row 4: 13) the lowest flower is open; 14) the stem is in bloom up to the middle; 15) the stem is in bloom almost to the top; 16) fully ripe: a tall stem covered from bottom to top with big round ruffled flowers, soft peach-pink with a cream heart, a few buds at the very top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 412. Осеннее растение: астра, рост в 16 шагов
+
+Файл `412.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `43.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослая, бутоны | бутоны крупнее |
+| ряд 4 | лепестки видны | первые цветы | почти всё цветёт | расцвела |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: aster.
+
+PLANT: one and the same aster plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 43.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a round bush of narrow dark green leaves, many small green buds; 12) the buds are bigger, with a lilac-blue tip.
+Row 4: 13) thin lilac-blue petals show in the buds; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a lush round bush covered with big asters: very many thin lilac-blue petals like rays around a golden-yellow heart.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 413. Осеннее растение: георгин, рост в 16 шагов
+
+Файл `413.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Читается как текст: от ростка в левом верхнем углу до урожая в правом нижнем.
+
+Образцы: приложи `01.png`, `61.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | три ростка | первые листики | ростки сомкнулись | маленький кустик |
+| ряд 2 | четверть роста | чуть больше | почти половина | больше половины |
+| ряд 3 | три четверти | почти взрослое | взрослый, бутоны | бутоны крупнее |
+| ряд 4 | бутоны раскрываются | первые цветы | почти всё цветёт | расцвёл |
+
+Промпт:
+
+```text
+Game sprite sheet: 16 growth steps of one farm plant: dahlia.
+
+PLANT: one and the same dahlia plant grows from sprouts to the harvest, read like text: left to right, then the next row. Every step is only a little bigger and fuller than the one before, without jumps. From step 5 on it is one lush plant that grows from a single spot and keeps the same shape. The ripe harvest of step 16 is big, bright and easy to see from afar; before step 12 there is no harvest at all. Draw every step large in its cell, even the small sprouts: the game sets the final size. Draw only the plant: no soil, no pot, no ground.
+
+REFERENCE: the attached picture 61.png is the same kind of sheet for another plant. Take its brushwork, softness, light, grid and the way the plant grows, but draw the new plant described here with its own leaves and colours.
+
+STEPS:
+Row 1: 1) three tiny sprouts close together, just out of the ground; 2) the sprouts have two small round leaves each; 3) the sprouts have their first real leaves and touch each other; 4) they have grown into one small leafy seedling.
+Row 2: 5) a young plant, about a quarter of the final size; 6) a little bigger, more leaves; 7) almost half of the final size, only leaves; 8) more than half of the final size, fresh dense leaves.
+Row 3: 9) three quarters of the final size; 10) almost full-grown, only leaves, no harvest; 11) full-grown: a tall bush of broad dark green leaves on thick stems, round green buds; 12) the buds are fat and show a dark orange tip.
+Row 4: 13) the first petals open; 14) the first two flowers are half open; 15) most flowers are open, a few buds are left; 16) fully ripe: a tall bush with several huge round flowers, their broad petals are set in perfect rings like a honeycomb, deep orange-red with golden tips.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 414. Сезонные цветы: урожай и засохшие
+
+Файл `414.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Два верхних ряда: урожай для склада. Два нижних: те же растения, которые не успели собрать.
+
+Образцы: приложи `01.png`, `165.png`, `62.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Пуансеттия | Цикламен | Крокус | Незабудка |
+| ряд 2 | Львиный зев | Мальва | Астра | Георгин |
+| ряд 3 | Пуансеттия, засохло | Цикламен, засохло | Крокус, засохло | Незабудка, засохло |
+| ряд 4 | Львиный зев, засохло | Мальва, засохло | Астра, засохло | Георгин, засохло |
+
+Промпт:
+
+```text
+Game sprite sheet: farm products and dried-up farm plants.
+
+ROWS 1 and 2: icons of farm products. Every icon is one fresh product seen from the front and slightly from above, big, simple and clearly readable at 40 pixels; all icons have the same visual size. ROWS 3 and 4: the plants that give these products, but they were not harvested in time: dead and dried up, drooping, brown and straw-coloured, with a few shrivelled remains of the harvest. Sad but still cute. Every plant grows from a single spot. Draw only the plant: no soil, no pot, no ground.
+
+CONTENTS:
+Row 1, left to right: 1) one big red poinsettia star with a green leaf; 2) one coral-peach cyclamen flower and one heart-shaped leaf with a silver pattern; 3) one violet crocus flower with an orange heart; 4) a little bunch of sky-blue forget-me-nots with yellow hearts.
+Row 2, left to right: 1) one spike of yellow and peach snapdragon flowers; 2) one big round peach-pink mallow flower; 3) one big lilac-blue aster flower with a golden heart; 4) one huge orange-red dahlia flower with golden petal tips.
+Row 3, left to right: 1) a poinsettia with bare stems and a few curled brown leaves; 2) a cyclamen with limp yellow leaves and brown hanging flowers; 3) crocuses, thin straw-coloured leaves and collapsed brown flowers; 4) forget-me-nots, a flat brown cushion with grey stems.
+Row 4, left to right: 1) snapdragons, brown spikes with dry round seed cases; 2) a hollyhock, one tall bent brown stem with dry leaves; 3) an aster bush with brown shaggy flowers; 4) a dahlia bush with dark brown leaves and hanging brown flowers.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
 
 SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
 

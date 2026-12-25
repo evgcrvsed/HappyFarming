@@ -27,6 +27,8 @@ export interface Face {
   cuts(): void;
   label(text: string | null, x?: number, y?: number): void;
   busy(): boolean;
+  readonly popped: boolean;
+  shut(): void;
   petted(): void;
   chat: { isOpen: boolean; open(): void; close(): void; rest(): void };
 }
@@ -36,7 +38,9 @@ type Mode = 'maybe' | 'pan' | 'brush' | 'frame' | 'ghost' | 'pinch' | 'tip' | 'n
 export class Play {
   w: World; g: Game; sim: Sim; ui: Face;
   tool: Tool = 'hand';
-  crop: string | null = null;
+  private seed: string | null = null;
+  /** Семена в руках. Если это сезонное растение, а сезон кончился, рука уже пуста. */
+  get crop() { return this.seed && this.g.timely(this.seed) ? this.seed : null; }
   only: string | null = null;                                // серпом срезаем только этот вид, null - всё подряд
   rig: Rig['kind'] = 'dig';
   thing: { kind: Thing; id: string; from: 'shop' | 'store' } | null = null;
@@ -63,7 +67,7 @@ export class Play {
   set(tool: Tool, o: { crop?: string; only?: string | null; rig?: Rig['kind']; thing?: Play['thing'] } = {}) {
     if (this.moving) this.putBack();
     this.tool = tool; this.thing = o.thing ?? null; this.rot = 0; this.ghostAt = null; this.eye = null;
-    if (o.crop) this.crop = o.crop;
+    if (o.crop) this.seed = o.crop;
     this.only = tool === 'cut' ? o.only ?? null : null;
     if (o.rig) this.rig = o.rig;
     if (tool === 'place' || tool === 'move' || tool === 'remove' || tool === 'tractor') this.frameOn = false;
@@ -519,6 +523,7 @@ export class Play {
   private key(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' && this.ui.chat.isOpen && !this.ui.busy()) { this.ui.chat.close(); return; }
+    if (e.code === 'Escape' && this.ui.popped) { this.ui.shut(); return; }
     if (e.code === 'Escape') { if (!this.ui.busy() && !this.cancel()) { if (this.sim.jobs.length || this.sim.rigLeft) { this.sim.stopAll(); this.sound('cancel'); } } return; }
     if (this.ui.busy()) return;
     if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); return; }

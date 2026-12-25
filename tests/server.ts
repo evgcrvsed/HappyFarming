@@ -122,6 +122,12 @@ ok('влезает в прощальный запрос', text.length < 60000, t
   const back = o7.state; back.level = 9; back.opts.speed = 600; await a.post('save', { lease: o7.lease, seq: 1, state: back, grown: o7.now });
   ok('на девятом час за минуту, что бы страница ни прислала', (await a.post('open')).d.state.opts.speed === 60);
 }
+// растения, которые сажают только в своё время года, хранятся как все остальные
+{
+  const o8 = (await a.post('open')).d, f = Farm.load(o8.state.farm), q = f.objs[0]; f.remove(q); f.plot(q.x, q.y, 'crop', 'ice_rose', .1); o8.state.farm = f.dump(); o8.state.items.kale = 3;
+  const sv = await a.post('save', { lease: o8.lease, seq: 1, state: o8.state, grown: o8.now }), o9 = (await a.post('open')).d;
+  ok('сезонные растения сохраняются', sv.code === 200 && o9.state.items.kale === 3 && o9.state.farm.objs.some((x: unknown[]) => x[1] === 'ice_rose' && x[2] === q.x), sv);
+}
 ok('выход', (await a.post('logout')).code === 200 && (await a.get('me')).d.login === undefined);
 
 // перебор пароля

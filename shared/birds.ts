@@ -1,7 +1,7 @@
 // Птицы, которые прилетают на ферму: когда, как часто, как себя ведут и что написано в альбоме. Картинки описаны в art/birds.py.
 // Кто прилетит, зависит только от общих часов и места, поэтому хозяин и гости видят одну и ту же птицу.
+import { SEASONS, type Season } from './season.ts';
 
-export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 /** 0 обычная, 1 нечастая, 2 редкая, 3 очень редкая. */
 export type Rare = 0 | 1 | 2 | 3;
 export const RARE = ['обычная', 'нечастая', 'редкая', 'очень редкая'] as const;
@@ -87,7 +87,6 @@ export const BIRDS: Record<string, Bird> = {
 };
 export const FLOCKS = Object.keys(BIRDS);
 
-const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 /** Сколько прилётов из тысячи приходится на очень редких, редких и нечастых. Прилетают примерно раз в двадцать секунд. */
 const OFTEN = [1.4, 8, 75];
 export const inSeason = (b: Bird, s: string) => b.when[SEASONS.indexOf(s as Season)] ?? 0;
