@@ -292,6 +292,8 @@ const server = createServer(async (req, res) => {
   }
 });
 const artKeep: string[] = [];
+// Соединения живут две минуты тишины, а не пять секунд: иначе почти каждое сообщение и каждый ход начинались бы с нового рукопожатия, и на далёком сервере ответ шёл бы вдвое дольше
+server.keepAliveTimeout = 120_000;
 
 server.listen(PORT);
 await Promise.all([db.init(), loadDist(), auth.hashPassword('несуществующий игрок').then(h => { DUMMY = h; })]);

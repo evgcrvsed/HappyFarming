@@ -2,6 +2,7 @@
 import { Assets, Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
 import { Closet } from './closet.ts';
 import { h, wait, weak } from './dom.ts';
+import { heavy, LOADS } from './net.ts';
 
 type Rect = [number, number, number, number];
 /** s - размер в игре, o - точка опоры от левого верхнего угла, f - место в атласе, p - место в превью; остальное есть не у всех. */
@@ -150,7 +151,7 @@ export class Art {
     this.pump();
   }
   private pump() {
-    while (this.running < 6 && this.line.length) {
+    while (this.running < LOADS && this.line.length) {
       const p = this.line.shift()!;
       p.state = 'load';
       this.running++;
@@ -159,7 +160,7 @@ export class Art {
     }
   }
   private async load(p: Page) {
-    const t = await Assets.load<Texture>({ src: '/art/' + p.file, data: { autoGenerateMipmaps: true, scaleMode: 'linear' } });
+    const t = await heavy(() => Assets.load<Texture>({ src: '/art/' + p.file, data: { autoGenerateMipmaps: true, scaleMode: 'linear' } }));
     p.src = t.source; p.state = 'ready'; p.used = performance.now();
     this.done++;
     for (const pic of [...p.live]) pic.arrive();
@@ -180,13 +181,15 @@ export class Art {
       this.pages.delete(p.file);
     }
   }
-  /** Докачивает остальное в кэш браузера, когда всё нужное уже на экране. */
+  /** Докачивает остальное в кэш браузера, когда всё нужное уже на экране. Между картинками отдыхает столько же, сколько качал: на медленной связи сообщения не должны стоять в очереди за картинками. */
   async prefetch() {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     for (const f of this.man.pages.map(p => p[this.own === 'hi' ? 0 : 1])) {
       if (this.skip(f) || this.pages.get(f)?.state === 'ready') continue;
       while (this.running || document.hidden) await new Promise(r => setTimeout(r, 700));
-      try { await (await fetch('/art/' + f, { priority: 'low' } as RequestInit)).arrayBuffer(); } catch { return; }
+      const t = performance.now();
+      try { await heavy(async () => (await fetch('/art/' + f, { priority: 'low' } as RequestInit)).arrayBuffer()); } catch { return; }
+      await wait(Math.min(5000, performance.now() - t));
     }
   }
   image(k: string) { const i = this.man.images[k]; return i ? '/art/' + i[0] : ''; }
@@ -269,7 +272,7 @@ export class Pic extends Sprite {
 const loaded = new Map<string, Promise<void>>();
 function ready(url: string): Promise<void> {
   let p = loaded.get(url);
-  if (!p) { p = new Promise(ok => { const i = new Image(); i.onload = () => ok(); i.onerror = () => { loaded.delete(url); }; i.src = url; }); loaded.set(url, p); }
+  if (!p) { p = new Promise(ok => { heavy(() => new Promise<void>(end => { const i = new Image(); i.onload = () => { ok(); end(); }; i.onerror = () => { loaded.delete(url); end(); }; i.src = url; })); }); loaded.set(url, p); }
   return p;
 }
 const done = new Set<string>();

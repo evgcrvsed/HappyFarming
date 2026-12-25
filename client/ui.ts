@@ -92,7 +92,7 @@ export class Ui implements Face {
     e.menu = h('nav', { class: 'menu' }, MENU.map(([w, label, pic]) => { const b = this.round(pic || svg(PAD, 40, 40), label, go(w), 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, h('span', {}, label), b); }));
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
     e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
-    e.play = this.round(svg(PAD, 40, 40), 'Вернуться в игру', go('games'), 'big playing');
+    e.play = this.round(svg(PAD, 40, 40), 'Вернуться в игру', go('games'), 'big playing'); e.play.append(h('b', { class: 'badge' }, '!'));
     e.menuV = this.badge('all', this.round(svg(BARS, 34, 40), 'Меню', () => this.flip(this.more), 'big menu-v'));             // в гостях нижней панели нет, а окна нужны и там
     e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small hider', 24)));
 
@@ -434,7 +434,7 @@ export class Ui implements Face {
     // сколько грядок ждёт инструмента. Весь вид срезан, и серп больше не нужен
     const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost].join();
     if (play.tool === 'cut' && !play.grown(play.only).length) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
-    e.play.hidden = !this.app.games.table || this.win.isOpen;                    // игра идёт, а окно закрыто: сюда можно вернуться
+    e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.turn || !!this.app.games.plea);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - в шахматах ждут тебя
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;

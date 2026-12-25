@@ -18,7 +18,7 @@ export const SEND = '<path d="M3.5 11.2 20 3.6c.6-.3 1.2.3.9.9l-7.6 16.5c-.3.6-1
 export const CHAT = '<path d="M20 5C10.6 5 3.6 10.9 3.6 18.3c0 4.3 2.3 8 6 10.4-.1 2.5-1.2 4.8-3.2 6.7 4 0 7.4-1.3 9.9-3.7 1.2.2 2.4.3 3.7.3 9.4 0 16.4-6 16.4-13.5S29.4 5 20 5z" fill="#ffe9c9" stroke="#a9683a" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.2 13.5C10.3 10 14.7 8 20 8" fill="none" stroke="#fffaf0" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.6" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="20" cy="18.7" r="2.5" fill="#d9774f"/><circle cx="27.4" cy="18.7" r="2.5" fill="#d9774f"/>';
 
 interface Cloud { el: HTMLElement; k: () => Walker | undefined; up: number; till: number; w: number; h: number }
-interface Mine { key: string; text: string; bad: string; here?: string }
+interface Mine { key: string; text: string; at: number; bad: string; here?: string }
 /** all - слышат все на сервере, near - только те, кто сейчас на той же ферме. */
 type Kind = 'all' | 'near';
 /** Один разговор. seen - последнее прочитанное, mine - мои слова, которые ещё не дошли до сервера, draft - недописанное. */
@@ -159,7 +159,7 @@ export class Chat {
       if (shown.length < 2) this.draw(); else this.lines.append(...this.row(m, shown.at(-2)));
       if (this.low || me) this.down();
     }
-    const near = this.speak(m.who, m.text);
+    const near = i >= 0 || this.speak(m.who, m.text);                    // свои слова над головой уже есть: они появились, как только их отправили
     if (!me) { if (!this.isOpen && !near) this.peek(m); app.snd.play('notify', this.isOpen ? .35 : .6); }
     this.mark();
   }
@@ -199,8 +199,8 @@ export class Chat {
       t.unread = t.list.filter(m => m.id > t.seen && m.who !== this.app.login && !this.muted(m.who)).length;
       t.count.textContent = t.unread > 99 ? '99+' : String(t.unread); t.count.hidden = !t.unread; this.unread += t.unread;
     }
-    const { calling } = this.app.games;
-    document.title = !document.hidden ? TITLE : calling ? `${calling} зовёт играть!` : this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
+    const { calling, turn, plea } = this.app.games;
+    document.title = !document.hidden ? TITLE : calling ? `${calling} зовёт играть!` : plea ? 'В шахматах ждут твоего ответа' : turn ? 'Твой ход в шахматах!' : this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
   }
   /** Новое сообщение ненадолго показывается рядом с кнопкой чата. */
   private peek(m: Say) {
@@ -215,21 +215,28 @@ export class Chat {
     const text = this.field.value.trim();
     if (!text) { if (matchMedia('(pointer: fine)').matches) this.close(); return; }
     this.field.value = '';
-    this.send({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, bad: '', ...(this.kind === 'near' ? { here: this.tag } : {}) });
+    this.send({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, at: this.app.keeper.time, bad: '', ...(this.kind === 'near' ? { here: this.tag } : {}) });
   }
   private async send(p: Mine) {
     const t = this.talks[p.here === undefined ? 'all' : 'near'];
     if (!t.mine.includes(p)) t.mine.push(p);
-    p.bad = ''; this.pending(); this.down();
+    p.bad = ''; this.pending(); this.down(); this.speak(this.app.login, cleanSay(p.text));
     try {
       const r = await post('say', { lease: this.app.keeper.lease, text: p.text, key: p.key, here: p.here }, 9000);
       if (r.no) p.bad = r.no; else { t.mine = t.mine.filter(q => q !== p); if (r.id) this.hear(r); }
     } catch { p.bad = 'Не отправлено'; }
+    if (p.bad) { this.clouds.get(this.app.login)?.el.remove(); this.clouds.delete(this.app.login); }
     this.pending();
   }
-  /** Мои слова в пути. Не дошли - можно повторить или убрать. */
+  /** Мои слова в пути: выглядят как отправленные и бледнеют, только если задержались. Не дошли - можно повторить или убрать. */
   private pending() {
-    this.tail.replaceChildren(...this.cur.mine.map(p => h('div', { class: 'line me wait' + (p.bad ? ' bad' : '') }, h('p', {}, p.text), p.bad && h('div', { class: 'doing' }, h('small', {}, p.bad), h('button', { class: 'btn small', type: 'button', onclick: () => this.send(p) }, 'Повторить'), h('button', { class: 'btn small gray', type: 'button', onclick: () => { const t = this.cur; t.mine = t.mine.filter(q => q !== p); this.pending(); } }, 'Убрать')))));
+    let prev = this.cur.list.filter(m => !this.muted(m.who)).at(-1);
+    this.tail.replaceChildren(...this.cur.mine.flatMap(p => {
+      const m: Say = { id: 0, who: this.app.login, text: cleanSay(p.text), at: p.at }, row = this.row(m, prev), el = row.at(-1)!;
+      prev = m; el.classList.add('wait'); el.classList.toggle('bad', !!p.bad);
+      if (p.bad) el.append(h('div', { class: 'doing' }, h('small', {}, p.bad), h('button', { class: 'btn small', type: 'button', onclick: () => this.send(p) }, 'Повторить'), h('button', { class: 'btn small gray', type: 'button', onclick: () => { const t = this.cur; t.mine = t.mine.filter(q => q !== p); this.pending(); } }, 'Убрать')));
+      return row;
+    }));
     if (this.low) this.down();
   }
 

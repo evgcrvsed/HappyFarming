@@ -27,7 +27,7 @@ const minutes = (hours: number, speed: number) => { const m = hours * 60 / speed
 
 export class Windows {
   el = h('div', { class: 'modal', hidden: true });
-  tab: Record<string, string> = { shop: 'crop', store: 'goods', people: '' };
+  tab: Record<string, string> = { shop: 'crop', store: 'goods', people: '', games: 'mines' };
   private app: App;
   private name = ''; private arg: unknown = null;
   private sig = '';
@@ -81,12 +81,12 @@ export class Windows {
   }
   private afford() { const { gold, gems } = this.g.s; for (const p of this.el.querySelectorAll<HTMLElement>('.price.buy')) p.classList.toggle('poor', +p.dataset.cost! > (p.dataset.gem ? gems + 1e-9 : gold)); }
   private draw(fresh = false) {
-    if (!fresh && this.name === 'games' && this.app.games.alive) { this.sig = this.state(); return; }                            // и поле сапёра тоже
+    if (!fresh && this.name === 'games' && this.app.games.alive) { this.sig = this.state(); return; }                            // и стол мини-игры тоже
     if (!fresh && this.robe.alive) { this.sig = this.state(); this.robe.sync(); this.afford(); return; }      // гардероб меняет себя сам, по частям
     const body = this.el.querySelector('.body'), top = fresh ? 0 : body?.scrollTop ?? 0, side = this.el.querySelector('.tabs')?.scrollLeft ?? 0;
     this.timers = []; this.sig = this.state();
     const [kids, head, foot, cls] = this.content();
-    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : this.name === 'games' && this.app.games.table ? 'Сапёр' : TITLES[this.name];
+    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : this.name === 'games' ? this.app.games.title : TITLES[this.name];
     const win = h('section', { class: `win ${this.name} ${cls ?? ''}`, tabindex: -1, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.close() })), head, h('div', { class: 'body' }, kids), foot && h('footer', {}, foot));
     this.el.replaceChildren(win);
     win.querySelector('.body')!.scrollTop = top;
@@ -131,9 +131,9 @@ export class Windows {
   }
   private timer(f: () => string) { const el = h('span', {}, f()); this.timers.push(() => { const t = f(); if (el.textContent !== t) el.textContent = t; }); return el; }
   private bar(k: number, text: Kid, cls = '') { return h('div', { class: 'bar ' + cls }, h('i', { style: `width:${Math.min(100, Math.max(0, k * 100))}%` }), h('span', {}, text)); }
-  private tabs(list: [string, string, string][]) {
+  tabs(list: [string, string, string | HTMLElement][]) {
     const now = this.tab[this.name];
-    return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, pic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === now), onclick: () => { this.tab[this.name] = k; this.kept.clear(); this.app.snd.play('tab'); this.draw(true); } }, icon(this.art, pic, 26), h('span', {}, label))));
+    return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, pic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === now), onclick: () => { this.tab[this.name] = k; this.kept.clear(); this.app.snd.play('tab'); this.draw(true); } }, typeof pic === 'string' ? icon(this.art, pic, 26) : pic, h('span', {}, label))));
   }
   private card(pic: string, name: string, lines: Kid[], foot: Kid, lock = 0, size = 72) {
     return h('article', { class: 'item' + (lock ? ' locked' : '') }, h('h3', {}, name), icon(this.art, pic, size, size), h('div', { class: 'lines' }, lines.map(l => l && h('div', {}, l))), h('div', { class: 'foot' }, lock ? h('div', { class: 'lockline' }, icon(this.art, 'ui_lock', 20), `с ${lock} уровня`) : foot));
@@ -357,7 +357,7 @@ export class Windows {
   private help(): [Kid, Kid?, Kid?] {
     const touch = matchMedia('(pointer: coarse)').matches, tips: [string, string][] = [
       ['ui_hand', 'Нажми на грядку, дерево или зверя: фермер подойдёт и сделает, что нужно. Нажимай подряд, дела встанут в очередь.'], ['ui_cancel', 'Нажми на дело с номером ещё раз, и фермер его пропустит.'], ['ui_frame', 'Рамкой можно обвести сразу много грядок. Лопатой, лейкой и семенами можно просто провести по ним.'],
-      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['toad_sit_f1', 'В «Мини-играх» можно позвать друга и вдвоём сыграть в сапёра на одном поле.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
+      ['ui_calendar', (this.g.s.level < REAL_LEVEL ? `До ${REAL_LEVEL} уровня время бежит быстро: час роста проходит за минуту. Потом оно станет настоящим. ` : 'Время идёт как на настоящих часах: редис растёт 4 часа, тыква сутки. ') + 'Ферма растёт, даже когда игра закрыта. Созревшее ждёт примерно столько же, сколько росло, а потом сохнет.'], ['ui_shovel', 'После урожая землю копают заново. С семенами в руках фермер сам вскопает и посадит.'], ['ui_sickle', 'Передумал с посадкой? Серпом можно срезать растения: по одной грядке или сразу весь один вид.'], ['ui_water', `Пока земля мокрая, всё растёт быстрее почти на треть. Одного полива хватает на треть срока. С ${PEST_LEVEL} уровня прилетают вороны и жабы, они мешают расти: прогоняй их, позови Ивана или поставь пугало.`], ['item_@bee', 'Поставь улей: пчёлы облетят цветы по всей карте, удобрят цветущие грядки и принесут мёд. Больше клумб, деревьев и ягод, больше мёда.'], ['ui_coin', 'Монеты кончились? Продай урожай на складе. Соседи в «Квестах» платят за него больше.'], ['ui_people', 'Помогай соседям: это монеты, опыт и топливо для тракторов.'], ['ui_people', 'Чат внизу слева слышат все, кто в игре' + (touch ? '' : ', на компьютере его открывает Enter') + '. Нажми на чужое сообщение, чтобы прийти к этому игроку в гости или заглушить его.'], ['toad_sit_f1', 'В «Мини-играх» можно вдвоём с другом сыграть в сапёра на одном поле или сразиться в шахматы.'], ['ivan_face_smile', 'Иван поможет с грядками, если его позвать. Что ему делать, решаешь ты. Гладь его почаще: чем больше любви, тем быстрее он работает.'],
       ['ui_move', touch ? 'Проведи пальцем по земле, чтобы двигать карту. Двумя пальцами меняется масштаб.' : 'Тяни землю мышкой, чтобы двигать карту. Колесо меняет масштаб, правая кнопка отменяет, R поворачивает предмет, цифры 1–8 выбирают инструмент.']];
     return [h('div', { class: 'tips' }, tips.map(([p, t]) => h('div', { class: 'row' }, icon(this.art, p, 40), h('p', {}, t)))), null, h('button', { class: 'btn', type: 'button', onclick: () => this.close() }, 'За работу!')];
   }

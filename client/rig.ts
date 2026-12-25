@@ -105,7 +105,7 @@ export function stand(k: Actor, out: Stance): Stance {
   const put = (n: Num, v: number) => { out[at[n]] = v; }, add = (n: Num, v: number) => { out[at[n]] += v; };
   if (k.pose === 'walk') {
     const f = k.gait * 6.28318, c = Math.cos(f), s = Math.sin(f), up = (v: number) => Math.max(0, v);
-    put('flz', 1 + 18 * c); put('frz', 1 - 18 * c); put('fly', 16 + 11 * up(-s) ** 1.2 + 2.5 * up(-c)); put('fry', 16 + 11 * up(s) ** 1.2 + 2.5 * up(c));
+    put('flz', 1 + 23 * c); put('frz', 1 - 23 * c); put('fly', 16 + 11 * up(-s) ** 1.2 + 2.5 * up(-c)); put('fry', 16 + 11 * up(s) ** 1.2 + 2.5 * up(c));
     put('flx', 11); put('frx', -11); put('pl', 26 * up(-c) + 12 * up(-s) - 16 * up(c) * up(1 - Math.abs(s) * 2)); put('pr', 26 * up(c) + 12 * up(s) - 16 * up(-c) * up(1 - Math.abs(s) * 2));
     put('hy', -2.6 + 3 * Math.abs(s)); put('hx', 1.6 * s); put('lean', 5); put('twist', -9 * c); put('side', 1.6 * s); put('nod', 1.5 * Math.cos(2 * f)); put('tilt', -1.4 * s);
     put('lx', 29); put('rx', -29); put('lz', 7 - 19 * c); put('rz', 7 + 19 * c); put('ly', 78 + 5 * up(-c) + 2 * up(c)); put('ry', 78 + 5 * up(c) + 2 * up(-c));
@@ -169,14 +169,14 @@ export class Frame {
   /** Предмет в руках: откуда и докуда (верх и низ), наклон. */
   tool = { x0: 0, y0: 0, x1: 0, y1: 0, x: 0, y: 0, spin: 0, on: true };
   strap = [0, 0, 0, 0];
-  private view: View = 'f'; private tall = 1; private wide = 1; private back = newStance();
+  private view: View = 'f'; private wide = 1; private back = newStance();
 
-  /** tall и wide - рост и полнота от -1 до 1, u - какая доля дела уже сделана. */
-  solve(s: Stance, view: View, tall = 0, wide = 0, pose: Pose = 'stand', u = 0): this {
+  /** wide - полнота от -1 до 1, u - какая доля дела уже сделана. */
+  solve(s: Stance, view: View, wide = 0, pose: Pose = 'stand', u = 0): this {
     const busy = pose !== 'stand' && pose !== 'walk', lead = busy && view === 'b' ? 'l' : 'r', far = lead === 'l' ? 1 : -1;
     if (busy && view === 'b') { s = flip(s, this.back); if (g0(s, 'free') > 0) { s[at.ax] += 20; s[at.bx] += 14; } }      // со спины предмет держим сбоку, иначе его не видно
     const g = (n: Num) => s[at[n]], R = REST[view];
-    this.view = view; this.tall = 1 + tall * .1; this.wide = 1 + wide * .14;
+    this.view = view; this.wide = 1 + wide * .14;
     const cl = Math.cos(g('lean') * rad), sl = Math.sin(g('lean') * rad), ct = Math.cos(g('twist') * rad), st = Math.sin(g('twist') * rad), cs = Math.cos(g('side') * rad), ss = Math.sin(g('side') * rad);
     const P: V = [g('hx'), J.pelvis[1] + g('hy'), g('hz')];
     const turned = (x: number, y: number, z: number): V => { const x1 = x * cs - y * ss, y1 = x * ss + y * cs, y2 = y1 * cl - z * sl, z2 = y1 * sl + z * cl; return [x1 * ct + z2 * st, y2, z2 * ct - x1 * st]; };
@@ -194,7 +194,7 @@ export class Frame {
     const pel = flat(P, view), nek = flat(neck, view);
     this.move('pelvis', R.pelvis, pel, g('side') * .4 * (view === 'f' ? -1 : 1));
     this.stretch('chest', R.pelvis, R.neck, pel, nek);
-    const at2 = (v: V): [number, number] => { const q = flat(v, view); return this.fit(q[0], q[1]); };      // предметы держатся за тело любого роста
+    const at2 = (v: V): [number, number] => { const q = flat(v, view); return this.fit(q[0], q[1]); };      // предметы держатся за тело любой полноты
     let deepL = 0, deepR = 0, footL = 0, footR = 0; const chest = flat(body(0, J.chest[1], 0), view)[2];
     for (const q of ['l', 'r'] as const) {
       const k = q === 'l' ? 1 : -1, sh = body(J[`shoulder_${q}`][0], J.shoulder_l[1], 0), pole = turned(k * .6, -.35, -1), [el, wr] = bend(sh, wrist(q), LU, LF, pole);
@@ -227,13 +227,13 @@ export class Frame {
     this.faceX = Math.sin(g('turn') * rad) * 24; this.faceY = Math.sin(g('nod') * rad) * 26;
     return this;
   }
-  /** Точка тела после роста и полноты. */
-  private fit(x: number, y: number): [number, number] { return [FOOT[0] + (x - FOOT[0]) * this.wide, FOOT[1] + (y - FOOT[1]) * this.tall]; }
+  /** Точка тела с учётом полноты. */
+  private fit(x: number, y: number): [number, number] { return [FOOT[0] + (x - FOOT[0]) * this.wide, y]; }
   private set(b: Bone, a: number, bb: number, c: number, d: number, ax: number, ay: number, bx: number, by: number) { const i = BONE[b] * 6, m = this.m; m[i] = a; m[i + 1] = bb; m[i + 2] = c; m[i + 3] = d; m[i + 4] = bx - a * ax - c * ay; m[i + 5] = by - bb * ax - d * ay; }
   /** Кость целиком едет из a0 в a1 и поворачивается на угол. */
   private move(b: Bone, a0: V, a1: V, angle: number) {
     const c = Math.cos(angle * rad), s = Math.sin(angle * rad), [x, y] = this.fit(a1[0], a1[1]);
-    if (b === 'head') this.set(b, c, s, -s, c, a0[0], a0[1], x, y + 49 * CP * (this.tall - 1)); else this.set(b, c * this.wide, s, -s, c * this.tall, a0[0], a0[1], x, y);
+    this.set(b, b === 'head' ? c : c * this.wide, s, -s, c, a0[0], a0[1], x, y);
   }
   /** Кость из a0-b0 ложится на a1-b1. Когда она смотрит на нас, она укорачивается. */
   private stretch(bone: Bone, a0: V, b0: V, a1: V, b1: V, least = .42, most = 1.5) {

@@ -5,7 +5,9 @@ import { D, realTime, xpNeed } from '../shared/data.ts';
 import { Farm, seeded } from '../shared/farm.ts';
 import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
 import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
+import { Chess, Match, mover, outcome, replay, story, word, write } from '../shared/chess.ts';
 import { around, BOARDS, Field, HEARTS, type Size } from '../shared/mines.ts';
+import { judge, OPENINGS, solve as ponder, think } from '../shared/think.ts';
 import { solve } from './solve.ts';
 import { cost } from '../shared/path.ts';
 import { cleanDoll, fromLook, LEVEL, MUST, paintOf, PRICE, PRIZE, SKINS, SLOTS, WEAR, wear, type Slot } from '../shared/wear.ts';
@@ -344,8 +346,8 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   ok('без кожи, глаз, рта и домашнего не бывает', MUST.every(s => !g.takeOff(s) && !!of(s))); ok('остальное снимается', g.takeOff('brow') && !of('brow') && !g.takeOff('brow')); const was = g.self!; g.undress(); ok('снять всё: лицо, волосы и домашнее остаются', !of('top') && !of('full') && !of('hat') && !of('shoes') && !!of('hair') && !!of('under') && !!of('nose')); g.dress(was); ok('и прежний облик возвращается', J(g.self) === J(cleanDoll(was)), g.self);
   // награды
   const belt = w('belt/gold'); ok('за награду не продаётся', !g.sells(belt) && !g.buyWear(belt) && !g.putOn(belt)); g.s.awards.harvest = PRIZE[belt.key][1] - 1; ok('ступени не хватает', !g.owns(belt)); g.s.awards.harvest++; ok('дали награду: вещь уже есть', g.owns(belt) && g.putOn(belt) && prizeOf('harvest', PRIZE[belt.key][1]) === belt); ok('каждой вещи пятой ступени своя награда', SLOTS.every(s => WEAR[s].every(v => v.tier !== 5 || !!D.AWARDS[PRIZE[v.key]?.[0]] && PRIZE[v.key][1] <= D.AWARDS[PRIZE[v.key][0]][2].length)));
-  // рост, наряды, случайный облик
-  g.shape('tall', 7); g.shape('wide', NaN); ok('рост и полнота в границах', g.self!.tall === 1 && g.self!.wide === 0); g.shape('tall', 0);
+  // полнота, наряды, случайный облик
+  g.shape(7); const plump = g.self!.wide; g.shape(NaN); ok('полнота в границах', plump === 1 && g.self!.wide === 0); ok('рост у всех один', !('tall' in cleanDoll({ ...g.self, tall: 1 })!));
   for (let i = 0; i < OUTFITS; i++) ok('наряд сохранён', g.keepOutfit()); ok('седьмой не поместится', !g.keepOutfit() && g.s.outfits.length === OUTFITS); g.dropOutfit(0); ok('лишний убран', g.s.outfits.length === OUTFITS - 1);
   g.s.outfits[0] = { ...g.self!, wear: { ...g.self!.wear, full: ['royal'], hat: ['wizard'] } }; g.dress(g.s.outfits[0]); ok('чего у игрока нет, с нарядом не наденется', !of('full') && !of('hat') && of('belt')![0] === 'gold', g.self); g.rnd = Math.random; const mine = new Set<string>(); for (let i = 0; i < 300; i++) { const d = g.randomLook(); if (J(cleanDoll(d)) !== J(cleanDoll(cleanDoll(d))) || SLOTS.some(s => { const v = worn(d, s); return v && !g.owns(v); }) || MUST.some(s => !d.wear[s] && s !== 'skin')) mine.add(J(d)); } ok('случайный облик только из своего', !mine.size, [...mine][0]);
   { // первая рубашка досталась от прежнего фермера: «Как было» возвращает её цвет, а зелёный из палитры это зелёный
@@ -379,8 +381,8 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   const s1 = upgrade(JSON.parse(J(g.dump())), 0), g2 = new Game(s1); ok('облик, вещи, цвета и наряды в сохранении', J(g2.self) === J(cleanDoll(g.self)) && J(s1.wardrobe) === J(g.s.wardrobe) && J(s1.dyes) === J(g.s.dyes) && s1.outfits.length === OUTFITS - 1, [s1.wardrobe, s1.dyes]);
   g.setOwn(false); ok('к прежнему фермеру и обратно', !g.self && !!g.s.look.doll && (g.setOwn(true), J(g.self) === J(g2.self) || J(cleanDoll(g.self)) === J(g2.self)));
   const bare = newSave(0) as unknown as Record<string, unknown>; delete bare.wardrobe; delete bare.dyes; delete bare.outfits; const s0 = upgrade(bare as never, 0); ok('старое сохранение открывается', !s0.wardrobe.length && !s0.outfits.length && J(s0.dyes) === '{}' && !s0.look.own);
-  const s2 = upgrade({ ...newSave(0), wardrobe: ['top/tee', 'top/tee', 'top/нет', '__proto__/x', 7, null], dyes: { 'top/tee': 'c85a50', 'top/shirt': 'red', 'нет/x': 'c85a50' }, outfits: [null, 'x', { wear: { hat: ['cap', '<b>'], top: ['нет'], constructor: ['a'] } }, ...Array.from({ length: 9 }, () => fromLook(newSave(0).look))], look: { ...newSave(0).look, own: 'да', doll: { skin: 'white', tall: 9, wear: { top: 5 } } } } as never, 0);
-  ok('мусор из гардероба вычищен', s2.wardrobe.join() === 'top/tee' && J(s2.dyes) === '{"top/tee":"c85a50"}' && s2.outfits.length === OUTFITS && s2.outfits[0].wear.hat!.join() === 'cap' && !s2.outfits[0].wear.top && s2.look.own === false && s2.look.doll!.skin === SKINS[1] && s2.look.doll!.tall === 0, s2);
+  const s2 = upgrade({ ...newSave(0), wardrobe: ['top/tee', 'top/tee', 'top/нет', '__proto__/x', 7, null], dyes: { 'top/tee': 'c85a50', 'top/shirt': 'red', 'нет/x': 'c85a50' }, outfits: [null, 'x', { wear: { hat: ['cap', '<b>'], top: ['нет'], constructor: ['a'] } }, ...Array.from({ length: 9 }, () => fromLook(newSave(0).look))], look: { ...newSave(0).look, own: 'да', doll: { skin: 'white', wide: 9, wear: { top: 5 } } } } as never, 0);
+  ok('мусор из гардероба вычищен', s2.wardrobe.join() === 'top/tee' && J(s2.dyes) === '{"top/tee":"c85a50"}' && s2.outfits.length === OUTFITS && s2.outfits[0].wear.hat!.join() === 'cap' && !s2.outfits[0].wear.top && s2.look.own === false && s2.look.doll!.skin === SKINS[1] && s2.look.doll!.wide === 0, s2);
   const s3 = upgrade({ ...newSave(0), wardrobe: 'top/tee', dyes: null, outfits: {}, look: { ...newSave(0).look, own: true, doll: 'x' } } as never, 0); ok('испорченные цвета прежнего фермера становятся обычными', [null, 'x', [], {}, { hair: null }, { hair: 'red', shirt: 'red', pants: 7 }, { hair: ['a', 'b', 'c'], shirt: {}, pants: [NaN, 1, 2] }, { hair: [1, 2], shirt: [300, 0, 0], pants: [-1, 0, .5] }].every(look => { const q = new Game(upgrade({ ...newSave(0), look } as never, 0)); q.setOwn(true); return J(q.self) === J(fromLook(newSave(0).look)); }));
   ok('без наград в сохранении вещей за награды просто нет', [null, 7, 'x'].every(awards => { const q = new Game(upgrade({ ...newSave(0), awards } as never, 0)); q.setOwn(true); return !q.owns(belt) && q.roll(); }));
   ok('совсем сломанный гардероб становится пустым', !s3.wardrobe.length && !s3.outfits.length && J(s3.dyes) === '{}' && !s3.look.own && !s3.look.doll && !new Game(s3).self);
@@ -403,6 +405,35 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   g.s.tut = 2; g.bird(); ok('новичка птицами не отвлекаем', !heard.length); g.s.tut = 8; g.bird(); g.bird(); ok('Иван подскажет про птиц один раз', heard.join() === 'bird', heard);
   ok('первая встреча и вторая', g.meet('pigeon') && !g.meet('pigeon') && g.s.birds.pigeon === 2); ok('альбом сохраняется', upgrade(JSON.parse(JSON.stringify(g.dump())), 0).birds.pigeon === 2);
   const old = JSON.parse(JSON.stringify(newSave(0))); delete old.birds; ok('в старой ферме альбом пуст', JSON.stringify(upgrade(old, 0).birds) === '{}'); old.birds = [1]; ok('испорченный альбом не мешает войти', JSON.stringify(upgrade(old, 0).birds) === '{}');
+}
+{ // шахматы: ходы по правилам. Сколько позиций получается за n ходов, давно сосчитано, и любая ошибка в правилах меняет эти числа
+  const count = (c: Chess, n: number): number => { let k = 0; for (const m of c.pseudo()) if (c.make(m)) { k += n > 1 ? count(c, n - 1) : 1; c.undo(); } return k; };
+  for (const [name, fen, want] of [
+    ['начало', undefined, [20, 400, 8902]], ['рокировки и связки', 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', [48, 2039, 97862]], ['взятие на проходе', '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', [14, 191, 2812, 43238]],
+    ['превращения', 'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', [6, 264, 9467]], ['шахи', 'rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8', [44, 1486, 62379]],
+  ] as [string, string | undefined, number[]][]) { const c = new Chess(fen), { key } = c, got = want.map((_, i) => count(c, i + 1)); ok(`шахматы, ${name}`, got.join() === want.join() && c.key === key, got); }
+  const end = (moves: string) => replay(moves).end; ok('детский мат', end('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7') === 'mate'); ok('трижды одно и то же', end('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8') === 'three' && end('g1f3 g8f6 f3g1 f6g8') === '');
+  ok('пат', new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1').end === 'stale'); ok('полсотни ходов', new Chess('4k3/8/8/8/8/8/4R3/4K3 w - - 100 80').end === 'fifty');
+  ok('нечем ставить мат', ['4k3/8/8/8/8/8/8/4K3', '4k3/8/8/8/8/8/8/4KN2', '4kb2/8/8/8/8/8/8/2B1K3'].every(f => new Chess(f + ' w - - 0 1').end === 'few') && ['4k3/8/8/8/8/8/P7/4K3', '4kb2/8/8/8/8/8/8/4KB2', '4kn2/8/8/8/8/8/8/4KN2'].every(f => new Chess(f + ' w - - 0 1').end === ''));
+  const c = new Chess(); ok('запись ходов', 'e2e4 d7d5 e4d5 g8f6 g1f3 f6d5 f1c4 e7e6 e1g1 f8d6 b1c3 e8g8 c3e4 d5f4 f3g5 d8g5 e4g5'.split(' ').map(w => write(c, w)).join(' ') === 'e4 d5 exd5 Кf6 Кf3 Кxd5 Сc4 e6 0-0 Сd6 Кc3 0-0 Кe4 Кf4 Кfg5 Фxg5 Кxg5', c.plies);
+  const s = story('e2e4 d7d5 e4d5 d8d5 b1c3 d5e5'); ok('кто что съел', s.loot[0].join() === '1' && s.loot[1].join() === '1' && s.notes.at(-1) === 'Фe5+' && s.c.check, s.notes);
+}
+{ // шахматы: партия за столом
+  const m = new Match('b'), row = (side: 'a' | 'b', text: string) => m.play(side, text, 100);
+  ok('первыми ходят белые', mover(m) === 'b' && !row('a', 'e2e4') && row('b', 'e2e4') && m.phase === 'play' && m.t0 === 100); ok('чужой и кривой ход', !row('b', 'd2d4') && !row('a', 'e7e4') && !row('a', '') && m.moves.length === 1);
+  ok('чёрным возвращать нечего', m.spare('a') === 0 && m.spare('b') === 1); row('a', 'e7e5'); row('b', 'g1f3'); ok('вернули свой ход вместе с ответом', m.spare('a') === 2 && m.spare('b') === 1 && m.back('a') && m.moves.join(' ') === 'e2e4' && mover(m) === 'a', m.moves);
+  row('a', 'e7e5'); m.ask = { side: 'a', what: 'back' }; row('b', 'g1f3'); ok('ход вместо ответа снимает просьбу', !m.ask); m.ask = { side: 'a', what: 'draw' }; row('a', 'b8c6'); ok('своё предложение ничьей ход не снимает', !!m.ask); row('b', 'f1c4'); ok('а ход соперника снимает', !m.ask);
+  const back = Object.assign(new Match('a'), JSON.parse(JSON.stringify(m))) as Match; ok('партия пережила сохранение', back.play('a', 'g8f6', 200) && back.moves.length === 6 && !('c' in JSON.parse(JSON.stringify(m)))); ok('вернули всё до начала', m.back('b') && m.back('b') && m.back('b') && m.phase === 'new' && !m.moves.length && !m.back('b'), m.moves);
+  const k = new Match('a', 2); for (const [i, w] of 'f2f3 e7e5 g2g4 d8h4'.split(' ').entries()) k.play(i % 2 ? 'b' : 'a', w, 10 + i); ok('мат', k.phase === 'over' && k.end === 'mate' && k.winner === 'b' && k.t1 === 13 && !k.play('a', 'a2a3', 20) && !k.back('a'));
+  ok('итог партии', JSON.stringify([outcome(k, 'b'), outcome(k, 'a')]) === '[{"game":"chess","score":1,"gold":45},{"game":"chess","score":-1,"gold":0}]'); ok('за сдачу в самом начале монет нет', outcome({ moves: ['e2e4'], end: 'resign', winner: 'a', ivan: 0 }, 'a').gold === 0 && outcome({ moves: Array(20).fill('e2e4'), end: 'resign', winner: 'a', ivan: 0 }, 'a').gold === 60);
+}
+{ // Иван думает
+  ok('начала партий по правилам', OPENINGS.every(o => replay(o).plies === o.split(' ').length)); const start = think('', 3); ok('первый ход из памяти', OPENINGS.some(o => o.startsWith(start + ' ')), start);
+  ok('видит мат в один ход', think('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6', 3) === 'h5f7' && think('f2f3 e7e5 g2g4', 2) === 'd8h4'); const two = ponder(new Chess('r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 1'), 1500); ok('и мат в два хода', word(two.move) === 'd5f6' && two.score > 29000, two);
+  const odd = (fen: string) => { const [b, t] = fen.split(' '); return `${b.split('/').reverse().join('/').replace(/[a-z]/gi, q => q === q.toLowerCase() ? q.toUpperCase() : q.toLowerCase())} ${t === 'w' ? 'b' : 'w'} - - 0 1`; };
+  ok('оценка не зависит от цвета', ['r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 1', '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 b - - 0 1', '4k3/8/8/8/8/8/8/4KQ2 w - - 0 1'].every(f => judge(new Chess(f)) === judge(new Chess(odd(f)))));
+  for (const [level, limit] of [[1, 1500], [2, 3000], [3, 1500]] as const) { let moves = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 a7a6', slow = 0; for (let i = 0; i < 3; i++) { const t = performance.now(), m = think(moves, level, 150); slow = Math.max(slow, performance.now() - t); if (!replay(moves).play(m)) break; moves += ' ' + m; } ok(`Иван ходит по правилам, уровень ${level}`, moves.split(' ').length === 15 && slow < limit, slow); }
+  ok('ходить некуда', think('f2f3 e7e5 g2g4 d8h4', 3) === '');
 }
 { // сапёр: первый ход, цифры, флажки, сердечки, победа
   const sizes = Object.keys(BOARDS) as Size[], tiles = (f: Field) => [...f.toad.keys()];
@@ -431,13 +462,15 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
     for (let k = 0; k < 30; k++) { const f = new Field(size), w = BOARDS[size].w; f.dig(w * (BOARDS[size].h >> 1) + (w >> 1), 1, seeded('партия' + k)); while (!f.over) { const s = solve(size, f.view()); f.dig(s.safe[0] ?? s.guess, 2); } if (f.phase === 'won') won++; }
     ok(`внимательный игрок почти всегда выигрывает (${size})`, won >= least, won);
   }
-  // награда: первые три победы дня, вдвоём вдвое больше, за одну игру один раз
+  // награда: три лучшие победы дня, вдвоём вдвое больше, за одну игру один раз
   const { g } = make(100, 5), won = (k: string, sec: number, duo: boolean, day = '2026-12-25') => g.wonGame(k, 'm', sec, duo, day);
   ok('победа вдвоём', JSON.stringify(won('a/1', 90, true)) === '{"gold":90,"best":false}' && g.s.gold === 190 && g.s.games.best.m === 90, g.s.games);
   ok('за ту же игру второй раз не платят', won('a/1', 90, true) === null && g.s.gold === 190); ok('рекорд', won('a/2', 80, false)?.best === true && g.s.gold === 235); ok('медленнее: не рекорд', won('a/3', 85, false)?.best === false && g.s.games.best.m === 80);
-  ok('четвёртая победа за день без монет', won('a/4', 85, true)?.gold === 0 && g.s.games.won === 4); ok('на следующий день снова с монетами', won('a/5', 85, false, '2026-12-26')?.gold === 45);
+  ok('четвёртая победа за день: доплачивают только разницу', won('a/4', 85, true)?.gold === 45 && won('a/4b', 85, false)?.gold === 0 && g.s.games.won === 5 && g.s.games.paid.sort((a, b) => a - b).join() === '45,90,90', g.s.games); ok('на следующий день снова с монетами', won('a/5', 85, false, '2026-12-26')?.gold === 45);
+  const chess = (k: string, score: number, gold: number, day = '2026-12-26') => g.playedChess(k, score, gold, day), was = g.s.gold; ok('шахматы: победа, ничья и поражение', chess('c/1', 1, 60)?.gold === 60 && chess('c/2', 0, 0)?.gold === 0 && chess('c/3', -1, 0)?.gold === 0 && JSON.stringify(g.s.games.chess) === '{"won":1,"drawn":1,"lost":1}' && g.s.gold === was + 60, g.s.games);
+  ok('одну партию дважды не считаем', chess('c/3', -1, 0) === null && g.s.games.chess.lost === 1); ok('три победы в день на обе игры вместе', chess('c/4', 1, 15)?.gold === 15 && chess('c/5', 1, 15)?.gold === 0 && won('a/9', 85, false, '2026-12-26')?.gold === 30 && g.s.games.chess.won === 3, g.s.games);
   const back = upgrade(JSON.parse(JSON.stringify(g.dump())), 0).games; ok('победы пережили сохранение', JSON.stringify(back) === JSON.stringify(g.s.games), back);
-  const odd = upgrade({ ...g.dump(), games: { won: -3, best: { m: 'x', l: 12.7, z: 5 }, day: 7 } } as never, 0).games; ok('мусор в победах не ломает игру', JSON.stringify(odd) === JSON.stringify({ won: 0, best: { l: 12 }, day: '', n: 0, key: '' }), odd); ok('у старых ферм побед ещё нет', upgrade({ ...g.dump(), games: undefined } as never, 0).games.won === 0);
+  const odd = upgrade({ ...g.dump(), games: { won: -3, best: { m: 'x', l: 12.7, z: 5 }, day: 7 } } as never, 0).games; ok('мусор в победах не ломает игру', JSON.stringify(odd) === JSON.stringify({ won: 0, best: { l: 12 }, chess: { won: 0, drawn: 0, lost: 0 }, day: '', paid: [], keys: [] }), odd); ok('у старых ферм побед ещё нет', upgrade({ ...g.dump(), games: undefined } as never, 0).games.won === 0);
 }
 { // большая ферма: думать надо быстро
   const { g, sim } = make(1e7, 40, 18);

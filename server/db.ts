@@ -101,10 +101,11 @@ export const takeNotes = (user: number) => q<{ guest: string; helped: number }>(
 
 /** Последние сообщения чата, старые впереди. */
 export const said = async (n: number) => (await q<Say>('select c.id, u.login as who, c.text, extract(epoch from c.at)::float8 as at from chat c join users u on u.id = c.user_id order by c.id desc limit $1', [n])).reverse();
-export async function say(user: number, text: string): Promise<{ id: number; at: number }> {
-  const [r] = await q<{ id: number; at: number }>('insert into chat(user_id, text) values($1, $2) returning id, extract(epoch from at)::float8 as at', [user, text]);
-  if (r.id % 50 === 0) await q('delete from chat where id <= $1', [r.id - 1000]);
-  return r;
+/** Номера для будущих сообщений: их берут заранее, чтобы слова уходили игрокам, не дожидаясь базы. */
+export const chatIds = async (n: number) => (await q<{ id: number }>(`select nextval('chat_id_seq')::int as id from generate_series(1, $1)`, [n])).map(r => r.id);
+export async function say(id: number, user: number, text: string, at: number) {
+  await q('insert into chat(id, user_id, text, at) values($1, $2, $3, to_timestamp($4))', [id, user, text, at]);
+  if (id % 50 === 0) await q('delete from chat where id <= $1', [id - 1000]);
 }
 
 /** Кладёт нынешнюю ферму в снимки, если последний снимок старше часа (или force), и убирает лишние. */
@@ -126,7 +127,7 @@ export async function replaceFarm(user: number, state: Save) {
 
 /** Откладывает на время перезапуска то, что живёт в памяти. Забрать это можно один раз. */
 export const keep = (key: string, value: unknown) => q('insert into kept values($1, $2) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(value)]);
-export const kept = async (key: string) => (await q<{ value: unknown }>('delete from kept where key = $1 returning value', [key]))[0]?.value;
+export const kept = async (key: string) => (await q<{ value: unknown }>('select value from kept where key = $1', [key]))[0]?.value;
 
 export const marks = () => q<{ id: string; note: string }>('select id, note from sound_marks order by id');
 export const mark = (id: string, note: string) => q('insert into sound_marks(id, note) values($1, $2) on conflict (id) do update set note = excluded.note, marked_at = now()', [id, note]);

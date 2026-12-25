@@ -17,7 +17,7 @@ for (const s of sounds) s.files = s.files.map(f => { const b = readFileSync(at('
 
 const common = {
   absWorkingDir: ROOT, bundle: true, minify: true, outdir: OUT, publicPath: '/', metafile: true, logLevel: 'warning' as const, target: ['chrome111', 'safari16.4', 'firefox115'], charset: 'utf8' as const,
-  entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', assetNames: '[name]-[hash]', loader: { '.woff2': 'file' as const }, define: { SOUNDS: JSON.stringify(sounds) }, legalComments: 'none' as const,
+  entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', assetNames: '[name]-[hash]', loader: { '.woff2': 'file' as const }, define: { SOUNDS: JSON.stringify(sounds) } as Record<string, string>, legalComments: 'none' as const,
 };
 const names: Record<string, string> = {}, sizes: string[] = [], used = new Set<string>();
 async function make(entry: string, format: 'esm' | 'iife', plugins: Plugin[] = []) {
@@ -38,6 +38,9 @@ const crisp: Plugin = { name: 'crisp', setup(b) { b.onLoad({ filter: /shader-bit
   if (contents === was) throw new Error('PixiJS изменился: не нашёл, где он читает рисунки');
   return { contents, loader: 'js' };
 }); } };
+// Иван думает над шахматным ходом в отдельном потоке, у него свой файл. Его имя нужно самой игре.
+await make('thinker.ts', 'iife');
+common.define = { ...common.define, THINKER: JSON.stringify(names['thinker.js']) };
 await make('app.ts', 'esm', [lean, crisp]);
 // Экран входа и игра лежат в разных файлах: первый крошечный, второй подгружается по имени с хешем.
 await make('main.ts', 'esm', [{ name: 'app', setup(b) { b.onResolve({ filter: /^\.\/app\.ts$/ }, () => ({ path: names['app.js'], external: true })); } }]);

@@ -9,8 +9,10 @@ import { blend, Frame, newStance, stand, TOOL, type Actor, type View } from './r
 import { keysOf, tailorOf, type Piece, type Suit, type Tailor } from './suit.ts';
 
 const soft = (v: number) => v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
-/** Во сколько раз человек на ферме меньше, чем на клетке. */
-export const SCALE = .272;
+/** Во сколько раз человек на ферме меньше, чем на клетке: ростом он с прежнего фермера и Ивана. */
+export const SCALE = .215;
+/** Подошвы нарисованы ниже точки, от которой отсчитывается клетка. На столько надо поднять человека, чтобы он стоял на земле вровень с остальными. */
+export const SOLE = 19;
 
 /** Человек в движении: ставит узлы костюма по местам и решает, что рисовать раньше. Точки отсчитываются от ступней, в единицах клетки. */
 export class Puppet {
@@ -33,7 +35,7 @@ export class Puppet {
     if (this.pos.length !== s.rest.length) this.pos = new Float32Array(s.rest.length);
     if (this.idx.length !== s.idx.length) this.idx = new Uint32Array(s.idx.length);
   }
-  move(k: Actor, tall: number, wide: number, dt: number) {
+  move(k: Actor, wide: number, dt: number) {
     const s = this.suit;
     if (!s) return;
     this.t += dt; this.since += dt;
@@ -41,7 +43,7 @@ export class Puppet {
     let st = stand(k, this.now);
     if (this.since < .16) st = blend(this.from, this.now, this.since / .16, this.mix);
     this.shown.set(st);
-    const f = this.frame.solve(st, s.view, tall, wide, k.pose, k.t / Math.max(.01, k.dur)), walk = k.pose === 'walk';
+    const f = this.frame.solve(st, s.view, wide, k.pose, k.t / Math.max(.01, k.dur)), walk = k.pose === 'walk';
     this.pace += ((walk ? 1 : 0) - this.pace) * Math.min(1, dt * 6);
     if ((this.wink -= dt) < -.13) this.wink = 1.8 + Math.random() * 3.4;
     this.bend(s, f);
@@ -123,7 +125,7 @@ export class Figure {
   set(d: Doll) { if (d !== this.doll) { this.doll = d; this.turn = -1; } }
   get ready() { return !!this.mesh; }
   /** Прозрачна ли эта точка, не проверяем: для пальца хватает и прямоугольника. */
-  hit(x: number, y: number) { return Math.abs(x) < 13 && y < 3 && y > -64 * (1 + this.doll.tall * .1); }
+  hit(x: number, y: number) { return Math.abs(x) < 12 && y < 3 && y > -58; }
 
   tick(k: Actor, back: boolean, dt: number) {
     const { tailor, puppet } = this, view: View = back ? 'b' : 'f', other: View = back ? 'f' : 'b', turn = tailor.closet.turn;
@@ -140,7 +142,7 @@ export class Figure {
     s ??= this.suits[other];
     if (!s) return;
     this.show(s); this.view = view;
-    puppet.move(k, this.doll.tall, this.doll.wide, dt);
+    puppet.move(k, this.doll.wide, dt);
     const g = this.mesh!.geometry;
     g.getBuffer('aPosition').update();
     if (puppet.fresh) { puppet.fresh = false; g.indexBuffer.update(); }
@@ -153,7 +155,7 @@ export class Figure {
     puppet.wear(s);
     const geometry = new MeshGeometry({ positions: puppet.pos, uvs: s.uv, indices: puppet.idx }), tex = s.users.get('ферма')!.pic as Texture;
     if (!this.mesh) this.mesh = new Mesh({ geometry, texture: tex }); else { const old = this.mesh.geometry; this.mesh.geometry = geometry; this.mesh.texture = tex; old.destroy(true); }
-    this.mesh.scale.set(SCALE);
+    this.mesh.scale.set(SCALE); this.mesh.y = -SOLE * SCALE;
   }
   destroy() { const g = this.mesh?.geometry; this.mesh?.destroy(); g?.destroy(true); this.mesh = null; for (const s of Object.values(this.suits)) leave(s!, 'ферма'); this.suits = {}; }
 }
@@ -238,10 +240,10 @@ export class Mirror {
     const view: View = this.back ? 'b' : 'f', want = view + tailor.closet.turn;
     if (this.made !== want) { const s = tailor.get(this.doll, view, !small); if (s && (s === this.suit || GLASS.take(s))) { this.made = want; if (s !== this.suit) { if (this.suit) leave(this.suit, 'зеркало'); else this.shown?.(); this.suit = s; puppet.wear(s); } } }
     if (!this.suit) return true;
-    puppet.move(a, this.doll.tall, this.doll.wide, dt);
+    puppet.move(a, this.doll.wide, dt);
     this.zoom += ((this.near ? 1 : 0) - this.zoom) * Math.min(1, dt * 9);
-    const z = soft(this.zoom), k0 = Math.min(canvas.height / 330, canvas.width / 262), up = 1 + this.doll.tall * .1;
-    GLASS.draw(canvas, puppet, 0, (-138 + (-178 * up + 138) * z), k0 * (1 + .95 * z));
+    const z = soft(this.zoom), k0 = Math.min(canvas.height / 330, canvas.width / 262);
+    GLASS.draw(canvas, puppet, 0, -138 - 40 * z, k0 * (1 + .95 * z));
     return true;
   }
 }
@@ -252,7 +254,7 @@ export async function face(closet: Closet, art: Art, canvas: HTMLCanvasElement, 
     const s = closet.open ? tailorOf(closet).get(d, 'f', true) : null;
     if (FACES.get(canvas) !== me) return;                                                         // пока ждали, попросили другое лицо
     if (s && GLASS.take(s)) {
-      const p = new Puppet(); p.wear(s); p.move({ pose: 'stand', gait: 0, t: 0, dur: 1, wave: 0, idle: 0 }, 0, 0, 0);
+      const p = new Puppet(); p.wear(s); p.move({ pose: 'stand', gait: 0, t: 0, dur: 1, wave: 0, idle: 0 }, 0, 0);
       canvas.dataset.job = '';                                                                     // прежний фермер мог ещё грузиться: теперь он опоздал
       GLASS.draw(canvas, p, 0, -190, canvas.width / 150); leave(s, 'зеркало');
       return;

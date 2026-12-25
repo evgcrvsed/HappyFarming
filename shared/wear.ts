@@ -29,8 +29,8 @@ export const WEAR: Record<Slot, Wear[]> = Object.fromEntries(SLOTS.map(slot => [
 const BY = new Map<string, Wear>(SLOTS.flatMap(s => WEAR[s].map(w => [w.key, w] as const)));
 export const wear = (slot: string, id: string): Wear | undefined => BY.get(`${slot}/${id}`);
 
-/** Человек игрока. У вещи второй элемент - цвет, если игрок его менял; без него вещь заводского цвета. lash - цвет ресниц, если игрок его выбрал. tall и wide от -1 до 1. */
-export interface Doll { skin: string; hair: string; eyes: string; lash?: string; tall: number; wide: number; wear: Partial<Record<Slot, [string, string?]>> }
+/** Человек игрока. У вещи второй элемент - цвет, если игрок его менял; без него вещь заводского цвета. lash - цвет ресниц, если игрок его выбрал. wide - полнота от -1 до 1, а рост у всех один. */
+export interface Doll { skin: string; hair: string; eyes: string; lash?: string; wide: number; wear: Partial<Record<Slot, [string, string?]>> }
 /** Без этого человека не бывает: если место пустое, берётся первая вещь. */
 export const MUST: Slot[] = ['skin', 'eyes', 'mouth', 'under'];
 
@@ -41,7 +41,7 @@ export const isHex = (v: unknown): v is string => typeof v === 'string' && /^[0-
 export function cleanDoll(v: any): Doll | undefined {
   if (!v || typeof v !== 'object' || !v.wear || typeof v.wear !== 'object') return undefined;
   const k = (n: unknown) => typeof n === 'number' && n >= -1 && n <= 1 ? Math.round(n * 100) / 100 : 0;
-  const d: Doll = { skin: isHex(v.skin) ? v.skin : SKINS[1], hair: isHex(v.hair) ? v.hair : HAIRS[1], eyes: isHex(v.eyes) ? v.eyes : EYES[0], ...(isHex(v.lash) ? { lash: v.lash } : {}), tall: k(v.tall), wide: k(v.wide), wear: {} };
+  const d: Doll = { skin: isHex(v.skin) ? v.skin : SKINS[1], hair: isHex(v.hair) ? v.hair : HAIRS[1], eyes: isHex(v.eyes) ? v.eyes : EYES[0], ...(isHex(v.lash) ? { lash: v.lash } : {}), wide: k(v.wide), wear: {} };
   for (const s of SLOTS) {
     const w = Object.hasOwn(v.wear, s) && Array.isArray(v.wear[s]) ? v.wear[s] : [], item = typeof w[0] === 'string' ? wear(s, w[0]) : undefined, color = item && isHex(w[1]) ? tint(item, w[1]) : '';
     if (item) d.wear[s] = color ? [item.id, color] : [item.id];
@@ -54,7 +54,7 @@ const hex = (c: number[]) => c.map(v => Math.max(0, Math.min(255, Math.round(v))
 /** Первый свой человек похож на прежнего фермера: те же волосы, рубашка, комбинезон или платье и шляпа. */
 export function fromLook(l: { girl: boolean; hair: number[]; shirt: number[]; pants: number[]; hat: boolean }): Doll {
   return {
-    skin: SKINS[1], hair: hex(l.hair), eyes: EYES[0], tall: 0, wide: 0,
+    skin: SKINS[1], hair: hex(l.hair), eyes: EYES[0], wide: 0,
     wear: { skin: ['plain'], eyes: ['round'], brow: ['straight'], nose: ['button'], mouth: ['open'], ears: ['human'], paint: ['blush'], hair: [l.girl ? 'braids' : 'crop'], under: ['tank'], top: ['shirt', hex(l.shirt)], full: [l.girl ? 'dress' : 'overall', hex(l.pants)], shoes: ['boots'], ...(l.hat ? { hat: ['straw'] as [string] } : {}) },
   };
 }

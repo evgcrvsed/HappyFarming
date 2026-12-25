@@ -31,7 +31,7 @@ export interface Save {
   /** Гардероб: купленные вещи (место/вещь), цвета, в которые игрок перекрасил свои вещи, и сохранённые наряды. */
   wardrobe: string[]; dyes: Record<string, string>; outfits: Doll[];
   /** Мини-игры: сколько побед, лучшее время на каждом поле в секундах, сколько побед было в день day и за какую игру уже заплачено. */
-  games: { won: number; best: Partial<Record<Size, number>>; day: string; n: number; key: string };
+  games: { won: number; best: Partial<Record<Size, number>>; chess: Score; day: string; paid: number[]; keys: string[] };
 }
 export const SCHEMA = 2;
 
@@ -51,8 +51,13 @@ export type Ev =
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
   | { t: 'money' };
 
-/** За столько первых побед дня в мини-играх дают монеты: дальше играют ради рекорда. */
+/** За столько лучших побед дня в мини-играх дают монеты. */
 export const WINS = 3;
+/** Сколько последних игр помним, чтобы не засчитать одну и ту же дважды. */
+const RECALL = 12;
+/** Сколько партий выиграно, сыграно вничью и проиграно. */
+export interface Score { won: number; drawn: number; lost: number }
+const noScore = (): Score => ({ won: 0, drawn: 0, lost: 0 });
 /** Сколько нарядов можно сохранить. */
 export const OUTFITS = 6;
 const KEYS = new Set(SLOTS.flatMap(s => WEAR[s].map(w => w.key)));
@@ -101,7 +106,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, day: '', n: 0, key: '' },
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, season: 'summer', guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, chess: noScore(), day: '', paid: [], keys: [] },
   };
 }
 
@@ -121,8 +126,8 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   out.helper = { ...n.helper, ...d.helper }; delete (out.helper as { sell?: boolean }).sell;
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   if (!out.birds || typeof out.birds !== 'object' || Array.isArray(out.birds)) out.birds = {};
-  const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']>, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '';
-  out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), day: text(m.day), n: whole(m.n), key: text(m.key) };
+  const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']> & { key?: string }, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '', score = (q?: Partial<Score>): Score => ({ won: whole(q?.won), drawn: whole(q?.drawn), lost: whole(q?.lost) });
+  out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), chess: score(m.chess), day: text(m.day), paid: list(m.paid).map(whole).filter(Boolean).slice(0, WINS), keys: list(m.keys ?? [m.key]).map(text).filter(Boolean).slice(-RECALL) };
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
@@ -725,14 +730,33 @@ export class Game {
     return true;
   }
   bonusSum() { return 50 + 20 * this.s.level; }
-  /** Победа в мини-игре. key - которая это игра: за одну дважды не платят, даже если страницу перезагрузили. duo - играли вдвоём. null - эту победу уже засчитали. */
+  /** Награда за мини-игру: монеты дают за лучшие победы дня. Если за них уже заплатили, за победу дороже дают разницу: быстрая лёгкая партия не отнимает монет у трудной. Возвращает, сколько дали. */
+  private purse(gold: number, day: string): number {
+    const m = this.s.games;
+    if (m.day !== day) { m.day = day; m.paid = []; }
+    const least = m.paid.length < WINS ? 0 : Math.min(...m.paid), more = gold - least;
+    if (more <= 0) return 0;
+    if (least) m.paid.splice(m.paid.indexOf(least), 1);
+    m.paid.push(gold); this.earn(more); this.sound('coin');
+    return more;
+  }
+  /** Игру key уже засчитали. Если нет, запоминает её. */
+  private counted(key: string): boolean { const { keys } = this.s.games; if (keys.includes(key)) return true; keys.push(key); if (keys.length > RECALL) keys.shift(); return false; }
+  /** Победа в сапёре. key - которая это игра: за одну дважды не платят, даже если страницу перезагрузили. duo - играли вдвоём. null - эту победу уже засчитали. */
   wonGame(key: string, size: Size, sec: number, duo: boolean, day: string): { gold: number; best: boolean } | null {
-    const m = this.s.games, was = m.best[size], gold = m.day === day && m.n >= WINS ? 0 : BOARDS[size].gold * (duo ? 2 : 1);
-    if (m.key === key) return null;
-    if (m.day !== day) { m.day = day; m.n = 0; }
-    m.key = key; m.won++; m.n++; if (was === undefined || sec < was) m.best[size] = sec;
-    this.touch(); if (gold) { this.earn(gold); this.sound('coin'); }
-    return { gold, best: was !== undefined && sec < was };
+    const m = this.s.games, was = m.best[size];
+    if (this.counted(key)) return null;
+    m.won++; if (was === undefined || sec < was) m.best[size] = sec;
+    this.touch();
+    return { gold: this.purse(BOARDS[size].gold * (duo ? 2 : 1), day), best: was !== undefined && sec < was };
+  }
+  /** Партия в шахматы окончена. score: 1 - победа, 0 - ничья, -1 - поражение, gold - сколько монет за неё полагается. null - эту партию уже засчитали. */
+  playedChess(key: string, score: number, gold: number, day: string): { gold: number } | null {
+    const m = this.s.games;
+    if (this.counted(key)) return null;
+    m.chess[score > 0 ? 'won' : score < 0 ? 'lost' : 'drawn']++;
+    this.touch();
+    return { gold: this.purse(gold, day) };
   }
   takeBonus(day: string): boolean {
     if (this.s.bonus_day === day) return false;
@@ -829,8 +853,8 @@ export class Game {
   }
   /** Цвет ресниц. Без цвета - как нарисованы. */
   lash(color = ''): boolean { const d = this.self; if (!d || color && !isHex(color)) return false; const { lash: _, ...rest } = d; return this.restyle(color ? { ...rest, lash: color } : rest); }
-  /** Рост и полнота, от -1 до 1. */
-  shape(k: 'tall' | 'wide', v: number): boolean { const d = this.self; return !!d && this.restyle({ ...d, [k]: Math.round(Math.max(-1, Math.min(1, v || 0)) * 100) / 100 }); }
+  /** Полнота, от -1 до 1. */
+  shape(v: number): boolean { const d = this.self; return !!d && this.restyle({ ...d, wide: Math.round(Math.max(-1, Math.min(1, v || 0)) * 100) / 100 }); }
   /** Меняет облик целиком, например на сохранённый наряд. Чего у игрока нет, то не наденется. */
   dress(v: Doll): boolean {
     const d = this.self && cleanDoll(v);
@@ -844,8 +868,8 @@ export class Game {
   dropOutfit(n: number) { this.s.outfits.splice(n, 1); this.touch(); }
   /** Случайный облик из того, что у игрока есть. Одежда берёт цвета из трёх случайных красок, чтобы вещи подходили друг к другу. */
   randomLook(): Doll {
-    const yes = (k: number) => this.rnd() < k, all = Object.values(DYES).map(c => c[1]), dyes = [this.pick(all), this.pick(all), this.pick(all)], step = () => Math.round((this.rnd() - .5) * 20) / 20;
-    const d: Doll = { skin: this.pick(yes(.9) ? SKINS.slice(0, 7) : SKINS), hair: this.pick(HAIRS), eyes: this.pick(EYES), tall: step(), wide: step(), wear: {} };
+    const yes = (k: number) => this.rnd() < k, all = Object.values(DYES).map(c => c[1]), dyes = [this.pick(all), this.pick(all), this.pick(all)];
+    const d: Doll = { skin: this.pick(yes(.9) ? SKINS.slice(0, 7) : SKINS), hair: this.pick(HAIRS), eyes: this.pick(EYES), wide: Math.round((this.rnd() - .5) * 20) / 20, wear: {} };
     const some = (s: Slot, k = 1) => { const mine = yes(k) ? WEAR[s].filter(w => this.owns(w)) : []; if (!mine.length) return false; const w = this.pick(mine); d.wear[s] = w.paint === '*' && yes(.8) ? [w.id, this.pick(dyes)] : [w.id]; return true; };
     for (const [s, k] of [['eyes', 1], ['brow', .95], ['nose', .95], ['mouth', 1], ['ears', .9], ['paint', .4], ['mus', .12], ['beard', .12], ['hair', .97], ['under', 1], ['top', .9], ['outer', .3], ['shoes', .95], ['socks', .6], ['hat', .5], ['glasses', .25], ['earring', .3], ['gloves', .2], ['neck', .3], ['belt', .25], ['wrist', .3], ['back', .25], ['tail', .12]] as [Slot, number][]) some(s, k);
     if (yes(.7)) d.wear.skin = [WEAR.skin[0].id]; else some('skin');

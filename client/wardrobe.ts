@@ -51,7 +51,7 @@ export class Wardrobe {
   private was: Doll | null = null;
   private e: Record<'root' | 'glass' | 'parts' | 'slots' | 'shelf' | 'tint' | 'name' | 'dyes' | 'deal', HTMLElement> | null = null;
   private mirror: Mirror | null = null; private seen = '';
-  private tiles: Tile[] = []; private none: HTMLElement | null = null; private note: HTMLElement | null = null; private veil: HTMLElement | null = null; private sizes: [('tall' | 'wide'), HTMLInputElement, HTMLButtonElement][] = [];
+  private tiles: Tile[] = []; private none: HTMLElement | null = null; private note: HTMLElement | null = null; private veil: HTMLElement | null = null; private size: [HTMLInputElement, HTMLButtonElement] | null = null;
   /** Что красим у глаз: сами глаза или ресницы. */
   private lashes = false;
   /** У глаз со своим рисунком ресниц нет, поэтому красим сами глаза, даже если выбраны «Ресницы». */
@@ -123,7 +123,7 @@ export class Wardrobe {
     this.mirror!.near = !!part.near;
     if (behind || part.near || this.behind) this.mirror!.back = behind;                                                // крылья и хвост видно со спины, лицо спереди, а в остальном как повернули
     this.behind = behind;
-    this.eye!.disconnect(); this.tiles = []; this.sizes = []; this.none = this.note = this.veil = null;
+    this.eye!.disconnect(); this.tiles = []; this.size = this.none = this.note = this.veil = null;
     if (sets) this.sets = '';                                                                                          // наряды разложит sync
     else {
       const px = Math.round(64 * Math.min(3, devicePixelRatio || 1));
@@ -135,7 +135,7 @@ export class Wardrobe {
         return { w, pic, state, near: false, mode: '', ink: null, el: h('button', { class: 'cloth', type: 'button', onclick: () => this.tap(w) }, pic, h('b', {}, w.name), state) };
       });
       this.none = MUST.includes(slot) ? null : h('button', { class: 'cloth', type: 'button', onclick: () => { this.fit = this.fit?.w.slot === slot ? null : this.fit; this.g.takeOff(slot); this.was = null; this.app.snd.play('click'); this.changed(); } }, svg(NONE, 44, 40), h('b', {}, 'Ничего'));
-      e.shelf.replaceChildren(this.note, this.veil, ...(part.id === 'body' ? [this.sliders(d)] : []), h('div', { class: 'cloths' }, this.none, this.tiles.map(t => t.el)), this.old!);
+      e.shelf.replaceChildren(this.note, this.veil, ...(part.id === 'body' ? [this.slider(d)] : []), h('div', { class: 'cloths' }, this.none, this.tiles.map(t => t.el)), this.old!);
       for (const t of this.tiles) this.eye!.observe(t.el);
     }
     this.blurred();
@@ -152,15 +152,12 @@ export class Wardrobe {
   }
   private behind = false;
   private blurred() { if (this.note) this.note.hidden = this.tiles.every(t => this.closet.has(t.w)); }
-  private sliders(d: Doll) {
-    const one = (k: 'tall' | 'wide', name: string, plain: string) => {
-      let from = 0, was: Doll | null = null;
-      const set = (v: number, back: Doll | null = null) => { this.g.shape(k, v); this.was = back; this.changed(); };
-      const input = h('input', { type: 'range', min: -1, max: 1, step: .05, value: d[k], 'aria-label': name, oninput: () => set(+input.value), onpointerdown: () => { from = this.g.self![k]; was = this.was; }, onpointercancel: () => set(from, was) }), b = h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.app.snd.play('click'); set(0); } }, plain);
-      this.sizes.push([k, input, b]);
-      return h('div', { class: 'size' }, h('b', {}, name), input, b);
-    };
-    return h('div', { class: 'sizes' }, one('tall', 'Рост', 'Обычный'), one('wide', 'Полнота', 'Обычная'));
+  private slider(d: Doll) {
+    let from = 0, was: Doll | null = null;
+    const set = (v: number, back: Doll | null = null) => { this.g.shape(v); this.was = back; this.changed(); };
+    const input = h('input', { type: 'range', min: -1, max: 1, step: .05, value: d.wide, 'aria-label': 'Полнота', oninput: () => set(+input.value), onpointerdown: () => { from = this.g.self!.wide; was = this.was; }, onpointercancel: () => set(from, was) }), b = h('button', { class: 'btn small gray', type: 'button', onclick: () => { this.app.snd.play('click'); set(0); } }, 'Обычная');
+    this.size = [input, b];
+    return h('div', { class: 'size' }, h('b', {}, 'Полнота'), input, b);
   }
 
   // ------------------------------------------------------------ надеть, примерить, купить
@@ -216,7 +213,7 @@ export class Wardrobe {
       if (t.near) this.draw(t);
     }
     if (this.none) { const on = !d.wear[this.slot] && this.fit?.w.slot !== this.slot; this.none.className = 'cloth none' + (on ? ' on' : ''); this.none.setAttribute('aria-pressed', String(on)); }
-    for (const [k, input, b] of this.sizes) { if (+input.value !== d[k]) input.value = String(d[k]); b.disabled = !d[k]; }
+    if (this.size) { const [input, b] = this.size; if (+input.value !== d.wide) input.value = String(d.wide); b.disabled = !d.wide; }
     if (!this.part.slots.length) { const sets = now + JSON.stringify(g.s.outfits); if (sets !== this.sets) { this.sets = sets; this.outfits(); } }
     this.colors(show); this.offer();
   }

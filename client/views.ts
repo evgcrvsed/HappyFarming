@@ -4,7 +4,7 @@ import { D } from '../shared/data.ts';
 import type { Obj } from '../shared/farm.ts';
 import type { Look } from '../shared/game.ts';
 import { Pic } from './assets.ts';
-import { Figure, SCALE } from './doll.ts';
+import { Figure, SCALE, SOLE } from './doll.ts';
 import type { Rig, Sim, Walker } from './sim.ts';
 import { Routine } from './life.ts';
 import { Water, type Wind } from './shaders.ts';
@@ -420,7 +420,7 @@ export class Person {
     if (own && (!own.ready || w.seen(x, y, 80))) {
       own.puppet.asleep = this.asleep; own.tick(k, k.back, dt);
       if (own.mesh) { if (!own.mesh.parent) this.box.addChild(own.mesh); own.mesh.scale.x = SCALE * k.dir; }
-      if (own.ready && k.pose === 'water' && k.t / k.dur > .34 && k.t / k.dur < .84) { const [a, b] = own.puppet.spout; this.pour(dt, x + a * SCALE * k.dir, y + 4 + b * SCALE, y); }
+      if (own.ready && k.pose === 'water' && k.t / k.dur > .34 && k.t / k.dur < .84) { const [a, b] = own.puppet.spout; this.pour(dt, x + a * SCALE * k.dir, y + 4 + (b - SOLE) * SCALE, y); }
     }
     const old = !own || !own.ready && (this.late -= dt) < 0;                                 // картинки одежды обычно приходят быстрее, чем успеваешь заметить; прежний фермер выходит, только если они застряли
     for (const p of [body, ...this.wear]) p.visible = old;

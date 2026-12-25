@@ -8,7 +8,10 @@ import { placeOf } from './guests.ts';
 /** Сколько последних сообщений получает тот, кто только что вошёл. */
 const KEEP = 80;
 let log: Say[] = [];
-export async function init() { log = await db.said(KEEP); }
+/** Запас номеров для новых сообщений. */
+let ids: number[] = [], more: Promise<void> | null = null;
+const stock = () => more ??= db.chatIds(50).then(list => { ids.push(...list); }).finally(() => { more = null; });
+export async function init() { log = await db.said(KEEP); await stock(); }
 /** Чего игрок ещё не видел. last - последнее, что у него есть. */
 export const since = (last: number): Say[] => last > 0 && last <= (log.at(-1)?.id ?? 0) ? log.filter(m => m.id > last) : log;
 
@@ -40,12 +43,15 @@ export async function say(who: Who, b: { lease?: unknown; text?: unknown; key?: 
   if (q.n < 1) return { no: 'Слишком быстро, подожди пару секунд' };
   q.n--; q.key = key;
   if (b.here !== undefined) return q.said = Promise.resolve(close(l.room, who.login, text, here));
-  // пишем строго по одному: у всех игроков сообщения идут в одном порядке
-  q.said = inTurn(0, async () => {
-    const m: Say = { ...await db.say(who.id, text), who: who.login, text };
+  // слова сразу уходят всем, а в базу записываются следом: ждать её разговору незачем
+  q.said = (async () => {
+    if (!ids.length) await stock();
+    const m: Say = { id: ids.shift()!, who: who.login, text, at: t };
+    if (ids.length < 20) stock().catch(() => {});
     log.push(m); if (log.length > KEEP) log.shift();
     broadcast('say', m);
+    inTurn(0, () => db.say(m.id, who.id, text, t)).catch(e => console.error('сообщение не записано:', e.message));
     return m;
-  });
+  })();
   return q.said.catch(e => { q.key = ''; throw e; });
 }

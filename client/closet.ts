@@ -1,5 +1,6 @@
 // Картинки одежды, причёсок и лиц: что уже нарисовано, загрузка по одной и покраска.
 import { MUST, paintOf, slotKind, type Doll, type Paint, type Wear } from '../shared/wear.ts';
+import { heavy } from './net.ts';
 import type { View } from './rig.ts';
 
 /** Место вещи: x, y, w, h в файле, потом x, y, w, h на клетке 320 на 320. У вещей без манекена вместо клетки точка привязки. */
@@ -139,8 +140,8 @@ export class Closet {
   }
   /** Одна попытка загрузить картинку. После третьей неудачи её перестают ждать, а сами попытки идут дальше, всё реже. */
   private bring(file: string, n: number, done: () => void) {
-    const im = new Image(); im.src = '/art/wear/' + file;
-    im.decode().then(() => {
+    const im = new Image();
+    heavy(() => { im.src = '/art/wear/' + file; return im.decode(); }).then(() => {
       this.pics.set(file, im); done();
       if (this.lost.delete(file)) { clearTimeout(this.soon); this.soon = window.setTimeout(() => { this.soon = 0; this.turn++; this.again(); }, 250); }      // кого-то уже одели без неё
     }, () => {

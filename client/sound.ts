@@ -1,4 +1,6 @@
 // Звуки: короткие через WebAudio, музыка и фон потоком, чтобы не занимать память телефона.
+import { heavy } from './net.ts';
+
 interface Snd { id: string; title: string; group: string; files: string[]; loop?: boolean; vol: number }
 declare const SOUNDS: Snd[];                 // список с адресами вписывает сборка (tools/build.ts)
 export interface SoundOpts { sound: boolean; music: boolean; nature: boolean }
@@ -102,7 +104,7 @@ export class Sound {
   }
   private load(url: string): Promise<AudioBuffer | null> {
     let p = this.buf.get(url);
-    if (!p) { p = fetch(url).then(r => r.arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => { this.buf.delete(url); return null; }); this.buf.set(url, p); }
+    if (!p) { p = heavy(async () => (await fetch(url)).arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => { this.buf.delete(url); return null; }); this.buf.set(url, p); }
     return p;
   }
   /** pan: -1 слева, 1 справа. */
