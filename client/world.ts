@@ -20,6 +20,8 @@ import { skyAt, Weather } from './weather.ts';
 import { Seasons, Year, type Season } from './year.ts';
 
 export type Quality = 'auto' | 'high' | 'low';
+/** Что было до упрощения: листва через кадр, свет, густота травы, мелочи, частицы, точки. */
+type Ease = [boolean, boolean, number, boolean, number, number];
 export interface Mark { x: number; y: number; w: number; h: number; ok: boolean | 'soft' | 'area' | 'mine' }
 export interface GhostSpec { pic: string; x: number; y: number; w: number; h: number; ok: boolean; dir: number; dy: number }
 
@@ -51,7 +53,10 @@ const hex = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 
 /** Телефоны считают с половинной точностью, если не попросить иначе: на большом атласе место рисунка округляется до целой точки, и всё мылится. На компьютере этого не видно. */
 GlProgram.defaultOptions.preferredFragmentPrecision = 'highp';
 /** Сколько точек рисуем на точку страницы. Телефону столько, сколько есть у экрана: иначе он растянет картинку и всё станет мутным. Большому монитору больше двух не потянуть. */
-const dots = (low: boolean) => Math.min(devicePixelRatio || 1, low ? touch ? 2 : 1.25 : Math.max(2, Math.sqrt(4.7e6 / (innerWidth * innerHeight))));
+const dots = (q: Quality) => {
+  const low = q === 'low', poor = weak && q !== 'high', full = Math.max(2, Math.sqrt(4.7e6 / (innerWidth * innerHeight)));
+  return Math.min(devicePixelRatio || 1, touch ? low && poor ? 1.5 : low || poor ? 2 : full : low ? 1.25 : poor ? 1.5 : 2);
+};
 /** Насколько можно отъехать и приблизиться. */
 const FAR = .5, NEAR = 4;
 
@@ -111,7 +116,7 @@ export class World {
     art.onFade = (p, old) => this.crossfade(p, old);
   }
   async start(box: HTMLElement) {
-    await this.r.init({ width: innerWidth, height: innerHeight, resolution: weak && !touch ? Math.min(devicePixelRatio || 1, 1.5) : dots(weak), autoDensity: true, antialias: false, backgroundAlpha: 1, background: '#cfe8f3', powerPreference: 'high-performance' });
+    await this.r.init({ width: innerWidth, height: innerHeight, resolution: dots('auto'), autoDensity: true, antialias: false, backgroundAlpha: 1, background: '#cfe8f3', powerPreference: 'high-performance' });
     if (!(this.r.gl instanceof WebGL2RenderingContext)) throw new Error('нужен WebGL 2');
     this.light = new Light(this.r as never, this.wind);
     this.seasons = new Seasons(this.r as never, this.art, this.wind);
@@ -453,10 +458,10 @@ export class World {
   private farT = 0; private matchT = 0;
   /** Вблизи на обычном экране лёгкие картинки мутнеют: берём крупные, но только для того, что видно. Отъехали надолго: возвращаем лёгкие. */
   private focus(dt: number) {
-    const a = this.art;
-    if (a.own === 'hi' || weak) return;
-    if (this.cam.z * this.r.resolution > 1.75) { this.farT = 0; if (a.q !== 'hi') { a.q = 'hi'; this.matchT = 0; for (const t of this.trees) t.again(); } }
-    else if (a.q === 'hi' && (this.farT += dt) > 20) a.q = 'lo';
+    const a = this.art, poor = weak && this.quality !== 'high';      // слабому устройству крупные картинки только по просьбе
+    if (a.own === 'hi' || poor && a.q === 'lo') return;
+    if (!poor && this.cam.z * this.r.resolution > 1.75) { this.farT = 0; if (a.q !== 'hi') { a.q = 'hi'; this.matchT = 0; for (const t of this.trees) t.again(); } }
+    else if (a.q === 'hi' && (this.farT += dt) > 20) { a.q = 'lo'; this.matchT = 0; }
     if ((this.matchT -= dt) < 0) { this.matchT = .35; a.match(p => { for (let c: Container | null = p; c; c = c.parent) if (!c.visible || c.culled) return false; return true; }); }
   }
   glide(x: number, y: number, z?: number) { const [wx, wy] = iso(x, y); this.goal = { x: wx, y: wy, z }; }
@@ -548,28 +553,33 @@ export class World {
   }
 
   // ------------------------------------------------------------ кадр
-  private slow = 0; private frames = 0; private beat = 0;
+  private slow = 0; private frames = 0; private steady = 0; private hope = 0; private eased: Ease[] | null = []; private beat = 0;
   /** Листва обновляется через кадр, если кадров и так много или устройство не успевает: глазу незаметно, а батарея целее. */
   half = weak; private quick = false;
   rest(k: number) { return (this.half || this.quick) && ((this.beat + k) & 1) === 0; }
-  /** Если устройство не успевает, постепенно упрощаем картинку. Тридцать кадров в секунду ещё не повод: столько ставят сами телефоны и ноутбуки, когда берегут заряд.
-   *  Чёткость на телефоне не трогаем: точек там всегда не меньше двух на точку страницы, а трава густая. */
+  /** Если устройство не успевает, постепенно упрощаем картинку, а когда оно снова успевает, возвращаем. Тридцать кадров в секунду ещё не повод: столько ставят сами телефоны и ноутбуки, когда берегут заряд.
+   *  Чёткость на телефоне трогаем последней, и точек там остаётся не меньше двух на точку страницы. */
   private measure(dt: number) {
     if (this.quality !== 'auto' || document.hidden || this.t < 4) return;
-    this.slow = this.slow * .97 + (dt > .042 ? 1 : 0) * .03; this.frames++;
+    this.slow = this.slow * .97 + (dt > .04 ? 1 : 0) * .03;
+    this.frames = this.slow < .1 ? 0 : this.frames + 1; this.steady = this.slow < .02 ? this.steady + dt : 0;      // отдельные заминки не копим
+    const { r, lawn, light, sparks } = this;
+    if (this.steady > 20 && this.eased?.length) { [this.half, light.on, lawn.density, this.rich, sparks.limit, r.resolution] = this.eased.pop()!; this.steady = 0; this.hope = this.t + 40; return; }
     if (this.slow < .55 || this.frames < 120) return;
-    this.frames = 0; this.slow = 0;
-    const { r, lawn, light } = this;
-    if (!this.half) this.half = true; else if (r.resolution > 2) r.resolution = 2; else if (touch && light.on) light.on = false; else if (lawn.density > .65) lawn.density = touch ? .6 : .4; else if (light.on) light.on = false;
-    else if (!touch && r.resolution > 1) r.resolution = Math.max(1, r.resolution - .5); else if (this.rich) { this.rich = false; this.sparks.limit = 70; } else if (!touch) lawn.density = 0;
+    this.frames = this.slow = 0;
+    if (this.t < this.hope) this.eased = null;                       // только вернули, и опять тормозит: значит, это его предел
+    const now = (): Ease => [this.half, light.on, lawn.density, this.rich, sparks.limit, r.resolution], was = now(), least = touch && !weak ? 2 : 1, plain = () => { this.rich = false; sparks.limit = 70; };
+    if (!this.half) this.half = true; else if (touch && light.on) light.on = false; else if (lawn.density > .65) lawn.density = touch ? .6 : .4; else if (light.on) light.on = false;
+    else if (touch && this.rich) plain(); else if (r.resolution > least) r.resolution = Math.max(least, r.resolution - .5); else if (this.rich) plain(); else if (least < 2) lawn.density = 0;
+    if (now().some((v, i) => v !== was[i])) this.eased?.push(was);
   }
   private sweep = 9; cloudTint = 0xffffff;
   private splash = () => { const v = this.view, x = v.x0 + Math.random() * (v.x1 - v.x0), y = Math.max(HORIZON + 60, v.y0) + Math.random() * (v.y1 - Math.max(HORIZON + 60, v.y0)); this.sparks.fly(this.art.has('fx_rainsplash1') ? Math.random() < .5 ? 'fx_rainsplash1' : 'fx_rainsplash2' : 'fx_splash1', { x, y, life: .3, size: 7, grow: .8, alpha: .5 }); };
   setQuality(q: Quality) {
-    this.quality = q; this.slow = this.frames = 0;
+    this.quality = q; this.slow = this.frames = this.steady = this.hope = 0; this.eased = [];
     const low = q === 'low' || q === 'auto' && weak;
     this.half = low; this.light.on = !low; this.rich = !low; this.lawn.density = low ? touch ? .6 : .4 : 1; this.sparks.limit = low ? 90 : 260;
-    this.r.resolution = dots(low); this.resize();
+    this.r.resolution = dots(q); this.resize();
   }
   /** Общие часы всех, кто на ферме: время сервера в секундах. Идут плавно, даже когда уточняются. */
   now = Date.now() / 1000; clock = () => Date.now() / 1000;
@@ -619,7 +629,7 @@ export class World {
     const feet: [number, number, number, number][] = [];
     for (const [w, r, on] of [[this.sim.me, 24, true], [this.sim.ivan, 24, !this.g.visit], [this.sim.pet, 18, true], ...[...this.folk.values()].map(q => [q.k, 24, q.k.seen] as const)] as const) if (on) { const [x, y] = iso(w.x, w.y); if (this.seen(x, y)) feet.push([x, y + 3, r, 1]); if (w.moving) this.lawn.press(w.x, w.y, dt * 3.4); }
     this.lawn.feet = feet;
-    this.lawn.update(dt, this.view, c.z);
+    this.lawn.soft = !this.light.on || this.r.resolution > 2; this.lawn.update(dt, this.view, c.z);
     for (const p of this.meadow) if (!(p.culled = !this.seen(p.x, p.y, 90)) && p.id && p.visible && !/pebbles|rock|stump|sign|mushroom/.test(p.id)) p.skew.x = -this.wind.lean(p.x, p.y, hash(p.x | 0, p.y | 0)) * .1;
     this.waves.forEach(v => v.flow(t, undefined, this.frost, this.gilt, this.late)); this.far.x = c.x * .1;
     const glint = .74 + .2 * Math.sin(t * 5);

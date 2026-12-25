@@ -94,7 +94,7 @@ void main(){vec2 g=cellOf(vP);vec3 c=land(vP);
 
 const BLADE_V = HEAD + VIEW + LIB + LAND + `
 in vec2 aQ;in vec4 aBlade;in vec3 aLook;uniform sampler2D uMask;uniform float uT;uniform float uPower;uniform vec4 uFeet[8];uniform int uFeetN;uniform vec3 uPetal[4];uniform vec2 uBloom;
-out vec3 vCol;out vec2 vK;
+out vec3 vCol;out vec2 vK;out float vX;
 void main(){
  vec2 p=(uTransformMatrix*vec3(aBlade.xy,1.)).xy;
  vec4 m=textureLod(uMask,(cellOf(p)+uGrid.x)*uGrid.y,0.);
@@ -102,7 +102,7 @@ void main(){
  float grow=smoothstep(.36,.72,m.r+(aLook.x-.5)*.24);
  float h=aBlade.z*(.55+1.05*big*big+.35*big)*grow*f*(1.-.62*m.g);
  bool bloom=aLook.z>.5;
- vK=vec2(0.);vCol=vec3(0.);
+ vK=vec2(0.);vCol=vec3(0.);vX=aQ.x;
  float s=uSnow>0.?snowAt(p):0.;if(bloom)h=mix(h,2.4,uBloom.y);else h*=1.-.68*s;
  if(h<2.2||bloom&&(s>.4||m.r<.3||m.g>.4&&uBloom.y<.5||textureLod(uNoise,p*vec2(.008,.014)/64.+.37,0.).a<1.-uBloom.x)){gl_Position=vec4(3.,3.,0.,1.);return;}
  float u=gust(p),w=((u-.34)*1.75+sin(uT*2.3+aBlade.w*6.3)*.13+sin(uT*4.7+aBlade.w*17.)*.04)*uPower;
@@ -117,8 +117,8 @@ void main(){
   vCol=mix(lo,hi,y*y)+vec3(.15,.13,.06)*(u-.42)*y*1.5;if(s>0.)vCol=mix(vCol,snowy(p)*mix(.97,1.03,y),s*(aLook.x>.93?.45+.3*y:.93+.07*y));}
  vCol=mix(uFar,vCol,.35+.65*f)*mix(vec3(1.),vec3(.85,.89,.97),cloudAt(p)*uShade*f);
  gl_Position=vec4((uProjectionMatrix*uWorldTransformMatrix*vec3(q,1.)).xy,0.,1.);}`;
-const BLADE_F = HEAD + `in vec3 vCol;in vec2 vK;out vec4 o;
-void main(){float r=length(vK);if(r>.0){float a=atan(vK.y,vK.x);if(r>.80+.24*cos(a*5.+vCol.b*9.))discard;vec3 c=vCol*(.90+.14*r);o=vec4(r<.33?mix(vec3(1.,.80,.36),vec3(.95,.66,.30),r*2.):c,1.);}else o=vec4(vCol,1.);}`;
+const BLADE_F = HEAD + `in vec3 vCol;in vec2 vK;in float vX;out vec4 o;uniform float uSoft;
+void main(){float r=length(vK),e=fwidth(vX);if(r>.0){float a=atan(vK.y,vK.x);if(r>.80+.24*cos(a*5.+vCol.b*9.))discard;vec3 c=vCol*(.90+.14*r);o=vec4(r<.33?mix(vec3(1.,.80,.36),vec3(.95,.66,.30),r*2.):c,1.);}else{float a=uSoft>0.?clamp((1.-abs(vX))/max(e,1e-4)+.35,0.,1.):1.;o=vec4(vCol*a,a);}}`;
 
 const seedOf = seeded('трава'), petal = seeded('цветы');
 /** Цветочки в траве: в каждой густоте одни и те же, поэтому они на месте при любом увеличении и на любом устройстве. */
@@ -161,6 +161,7 @@ export class Lawn {
   private pressed: Float32Array = new Float32Array(0);
   private wind: Wind;
   density = 1;                                         // 0 - без травинок, 1 - густо
+  soft = false;                                        // смягчать края травинок: там, где этого не делает видеокарта, иначе кончики искрят на ветру
   feet: V4[] = [];
 
   constructor(wind: Wind) {
@@ -174,7 +175,7 @@ export class Lawn {
     this.gshader = new Shader({ glProgram: program(GROUND_V, GROUND_F, 'ground'), resources: { u: { ...common, uGrassAvg: { value: new Float32Array([1, 1, 1]), type: 'vec3<f32>' } }, uNoise: wind.source, uMask: Texture.WHITE.source, uGrass: Texture.WHITE.source } });
     this.shader = new Shader({
       glProgram: program(BLADE_V, BLADE_F, 'blade'), resources: {
-        u: { ...common, uT: { value: 0, type: 'f32' }, uPower: { value: 1, type: 'f32' }, uFeet: { value: new Float32Array(32), type: 'vec4<f32>', size: 8 }, uFeetN: { value: 0, type: 'i32' }, uPetal: { value: new Float32Array(12), type: 'vec3<f32>', size: 4 }, uBloom: { value: new Float32Array([.48, 0]), type: 'vec2<f32>' } },
+        u: { ...common, uT: { value: 0, type: 'f32' }, uPower: { value: 1, type: 'f32' }, uFeet: { value: new Float32Array(32), type: 'vec4<f32>', size: 8 }, uFeetN: { value: 0, type: 'i32' }, uPetal: { value: new Float32Array(12), type: 'vec3<f32>', size: 4 }, uBloom: { value: new Float32Array([.48, 0]), type: 'vec2<f32>' }, uSoft: { value: 0, type: 'f32' } },
         uNoise: wind.source, uMask: Texture.WHITE.source,
       },
     });
@@ -231,14 +232,14 @@ export class Lawn {
     let moved = false;
     for (let i = 0; i < p.length; i++) if (p[i] > 0) { p[i] = Math.max(0, p[i] - dt * .22); m[i * 4 + 1] = p[i] * 255; moved = true; }
     if (moved) this.src.update();
-    u.uT = this.wind.t % 4000; u.uPower = this.wind.power;
+    u.uT = this.wind.t % 4000; u.uPower = this.wind.power; u.uSoft = this.soft ? 1 : 0;
     const feet = u.uFeet as Float32Array;
     u.uFeetN = Math.min(8, this.feet.length);
     this.feet.slice(0, 8).forEach((f, i) => feet.set(f, i * 4));
     // показываем только куски, которые попадают на экран
     const x0 = Math.floor(view.x0 / TW), x1 = Math.floor(view.x1 / TW), y0 = Math.floor(Math.max(view.y0, HORIZON) / TH), y1 = Math.floor((view.y1 + 30) / TH);
     // издалека трава реже и толще. Но у телефона точек втрое больше: там и мелкие травинки видны, а луга на экран влезает немного. Смотрим на размер вида, а не на число кусков: иначе густота прыгала бы, пока двигают поле
-    const k = zoom * this.density, lod = touch ? this.density > .7 && (view.x1 - view.x0) * (view.y1 - view.y0) < 14 * TW * TH ? 0 : 1 : k > .78 ? 0 : k > .5 ? 1 : 2, key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
+    const k = zoom * this.density, lod = k > .78 || touch && this.density > .7 && (view.x1 - view.x0) * (view.y1 - view.y0) < 14 * TW * TH ? 0 : touch || k > .5 ? 1 : 2, key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
     if (key === this.shown) return;
     this.shown = key;
     let n = 0;
