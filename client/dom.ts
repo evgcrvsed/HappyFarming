@@ -34,4 +34,9 @@ export const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: Parent
 export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const css = (c: number[]) => `rgb(${c.join(',')})`;
+const nav = navigator as Navigator & { deviceMemory?: number };
+/** Телефон или планшет: управляют пальцем. */
+export const touch = matchMedia('(pointer: coarse)').matches;
+/** Слабое ли устройство: меньше точек, частиц и мелочей. Число ядер у телефонов не смотрим: браузеры его нарочно занижают. */
+export const weak = (nav.deviceMemory || 8) < 4 || !touch && (nav.hardwareConcurrency || 8) < 4;
 export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));

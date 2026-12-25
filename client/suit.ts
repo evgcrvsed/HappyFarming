@@ -3,10 +3,10 @@
 // и складываются в один лист, а сверху идёт сетка треугольников: каждый её узел держится за одну, две или три кости.
 import { paintOf, wear, type Doll, type Slot, type Wear } from '../shared/wear.ts';
 import { rgbOf, sheet, type Closet, type Cut } from './closet.ts';
+import { weak } from './dom.ts';
 import { BONE, flat, REST, SPOTS, type View } from './rig.ts';
 
 type Ink = CanvasRenderingContext2D;
-const nav = navigator as Navigator & { deviceMemory?: number }, weak = (nav.deviceMemory || 8) < 4 || (nav.hardwareConcurrency || 8) < 4;
 /** Точек листа на единицу клетки: у тела и у головы. На лицо смотрят чаще всего, поэтому оно подробнее. */
 const BODY = weak ? 1 : 1.25, HEAD = weak ? 1.5 : 2;
 const GAP = 8, WIDE = weak ? 512 : 640;

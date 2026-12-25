@@ -1,7 +1,7 @@
 // Картинки: атласы грузятся по группам и по необходимости, до этого видны крошечные превью.
 import { Assets, Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
 import { Closet } from './closet.ts';
-import { h, wait } from './dom.ts';
+import { h, wait, weak } from './dom.ts';
 
 type Rect = [number, number, number, number];
 /** s - размер в игре, o - точка опоры от левого верхнего угла, f - место в атласе, p - место в превью; остальное есть не у всех. */
@@ -12,10 +12,6 @@ export interface Manifest {
   preview: [string, number, number, Rect[]]; images: Record<string, [string, number, number]>; cover?: string; lawns: Record<string, string>; skies: Record<string, string[]>; lands: Record<string, string>;
 }
 interface Page { file: string; k: number; state: 'wait' | 'load' | 'ready'; src?: TextureSource; tex: Map<string, Texture>; live: Set<Pic>; used: number; px: number }
-
-const nav = navigator as Navigator & { deviceMemory?: number };
-/** Слабое ли устройство: меньше точек, частиц и мелочей. */
-export const weak = (nav.deviceMemory || 8) < 4 || (nav.hardwareConcurrency || 8) < 4;
 
 export class Art {
   man!: Manifest;

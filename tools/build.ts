@@ -32,7 +32,13 @@ async function make(entry: string, format: 'esm' | 'iife', plugins: Plugin[] = [
 }
 // Игра рисует только через WebGL2: остальные способы, которые PixiJS носит с собой, в файл не кладём.
 const lean: Plugin = { name: 'lean', setup(b) { b.onLoad({ filter: /(WebGPURenderer|CanvasRenderer)\.mjs$/ }, () => ({ contents: 'export const WebGPURenderer = null, CanvasRenderer = null;' })); } };
-await make('app.ts', 'esm', [lean]);
+// Уменьшенные рисунки видеокарта берёт с запасом, и издалека всё мылится. Просим её брать копию чуть крупнее.
+const crisp: Plugin = { name: 'crisp', setup(b) { b.onLoad({ filter: /shader-bits[\\/](generateTextureBatchBit|textureBit)\.mjs$/ }, a => {
+  const was = readFileSync(a.path, 'utf8'), contents = was.replace(/(outColor = texture\((?:uTextures\[\$\{i\}\]|uTexture), vUV)\)/, '$1, -.6)');
+  if (contents === was) throw new Error('PixiJS изменился: не нашёл, где он читает рисунки');
+  return { contents, loader: 'js' };
+}); } };
+await make('app.ts', 'esm', [lean, crisp]);
 // Экран входа и игра лежат в разных файлах: первый крошечный, второй подгружается по имени с хешем.
 await make('main.ts', 'esm', [{ name: 'app', setup(b) { b.onResolve({ filter: /^\.\/app\.ts$/ }, () => ({ path: names['app.js'], external: true })); } }]);
 await Promise.all([make('art-page.ts', 'esm'), make('sounds-page.ts', 'esm'), make('boot.ts', 'iife'), make('style.css', 'esm')]);

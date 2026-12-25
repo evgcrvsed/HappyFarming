@@ -5,10 +5,10 @@ import { SCARE, type Ev, type Game } from '../shared/game.ts';
 import { D } from '../shared/data.ts';
 import { seeded } from '../shared/farm.ts';
 import { MARGIN } from '../shared/path.ts';
-import { Pic, weak, type Art } from './assets.ts';
+import { Pic, type Art } from './assets.ts';
 import { Bees } from './bees.ts';
 import type { Folk } from './guests.ts';
-import { clamp } from './dom.ts';
+import { clamp, touch, weak } from './dom.ts';
 import { FAR_W, HORIZON, Lawn, Light, Sky, TOP, Water, Wind, sunlight } from './shaders.ts';
 import type { Sim } from './sim.ts';
 import { Sparks } from './sparks.ts';
@@ -48,6 +48,8 @@ type Bloom = Pic & { base0?: string; cell?: string; wait?: number };
 const FLORA = 64;
 const near = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
 const hex = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+/** Сколько точек рисуем на точку страницы. Телефону столько, сколько есть у экрана: иначе он растянет картинку и всё станет мутным. Большому монитору больше двух не потянуть. */
+const dots = (low: boolean) => Math.min(devicePixelRatio || 1, low ? touch ? 2 : 1.25 : Math.max(2, Math.sqrt(4.7e6 / (innerWidth * innerHeight))));
 /** Насколько можно отъехать и приблизиться. */
 const FAR = .5, NEAR = 4;
 
@@ -107,12 +109,12 @@ export class World {
     art.onFade = (p, old) => this.crossfade(p, old);
   }
   async start(box: HTMLElement) {
-    await this.r.init({ width: innerWidth, height: innerHeight, resolution: Math.min(devicePixelRatio || 1, weak ? 1.5 : 2), autoDensity: true, antialias: false, backgroundAlpha: 1, background: '#cfe8f3', powerPreference: 'high-performance' });
+    await this.r.init({ width: innerWidth, height: innerHeight, resolution: weak && !touch ? Math.min(devicePixelRatio || 1, 1.5) : dots(weak), autoDensity: true, antialias: false, backgroundAlpha: 1, background: '#cfe8f3', powerPreference: 'high-performance' });
     if (!(this.r.gl instanceof WebGL2RenderingContext)) throw new Error('нужен WebGL 2');
     this.light = new Light(this.r as never, this.wind);
     this.seasons = new Seasons(this.r as never, this.art, this.wind);
     this.light.on = !weak;
-    this.lawn.density = weak ? .45 : innerWidth < 800 ? .75 : 1;
+    this.lawn.density = weak ? touch ? .6 : .45 : 1;
     box.replaceChildren(this.r.canvas);
     // телефон отобрал у вкладки видеокарту и вернул: собранные на ней рисунки деревьев пусты, собираем заново
     this.r.canvas.addEventListener('webglcontextrestored', () => { this.seasons.lost(); for (const t of this.trees) t.again(); });
@@ -491,7 +493,7 @@ export class World {
   }
   private async paintScene() {
     const im = this.art.man.images, s = this.year.season(), of = (n: string, end: string) => im[`${n}_${s}${end}`] ? `${n}_${s}` : n;
-    const g = of('grass', '_s'), gr = im[g + '_s'], hn = of('horizon', ''), hz = this.art.own === 'hi' ? im[hn] : im[hn + '_s'] || im[hn];
+    const g = of('grass', ''), gr = im[g], hn = of('horizon', ''), hz = this.art.own === 'hi' ? im[hn] : im[hn + '_s'] || im[hn];
     this.dressed = s; this.plain = hn === 'horizon';
     const sky = this.art.man.skies, sk = (k: string) => sky[k] || sky[k.replace(/^(spring|summer|autumn|winter)_?/, '')] || undefined;
     this.dome.dress(sky[s] || sky.summer, im[hn + '_eve'] ? sk(`${s}_eve`) : undefined); this.lateOf = '';
@@ -500,7 +502,7 @@ export class World {
   }
   private async mow(src: string, colour: number[]) {
     this.grassOf = src;
-    const t = await Assets.load<Texture>({ src: '/art/' + src, data: { autoGenerateMipmaps: true, scaleMode: 'linear', addressMode: 'repeat' } });
+    const t = await Assets.load<Texture>({ src: '/art/' + src, data: { autoGenerateMipmaps: true, scaleMode: 'linear', addressMode: 'repeat', maxAnisotropy: 8 } });      // луг лежит под углом: без последнего он мылится
     if (this.grassOf === src) this.lawn.texture(t.source, colour);            // пока грузилось, время года могло смениться
   }
   private async hills(hz: [string, number, number]) {
@@ -548,21 +550,24 @@ export class World {
   /** Листва обновляется через кадр, если кадров и так много или устройство не успевает: глазу незаметно, а батарея целее. */
   half = weak; private quick = false;
   rest(k: number) { return (this.half || this.quick) && ((this.beat + k) & 1) === 0; }
-  /** Если устройство не успевает, постепенно упрощаем картинку. */
+  /** Если устройство не успевает, постепенно упрощаем картинку. Тридцать кадров в секунду ещё не повод: столько ставят сами телефоны и ноутбуки, когда берегут заряд.
+   *  Чёткость на телефоне не трогаем: точек там всегда не меньше двух на точку страницы, а трава густая. */
   private measure(dt: number) {
     if (this.quality !== 'auto' || document.hidden || this.t < 4) return;
-    this.slow = this.slow * .97 + (dt > .034 ? 1 : 0) * .03; this.frames++;
+    this.slow = this.slow * .97 + (dt > .042 ? 1 : 0) * .03; this.frames++;
     if (this.slow < .55 || this.frames < 120) return;
     this.frames = 0; this.slow = 0;
-    if (!this.half) this.half = true; else if (this.lawn.density > .45) this.lawn.density = .4; else if (this.light.on) { this.light.on = false; } else if (this.r.resolution > 1) this.r.resolution = Math.max(1, this.r.resolution - .5); else if (this.rich) { this.rich = false; this.sparks.limit = 70; } else if (this.lawn.density > 0) this.lawn.density = 0;
+    const { r, lawn, light } = this;
+    if (!this.half) this.half = true; else if (r.resolution > 2) r.resolution = 2; else if (touch && light.on) light.on = false; else if (lawn.density > .65) lawn.density = touch ? .6 : .4; else if (light.on) light.on = false;
+    else if (!touch && r.resolution > 1) r.resolution = Math.max(1, r.resolution - .5); else if (this.rich) { this.rich = false; this.sparks.limit = 70; } else if (!touch) lawn.density = 0;
   }
   private sweep = 9; cloudTint = 0xffffff;
   private splash = () => { const v = this.view, x = v.x0 + Math.random() * (v.x1 - v.x0), y = Math.max(HORIZON + 60, v.y0) + Math.random() * (v.y1 - Math.max(HORIZON + 60, v.y0)); this.sparks.fly(this.art.has('fx_rainsplash1') ? Math.random() < .5 ? 'fx_rainsplash1' : 'fx_rainsplash2' : 'fx_splash1', { x, y, life: .3, size: 7, grow: .8, alpha: .5 }); };
   setQuality(q: Quality) {
     this.quality = q; this.slow = this.frames = 0;
     const low = q === 'low' || q === 'auto' && weak;
-    this.half = low; this.light.on = !low; this.rich = !low; this.lawn.density = low ? .4 : innerWidth < 800 && q !== 'high' ? .75 : 1; this.sparks.limit = low ? 90 : 260;
-    this.r.resolution = Math.min(devicePixelRatio || 1, low ? 1.25 : 2); this.resize();
+    this.half = low; this.light.on = !low; this.rich = !low; this.lawn.density = low ? touch ? .6 : .4 : 1; this.sparks.limit = low ? 90 : 260;
+    this.r.resolution = dots(low); this.resize();
   }
   /** Общие часы всех, кто на ферме: время сервера в секундах. Идут плавно, даже когда уточняются. */
   now = Date.now() / 1000; clock = () => Date.now() / 1000;

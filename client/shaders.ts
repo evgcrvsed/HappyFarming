@@ -2,6 +2,7 @@
 // Ветер один на всех: по одной и той же карте шума качаются травинки (на видеокарте) и растения с деревьями (здесь, в коде).
 import { BufferImageSource, Container, Geometry, GlProgram, Mesh, RenderTexture, Shader, State, Texture, type Renderer, type TextureSource } from 'pixi.js';
 import { seeded } from '../shared/farm.ts';
+import { touch } from './dom.ts';
 
 type V4 = [number, number, number, number];
 const SIZE = 256, CELLS = 64;                         // карта шума: 64 клетки, повторяется без шва
@@ -235,8 +236,9 @@ export class Lawn {
     u.uFeetN = Math.min(8, this.feet.length);
     this.feet.slice(0, 8).forEach((f, i) => feet.set(f, i * 4));
     // показываем только куски, которые попадают на экран
-    const k = zoom * this.density, lod = k > .78 ? 0 : k > .5 ? 1 : 2;
-    const x0 = Math.floor(view.x0 / TW), x1 = Math.floor(view.x1 / TW), y0 = Math.floor(Math.max(view.y0, HORIZON) / TH), y1 = Math.floor((view.y1 + 30) / TH), key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
+    const x0 = Math.floor(view.x0 / TW), x1 = Math.floor(view.x1 / TW), y0 = Math.floor(Math.max(view.y0, HORIZON) / TH), y1 = Math.floor((view.y1 + 30) / TH);
+    // издалека трава реже и толще. Но у телефона точек втрое больше: там и мелкие травинки видны, а кусков на экран влезает немного
+    const k = zoom * this.density, lod = touch ? this.density > .7 && (x1 - x0 + 1) * (y1 - y0 + 1) < 24 ? 0 : 1 : k > .78 ? 0 : k > .5 ? 1 : 2, key = this.density > 0 ? [x0, x1, y0, y1, lod].join() : '-';
     if (key === this.shown) return;
     this.shown = key;
     let n = 0;
@@ -259,9 +261,9 @@ vec4 pic(vec2 p){vec4 c=texture(uPic,p);return uEve>.001?mix(c,texture(uPic2,p),
 float wet(vec4 c){vec3 q=c.rgb/max(c.a,.01);return smoothstep(.03,.14,q.b-q.r)*smoothstep(-.06,.04,q.b-q.g*.93)*c.a;}
 void main(){vec4 c=pic(vUV);float y=(vUV.y-uFrame.y)/uFrame.w,band=smoothstep(uBand.x,uBand.x+.05,y)*(1.-smoothstep(uBand.y-.05,uBand.y,y));
  float w=wet(c)*band;
- if(w>.02){vec4 n=texture(uNoise,vP*vec2(.022,.05)+vec2(uT*.010,uT*.017)),k=texture(uNoise,vP*vec2(.017,.041)-vec2(uT*.013,-uT*.009));
-  vec2 d=(vec2(n.r,k.g)-.5)*uFrame.zw*vec2(.035,.03);vec4 e=pic(vUV+d*w);if(wet(e)>.3)c=mix(c,e,w);
-  float g=smoothstep(.60,.76,n.b*.5+k.a*.5);c.rgb+=mix(vec3(.95,1.,1.),vec3(1.,.72,.42),uEve)*g*w*.32*c.a;c.rgb*=1.+(k.r-.5)*.12*w;}
+ if(w>.02){vec4 n=texture(uNoise,vP*vec2(.060,.34)/64.+vec2(uT*.0035,uT*.004)),k=texture(uNoise,vP*vec2(.045,.27)/64.-vec2(uT*.004,-uT*.003));      // рябь: полоски 16 на 3, не мельче, иначе вместо воды выходит белый шум
+  vec2 d=(vec2(n.r,k.g)-.5)*uFrame.zw*vec2(.011,.006);vec4 e=pic(vUV+d*w);if(wet(e)>.3)c=mix(c,e,w);
+  float fine=smoothstep(.9,.35,fwidth(vP.y)*.9),g=smoothstep(.52,.80,n.b*.5+k.a*.5)*mix(.45,smoothstep(.34,.74,texture(uNoise,vP*vec2(.16,.9)/64.+vec2(uT*.006,0.)).g),fine);c.rgb+=mix(vec3(.95,1.,1.),vec3(1.,.72,.42),uEve)*g*w*.32*c.a;c.rgb*=1.+(k.r-.5)*.12*w;}
  // зимой летний горизонт белеет, осенью желтеет: трогаем только зелень
  if(uMood.x+uMood.y>.01){vec3 q=c.rgb/max(c.a,.01);float l=dot(q,vec3(.3,.55,.15)),leaf=smoothstep(-.02,.10,q.g-q.b)*smoothstep(-.10,.0,q.g-q.r+.05);
   q=mix(q,mix(vec3(l)*vec3(1.22,.95,.52)+vec3(.03,.0,-.02),q,.25),leaf*uMood.y);q=mix(q,mix(vec3(.70,.75,.86),vec3(.95,.965,.99),smoothstep(.35,.8,l)),leaf*uMood.x*.9);c.rgb=q*c.a;}
@@ -408,7 +410,7 @@ export class Light {
     const { resolution, canvas } = this.r, cw = canvas.width / resolution, ch = canvas.height / resolution;
     if (this.scene && this.scene.width === cw && this.scene.height === ch && this.scene.source.resolution === resolution) return;
     this.drop();
-    this.scene = RenderTexture.create({ width: cw, height: ch, resolution, antialias: true });
+    this.scene = RenderTexture.create({ width: cw, height: ch, resolution, antialias: resolution <= 2 });      // когда точек больше двух, зубчиков и так не видно
     for (const k of [4, 8, 8]) this.small.push(RenderTexture.create({ width: Math.max(1, Math.ceil(cw / k)), height: Math.max(1, Math.ceil(ch / k)), resolution: 1 }));
   }
   drop() {
