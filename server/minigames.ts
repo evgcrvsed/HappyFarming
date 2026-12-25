@@ -1,4 +1,4 @@
-// Временное: /minigames, вход в игру не нужен. При каждом заходе рисуются две мини-игры по две картинки:
+// Временное: /minigames, вход в игру не нужен. При каждом заходе случайно выпадает одна из двух мини-игр, в каждой две отдельные картинки:
 //   1a.png 170×50  - три овоща;                                           1b.png 672×480 - эти же овощи в случайных местах;
 //   2a.png 682×620 - овощ и два случайных предмета на прозрачном фоне;    2b.png 672×390 - этот же овощ в случайном месте, тёмный и полупрозрачный.
 // Чтобы убрать: удалить этот файл и minigames.png рядом с ним, а в index.ts две строки со словом minigames.
@@ -82,11 +82,15 @@ const DRAW: Record<string, (word: string) => Promise<Buffer>> = {
   '2a.png': word => { const d = deal(word), to = blank(682, 620); [d.veg, ...d.things.map(k => k + KINDS)].forEach((k, i) => put(to, bare(k), ...d.set[i])); return write(to, 4); },
   '2b.png': word => { const d = deal(word), to = lawn(672, 390, d.r); put(to, bare(d.veg), ...d.shade, .4, .6); return write(to, 3); },
 };
+const GAMES = [
+  [['1a.png', 170, 50, 'Три овоща'], ['1b.png', 672, 480, 'Поле, где лежат эти овощи']],
+  [['2a.png', 682, 620, 'Овощ и два предмета'], ['2b.png', 672, 390, 'Поле, где этот овощ тёмный и полупрозрачный']],
+] as const;
+/** Чётное число - первая игра, нечётное - вторая. */
 const page = (n: number) => `<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><title>Мини-игры</title><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:16px;background:#fffaf0;color:#5b4632;font:700 18px/1.4 system-ui,sans-serif;text-align:center}h2{margin:20px 0 10px;font-size:inherit}img{display:block;margin:0 auto 12px;max-width:100%;height:auto;outline:1px solid #e3d5bb}</style></head>
-<body><h2>Игра 1</h2><img src="/minigames/1a.png?n=${n}" width="170" height="50" alt="Три овоща"><img src="/minigames/1b.png?n=${n}" width="672" height="480" alt="Поле, где лежат эти овощи">
-<h2>Игра 2</h2><img src="/minigames/2a.png?n=${n}" width="682" height="620" alt="Овощ и два предмета"><img src="/minigames/2b.png?n=${n}" width="672" height="390" alt="Поле, где этот овощ тёмный и полупрозрачный"></body></html>
+<html lang="ru"><head><meta charset="utf-8"><title>Мини-игра</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:16px;background:#fffaf0}img{display:block;margin:0 auto 12px;max-width:100%;height:auto;outline:1px solid #e3d5bb}</style></head>
+<body>${GAMES[n % 2].map(([name, w, h, alt]) => `<img src="/minigames/${name}?n=${n}" width="${w}" height="${h}" alt="${alt}">`).join('\n')}</body></html>
 `;
 /** Отвечает на /minigames и на адреса картинок. Если такого адреса нет, говорит об этом: false. */
 export async function minigames(res: ServerResponse, url: URL): Promise<boolean> {
