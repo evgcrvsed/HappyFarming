@@ -568,9 +568,9 @@ export class World {
     if (this.slow < .55 || this.frames < 120) return;
     this.frames = this.slow = 0;
     if (this.t < this.hope) this.eased = null;                       // только вернули, и опять тормозит: значит, это его предел
-    const now = (): Ease => [this.half, light.on, lawn.density, this.rich, sparks.limit, r.resolution], was = now(), least = touch && !weak ? 2 : 1, plain = () => { this.rich = false; sparks.limit = 70; };
+    const now = (): Ease => [this.half, light.on, lawn.density, this.rich, sparks.limit, r.resolution], was = now(), least = touch ? 2 : 1, plain = () => { this.rich = false; sparks.limit = 70; };
     if (!this.half) this.half = true; else if (touch && light.on) light.on = false; else if (lawn.density > .65) lawn.density = touch ? .6 : .4; else if (light.on) light.on = false;
-    else if (touch && this.rich) plain(); else if (r.resolution > least) r.resolution = Math.max(least, r.resolution - .5); else if (this.rich) plain(); else if (least < 2) lawn.density = 0;
+    else if (touch && this.rich) plain(); else if (r.resolution > least) r.resolution = Math.max(least, r.resolution - .5); else if (this.rich) plain(); else if (!touch) lawn.density = 0;
     if (now().some((v, i) => v !== was[i])) this.eased?.push(was);
   }
   private sweep = 9; cloudTint = 0xffffff;
@@ -629,7 +629,7 @@ export class World {
     const feet: [number, number, number, number][] = [];
     for (const [w, r, on] of [[this.sim.me, 24, true], [this.sim.ivan, 24, !this.g.visit], [this.sim.pet, 18, true], ...[...this.folk.values()].map(q => [q.k, 24, q.k.seen] as const)] as const) if (on) { const [x, y] = iso(w.x, w.y); if (this.seen(x, y)) feet.push([x, y + 3, r, 1]); if (w.moving) this.lawn.press(w.x, w.y, dt * 3.4); }
     this.lawn.feet = feet;
-    this.lawn.soft = !this.light.on || this.r.resolution > 2; this.lawn.update(dt, this.view, c.z);
+    this.lawn.soft = !this.light.on || this.r.resolution > 2 ? 1 / (c.z * this.r.resolution) : 0; this.lawn.update(dt, this.view, c.z);
     for (const p of this.meadow) if (!(p.culled = !this.seen(p.x, p.y, 90)) && p.id && p.visible && !/pebbles|rock|stump|sign|mushroom/.test(p.id)) p.skew.x = -this.wind.lean(p.x, p.y, hash(p.x | 0, p.y | 0)) * .1;
     this.waves.forEach(v => v.flow(t, undefined, this.frost, this.gilt, this.late)); this.far.x = c.x * .1;
     const glint = .74 + .2 * Math.sin(t * 5);

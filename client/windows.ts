@@ -317,7 +317,7 @@ export class Windows {
       h('h3', {}, 'Время суток'), chips([[true, 'По моим часам'], [false, 'Всегда день']], o.evening, v => { o.evening = v; app.scene(); }),
       h('h3', {}, 'Время года'), chips([['summer', 'Лето'], ['autumn', 'Осень'], ['winter', 'Зима'], ['spring', 'Весна'], ['calendar', 'По календарю'], ['game', 'Сменяется в игре']], o.season, v => { o.season = v; app.scene(); }),
       h('h3', {}, 'Гости'), chips([[true, 'Пускать'], [false, 'Не пускать']], o.guests, v => { o.guests = v; }), h('p', { class: 'note left' }, 'Другие игроки видят твоё имя и уровень и могут прийти посмотреть ферму, полить грядки и помахать тебе. Взять или сломать ничего не могут.'),
-      h('h3', {}, 'Графика на этом устройстве'), chips<Quality>([['auto', 'Сама решит'], ['high', 'Красивее'], ['low', 'Быстрее']], local.quality, v => { local.quality = v; app.store(); app.w.setQuality(v); }),
+      h('h3', {}, 'Графика на этом устройстве'), chips<Quality>([['auto', 'Сама решит'], ['high', 'Красивее'], ['low', 'Быстрее']], local.quality, v => app.finery(v)),
       h('h3', {}, 'Помощь'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', onclick: () => app.ui.open('help') }, icon(this.art, 'ui_quest', 22), 'Как играть')),
       h('p', { class: 'links' }, h('a', { href: '/art', target: '_blank' }, 'Какие картинки приняты'), h('a', { href: '/sounds', target: '_blank' }, 'Послушать звуки'))], null,
       [h('span', { class: 'grow' }, 'Ты вошёл как ', h('b', {}, app.login)), this.btn('Имя и пароль', () => app.ui.open('account'), 'small'), this.btn('Выйти', () => { this.leave(); }, 'gray small')]];

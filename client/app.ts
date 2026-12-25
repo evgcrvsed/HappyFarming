@@ -3,7 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
 import type { Closet } from './closet.ts';
-import { $, h, wait } from './dom.ts';
+import { $, h, wait, weak } from './dom.ts';
 import { Guests } from './guests.ts';
 import { D } from '../shared/data.ts';
 import type { Say } from '../shared/live.ts';
@@ -20,7 +20,7 @@ export class App {
   keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests;
   snd = new Sound();
   login: string;
-  local: { quality: Quality; away: string[]; vol: Levels } = { quality: 'auto', away: [], vol: { sound: 1, music: 1, nature: 1 } };
+  local: { quality: Quality; risky?: boolean; away: string[]; vol: Levels } = { quality: 'auto', away: [], vol: { sound: 1, music: 1, nature: 1 } };
   private stopped = false;
   private last = 0;
   private veil = h('div', { class: 'veil' });
@@ -42,7 +42,8 @@ export class App {
   }
   private begin(o: Opened) {
     const { w, keeper } = this;
-    if (this.local.quality !== 'auto') w.setQuality(this.local.quality);
+    if (this.local.quality !== 'auto') this.finery(this.local.risky ? 'auto' : this.local.quality);      // risky: в прошлый раз страница с крупными картинками упала
+    document.addEventListener('visibilitychange', () => { if (this.local.risky !== undefined && this.local.quality === 'high') { this.local.risky = !document.hidden; this.store(); } });
     this.play = new Play(w, this.g, this.sim, null as never);                 // управление и окна знают друг о друге
     this.guests = this.play.guests = new Guests(this);
     this.ui = this.play.ui = new Ui(this);
@@ -185,5 +186,7 @@ export class App {
   today() { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
   /** Время суток и время года из настроек. */
   scene() { this.w.evening = this.g.s.opts.evening; this.w.year.mode = this.w.season; }
+  /** Насколько красиво рисовать. Слабому телефону крупные картинки могут оказаться не по силам, поэтому помним, что пробовали: упадёт страница, начнём с обычных. */
+  finery(q: Quality) { this.local.quality = q; this.local.risky = weak && q === 'high' || undefined; this.store(); this.w.setQuality(q); }
   store() { try { localStorage.setItem('local', JSON.stringify(this.local)); } catch { /* приватный режим */ } }
 }

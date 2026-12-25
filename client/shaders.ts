@@ -93,8 +93,8 @@ void main(){vec2 g=cellOf(vP);vec3 c=land(vP);
  float a=smoothstep(uGrid.z-60.,uGrid.z+130.,vP.y);o=vec4(c*a,a);}`;
 
 const BLADE_V = HEAD + VIEW + LIB + LAND + `
-in vec2 aQ;in vec4 aBlade;in vec3 aLook;uniform sampler2D uMask;uniform float uT;uniform float uPower;uniform vec4 uFeet[8];uniform int uFeetN;uniform vec3 uPetal[4];uniform vec2 uBloom;
-out vec3 vCol;out vec2 vK;out float vX;
+in vec2 aQ;in vec4 aBlade;in vec3 aLook;uniform sampler2D uMask;uniform float uT;uniform float uPower;uniform vec4 uFeet[8];uniform int uFeetN;uniform vec3 uPetal[4];uniform vec2 uBloom;uniform float uSoft;
+out vec3 vCol;out vec2 vK;out vec2 vX;
 void main(){
  vec2 p=(uTransformMatrix*vec3(aBlade.xy,1.)).xy;
  vec4 m=textureLod(uMask,(cellOf(p)+uGrid.x)*uGrid.y,0.);
@@ -102,8 +102,8 @@ void main(){
  float grow=smoothstep(.36,.72,m.r+(aLook.x-.5)*.24);
  float h=aBlade.z*(.55+1.05*big*big+.35*big)*grow*f*(1.-.62*m.g);
  bool bloom=aLook.z>.5;
- vK=vec2(0.);vCol=vec3(0.);vX=aQ.x;
- float s=uSnow>0.?snowAt(p):0.;if(bloom)h=mix(h,2.4,uBloom.y);else h*=1.-.68*s;
+ vK=vec2(0.);vCol=vec3(0.);vX=vec2(0.,1.);
+ float s=uSnow>0.?snowAt(p):0.;if(bloom)h=mix(h,2.4,uBloom.y*step(.02,f));else h*=1.-.68*s;
  if(h<2.2||bloom&&(s>.4||m.r<.3||m.g>.4&&uBloom.y<.5||textureLod(uNoise,p*vec2(.008,.014)/64.+.37,0.).a<1.-uBloom.x)){gl_Position=vec4(3.,3.,0.,1.);return;}
  float u=gust(p),w=((u-.34)*1.75+sin(uT*2.3+aBlade.w*6.3)*.13+sin(uT*4.7+aBlade.w*17.)*.04)*uPower;
  for(int i=0;i<uFeetN;i++){vec2 d=p-uFeet[i].xy;float r=length(d*vec2(1.,1.9))+.01,z=exp(-r*r/(uFeet[i].z*uFeet[i].z))*uFeet[i].w;w+=d.x/r*z*1.8;h*=1.-z*.5;}
@@ -111,14 +111,14 @@ void main(){
  vec3 lo=land(p)*mix(vec3(.85,.91,.87),vec3(.95,.97,.96),aLook.x);
  if(bloom){q+=vec2(b,-h*(1.-.22*min(abs(w),1.4)))+vec2(aQ.x,(y-.5)*1.7)*aLook.y*1.25;vK=vec2(aQ.x,(y-.5)*2.);
   vK*=1.25;vCol=uPetal[int(aLook.z)-1];}
- else{q.x+=aQ.x*aLook.y*(y<.3?.55+1.5*y:1.43*(1.-y))+b*y*y;q.y-=h*y*(1.-.22*min(abs(w),1.4)*y);
+ else{float wide=aLook.y*(y<.3?.55+1.5*y:1.43*(1.-y)),rim=wide+uSoft*.5;if(uSoft>0.)vX=vec2(aQ.x*rim,wide)/uSoft;q.x+=aQ.x*rim+b*y*y;q.y-=h*y*(1.-.22*min(abs(w),1.4)*y);
   vec3 hi=land(p)*mix(vec3(1.20,1.13,1.12),vec3(1.40,1.20,1.50),aLook.x)+.02;
   if(uGold>0.){lo*=mix(vec3(1.),vec3(.79,.83,.88),uGold);hi*=mix(vec3(1.),aLook.x>.70?vec3(1.38,1.28,.86):vec3(.94,.95,.88),uGold);}      // вечером луг темнеет, а кончики травинок ловят солнце
   vCol=mix(lo,hi,y*y)+vec3(.15,.13,.06)*(u-.42)*y*1.5;if(s>0.)vCol=mix(vCol,snowy(p)*mix(.97,1.03,y),s*(aLook.x>.93?.45+.3*y:.93+.07*y));}
  vCol=mix(uFar,vCol,.35+.65*f)*mix(vec3(1.),vec3(.85,.89,.97),cloudAt(p)*uShade*f);
  gl_Position=vec4((uProjectionMatrix*uWorldTransformMatrix*vec3(q,1.)).xy,0.,1.);}`;
-const BLADE_F = HEAD + `in vec3 vCol;in vec2 vK;in float vX;out vec4 o;uniform float uSoft;
-void main(){float r=length(vK),e=fwidth(vX);if(r>.0){float a=atan(vK.y,vK.x);if(r>.80+.24*cos(a*5.+vCol.b*9.))discard;vec3 c=vCol*(.90+.14*r);o=vec4(r<.33?mix(vec3(1.,.80,.36),vec3(.95,.66,.30),r*2.):c,1.);}else{float a=uSoft>0.?clamp((1.-abs(vX))/max(e,1e-4)+.35,0.,1.):1.;o=vec4(vCol*a,a);}}`;
+const BLADE_F = HEAD + `in vec3 vCol;in vec2 vK;in vec2 vX;out vec4 o;
+void main(){float r=length(vK);if(r>.0){float a=atan(vK.y,vK.x);if(r>.80+.24*cos(a*5.+vCol.b*9.))discard;vec3 c=vCol*(.90+.14*r);o=vec4(r<.33?mix(vec3(1.,.80,.36),vec3(.95,.66,.30),r*2.):c,1.);}else{float a=clamp(vX.y+.5-abs(vX.x),0.,1.)*min(1.,vX.y*2.+.2);o=vec4(vCol*a,a);}}`;
 
 const seedOf = seeded('трава'), petal = seeded('цветы');
 /** Цветочки в траве: в каждой густоте одни и те же, поэтому они на месте при любом увеличении и на любом устройстве. */
@@ -161,7 +161,7 @@ export class Lawn {
   private pressed: Float32Array = new Float32Array(0);
   private wind: Wind;
   density = 1;                                         // 0 - без травинок, 1 - густо
-  soft = false;                                        // смягчать края травинок: там, где этого не делает видеокарта, иначе кончики искрят на ветру
+  soft = 0;                                            // размер точки экрана, на которую смягчаем край травинок: там, где этого не делает видеокарта, иначе кончики искрят на ветру
   feet: V4[] = [];
 
   constructor(wind: Wind) {
@@ -232,7 +232,7 @@ export class Lawn {
     let moved = false;
     for (let i = 0; i < p.length; i++) if (p[i] > 0) { p[i] = Math.max(0, p[i] - dt * .22); m[i * 4 + 1] = p[i] * 255; moved = true; }
     if (moved) this.src.update();
-    u.uT = this.wind.t % 4000; u.uPower = this.wind.power; u.uSoft = this.soft ? 1 : 0;
+    u.uT = this.wind.t % 4000; u.uPower = this.wind.power; u.uSoft = this.soft;
     const feet = u.uFeet as Float32Array;
     u.uFeetN = Math.min(8, this.feet.length);
     this.feet.slice(0, 8).forEach((f, i) => feet.set(f, i * 4));
@@ -261,7 +261,8 @@ const WATER_F = HEAD + `in vec2 vUV;in vec2 vP;out vec4 o;uniform sampler2D uPic
 vec4 pic(vec2 p){vec4 c=texture(uPic,p);return uEve>.001?mix(c,texture(uPic2,p),uEve):c;}
 float wet(vec4 c){vec3 q=c.rgb/max(c.a,.01);return smoothstep(.03,.14,q.b-q.r)*smoothstep(-.06,.04,q.b-q.g*.93)*c.a;}
 void main(){vec4 c=pic(vUV);float y=(vUV.y-uFrame.y)/uFrame.w,band=smoothstep(uBand.x,uBand.x+.05,y)*(1.-smoothstep(uBand.y-.05,uBand.y,y));
- float w=wet(c)*band;
+ float w=wet(c)*band;if(uBand.y<1.)w*=1.-smoothstep(1.,1.12,length((vec2((vUV.x-uFrame.x)/uFrame.z,y)-vec2(.594,.436))/vec2(.325,.052)));      // на картинке горизонта рябь только в овале озера: снег и тени зимой такие же голубые
+
  if(w>.02){vec4 n=texture(uNoise,vP*vec2(.060,.34)/64.+vec2(uT*.0035,uT*.004)),k=texture(uNoise,vP*vec2(.045,.27)/64.-vec2(uT*.004,-uT*.003));      // рябь: полоски 16 на 3, не мельче, иначе вместо воды выходит белый шум
   vec2 d=(vec2(n.r,k.g)-.5)*uFrame.zw*vec2(.011,.006);vec4 e=pic(vUV+d*w);if(wet(e)>.3)c=mix(c,e,w);
   float fine=smoothstep(.9,.35,fwidth(vP.y)*.9),g=smoothstep(.52,.80,n.b*.5+k.a*.5)*mix(.45,smoothstep(.34,.74,texture(uNoise,vP*vec2(.16,.9)/64.+vec2(uT*.006,0.)).g),fine);c.rgb+=mix(vec3(.95,1.,1.),vec3(1.,.72,.42),uEve)*g*w*.32*c.a;c.rgb*=1.+(k.r-.5)*.12*w;}
