@@ -434,7 +434,7 @@ export class Ui implements Face {
     // сколько грядок ждёт инструмента. Весь вид срезан, и серп больше не нужен
     const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost].join();
     if (play.tool === 'cut' && !play.grown(play.only).length) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
-    e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.turn || !!this.app.games.plea);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - в шахматах ждут тебя
+    e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.turn || !!this.app.games.plea);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - там ждут твоего хода или ответа
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;

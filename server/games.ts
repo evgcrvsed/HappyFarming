@@ -1,9 +1,11 @@
 // Мини-игры на двоих: столы, за которыми сидят игроки, приглашения и ходы. Игра живёт здесь. В сапёре страницам уходит только то, что на поле уже открыто.
 import { randomBytes } from 'node:crypto';
-import { isLevel, Match, outcome } from '../shared/chess.ts';
+import { isLevel, type Level } from '../shared/duel.ts';
+import { begin, isDuel, revive, settle, type DuelTable, type Party } from '../shared/duels.ts';
 import { cleanSay } from '../shared/live.ts';
 import { Field, isSize, type MinesTable } from '../shared/mines.ts';
 import { across, took, type Call, type Game, type Mate, type Result, type Seat, type Side, type Table } from '../shared/table.ts';
+import { isGrid } from '../shared/xo.ts';
 import type { Who } from './auth.ts';
 import * as db from './db.ts';
 import { known, live, now, send, type Live } from './farms.ts';
@@ -11,14 +13,14 @@ import { present, type Card } from './guests.ts';
 
 /** Сколько секунд ждём ответа на приглашение. */
 const ASK = 60;
-/** Сколько секунд место за столом ждёт того, у кого пропала связь. Партию в шахматы можно отложить на три дня, и доигранную без друга он тоже должен увидеть. А доигранную с Иваном беречь незачем. */
+/** Сколько секунд место за столом ждёт того, у кого пропала связь. Партию, где ходят по очереди, можно отложить на три дня, и доигранную без друга он тоже должен увидеть. А доигранную с Иваном беречь незачем. */
 const patience = ({ match: m }: Pick<Room, 'match'>) => m && !(m.ivan && m.phase === 'over') ? 3 * 86400 : 300;
 /** gone - когда пропала связь, 0 - игрок здесь. card - каким его видели последний раз. */
 interface Sit { id: number; side: Seat['side']; card: Card; dug: number; prize: number; gone: number }
-/** Приглашение: кто позвал, сколько его ждать и за каким местом будут белые. */
+/** Приглашение: кто позвал, сколько его ждать и кто будет ходить первым. */
 interface Ask { by: number; till: number; white?: Side }
-/** За столом либо поле сапёра, либо партия в шахматы. */
-interface Room { id: string; v: number; round: number; field: Field | null; match: Match | null; sits: Sit[]; calls: Map<number, Ask>; last?: MinesTable['last'] }
+/** За столом либо поле сапёра, либо партия, где ходят по очереди. tally - сколько партий выиграла каждая сторона, пока за столом те же двое и та же игра. */
+interface Room { id: string; v: number; round: number; field: Field | null; match: Party | null; tally: Record<Side, number>; sits: Sit[]; calls: Map<number, Ask>; last?: MinesTable['last'] }
 const rooms = new Map<string, Room>();
 /** За каким столом игрок. Больше чем за одним никто не сидит. */
 const at = new Map<number, Room>();
@@ -33,7 +35,10 @@ function seat(s: Sit): Seat {
 }
 function table(r: Room): Table {
   const base = { id: r.id, v: r.v, round: r.round, seats: r.sits.map(seat), calls: [...r.calls.keys()].map(id => live.get(id)?.card.login ?? '').filter(Boolean) };
-  if (r.match) { const { moves, white, phase, end, winner, ivan, ask, t0, t1 } = r.match; return { ...base, game: 'chess', moves: moves.join(' '), white, phase, end, winner, ivan, t0, t1, ...(ask ? { ask } : {}) }; }
+  if (r.match) {
+    const { match: m, tally } = r, { white, phase, winner, ivan, ask, t0, t1 } = m, all = { ...base, moves: m.moves.join(' '), white, phase, winner, ivan, t0, t1, tally, ...(ask ? { ask } : {}) };
+    return { ...all, game: m.game, end: m.end, ...(m.game === 'xo' ? { size: m.size } : {}) } as DuelTable;
+  }
   const f = r.field!, { size, left, hearts, phase, t0, t1 } = f;
   return { ...base, game: 'mines', size, cells: f.view(), left, hearts, phase, t0, t1, ...(r.last ? { last: r.last } : {}) };
 }
@@ -54,34 +59,39 @@ function leave(id: number) {
 }
 /** Игра закончилась: она засчитана всем, кто сейчас за столом. */
 function done(r: Room) {
+  const { match: m } = r, key = `${r.id}/${r.round}`;
+  if (m?.winner) r.tally[m.winner]++;
   for (const s of r.sits) {
-    s.prize = r.match || r.sits.length < 2 ? 1 : 2;
-    const key = `${r.id}/${r.round}`;
-    results.set(s.id, [...results.get(s.id) ?? [], r.match ? { key, sec: took(r.match), ...outcome(r.match, s.side) } : { key, sec: took(r.field!), game: 'mines' as const, size: r.field!.size, prize: s.prize }].slice(-5));
+    s.prize = m || r.sits.length < 2 ? 1 : 2;
+    results.set(s.id, [...results.get(s.id) ?? [], m ? { key, sec: took(m), ...settle(m, s.side) } : { key, sec: took(r.field!), game: 'mines' as const, size: r.field!.size, prize: s.prize }].slice(-5));
   }
 }
 function sit(id: number, l: Live, r: Room) {
-  leave(id);
+  leave(id); r.tally = { a: 0, b: 0 };
   r.sits.push({ id, side: r.sits.some(s => s.side === 'a') ? 'b' : 'a', card: l.card, dug: 0, prize: 0, gone: 0 }); at.set(id, r);
 }
-/** Чьи белые в следующей партии: доиграли эту - цвета меняются. */
-const next = (m: Match): Side => m.phase === 'over' ? across(m.white) : m.white;
-/** Новая игра за столом. Во что играть и чьи белые, выбирает side, который её начал. Если он не сказал, игра остаётся прежней, а цвета меняются. */
+/** Кто ходит первым в следующей партии: доиграли эту - меняемся. */
+const next = (m: Party): Side => m.phase === 'over' ? across(m.white) : m.white;
+/** Новая игра за столом. Во что играть и кто ходит первым, выбирает side, который её начал. Если он не сказал, игра остаётся прежней, а белые и чёрные, крестики и нолики меняются. */
 function deal(r: Room, side: Side, b: Record<string, unknown>) {
-  const was = r.match;
+  const was = r.match, old: Game = was?.game ?? 'mines', game: Game = b.game === 'mines' || isDuel(b.game) ? b.game : old;
   r.round++; r.last = undefined; for (const s of r.sits) s.dug = s.prize = 0;
-  if (b.game === 'mines' || b.game !== 'chess' && !was) { r.field = new Field(isSize(b.size) ? b.size : r.field?.size ?? 's'); r.match = null; return; }
+  const ivan: Level = r.sits.length > 1 ? 0 : isLevel(b.ivan) ? b.ivan : was?.ivan ?? 0;
+  if (game !== old || !ivan !== !was?.ivan) r.tally = { a: 0, b: 0 };
+  if (game === 'mines') { r.field = new Field(isSize(b.size) ? b.size : r.field?.size ?? 's'); r.match = null; return; }
   const white = b.color === 'w' ? side : b.color === 'b' ? across(side) : was && b.color === undefined ? next(was) : Math.random() < .5 ? 'a' : 'b';
-  r.match = new Match(white, r.sits.length > 1 ? 0 : isLevel(b.ivan) ? b.ivan : was?.ivan ?? 0); r.field = null;
+  r.match = begin(game, white, ivan, isGrid(b.size) ? b.size : was?.game === 'xo' ? was.size : 's'); r.field = null;
 }
 function open(id: number, l: Live, b: Record<string, unknown>): Room {
-  const r: Room = { id: randomBytes(9).toString('base64url'), v: 0, round: 0, field: null, match: null, sits: [], calls: new Map() };
+  const r: Room = { id: randomBytes(9).toString('base64url'), v: 0, round: 0, field: null, match: null, tally: { a: 0, b: 0 }, sits: [], calls: new Map() };
   sit(id, l, r); deal(r, 'a', b); rooms.set(r.id, r);
   return r;
 }
 function callOf(r: Room, { by, white }: Ask, l?: Card): Call {
   const s = r.sits.find(s => s.id === by) ?? r.sits[0], c = l ?? s.card, who = { room: r.id, from: c.login, look: c.look };
-  return r.match ? { ...who, game: 'chess', white: (white ?? next(r.match)) !== s.side } : { ...who, game: 'mines', size: r.field!.size };
+  if (!r.match) return { ...who, game: 'mines', size: r.field!.size };
+  const first = (white ?? next(r.match)) !== s.side;
+  return r.match.game === 'xo' ? { ...who, game: 'xo', size: r.match.size, white: first } : { ...who, game: r.match.game, white: first };
 }
 /** С кем игрок сейчас играет. Отложенная партия не в счёт: пока друга нет, можно позвать и другого. */
 const palOf = (id: number) => at.get(id)?.sits.find(s => s.id !== id && present(live.get(s.id)))?.card.login ?? '';
@@ -140,7 +150,7 @@ export async function play(who: Who, b: Record<string, unknown>): Promise<Played
       changed(r!); break;
     }
     case 'flag': if (me && f?.mark(i, me.side, typeof b.on === 'boolean' ? b.on : undefined)) { r!.last = { side: me.side, i, act: 'flag' }; changed(r!); } break;
-    // Шахматы. n - сколько ходов было на доске, когда игрок пошёл: если их уже больше или меньше, ход сделан по старой доске. За Ивана думает и ходит страница игрока
+    // Игры, где ходят по очереди. n - сколько ходов было на доске, когда игрок пошёл: если их уже больше или меньше, ход сделан по старой доске. За Ивана думает и ходит страница игрока
     case 'move': if (me && m && b.n === m.moves.length && typeof b.m === 'string' && m.play(b.ivan === true && m.ivan ? across(me.side) : me.side, b.m, t)) { if (m.phase as string === 'over') done(r!); changed(r!); } break;
     case 'resign': if (me && m?.phase === 'play' && (m.ivan || r!.sits.length > 1)) { m.stop('resign', across(me.side), t); done(r!); changed(r!); } break;
     case 'ask': {
@@ -210,7 +220,7 @@ export async function wake() {
     for (const [id, list] of d.results ?? []) results.set(id, list);
     for (const q of d.rooms) {      // v с запасом: если сервер упал, страницы видели столы новее сохранённых, а верить теперь надо этим
       if (t - d.t > patience(q) + 600) continue;
-      const r: Room = { ...q, v: q.v + 1e6, field: q.field && Object.assign(new Field(q.field.size), q.field), match: q.match ? Object.assign(new Match(q.match.white), q.match) : null, calls: new Map() };
+      const r: Room = { ...q, v: q.v + 1e6, field: q.field && Object.assign(new Field(q.field.size), q.field), match: q.match && revive(q.match), tally: q.tally ?? { a: 0, b: 0 }, calls: new Map() };
       rooms.set(r.id, r); for (const s of r.sits) { s.gone ||= t; at.set(s.id, r); }
     }
     dirty = true;                                                                // чего уже не ждём, из базы тоже уйдёт

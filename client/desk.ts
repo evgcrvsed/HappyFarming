@@ -1,5 +1,5 @@
-// Стол мини-игры на экране: кто за ним сидит, что говорят друг другу, кого позвать и что подсказывает Иван. Поле и кнопки для него каждая игра добавляет сама: mines.ts и chess.ts.
-import { over, took, type Seat, type Table } from '../shared/table.ts';
+// Стол мини-игры на экране: кто за ним сидит, что говорят друг другу, кого позвать и что подсказывает Иван. Поле и кнопки для него каждая игра добавляет сама: mines.ts, а для игр, где ходят по очереди, duel.ts.
+import { over, took, type Game, type Seat, type Table } from '../shared/table.ts';
 import type { App } from './app.ts';
 import { icon } from './assets.ts';
 import { SEND } from './chat.ts';
@@ -16,8 +16,8 @@ export const clock = (sec: number) => { const s = Math.floor(sec), m = Math.floo
 export interface Chair { el: HTMLElement; mug: HTMLCanvasElement; name: HTMLElement; note: HTMLElement; cloud: HTMLElement; look: string; since: number; till: number }
 
 export abstract class Desk<T extends Table> {
-  /** Открыт список, кого позвать. */
-  picking = false;
+  /** Что открыто поверх поля: кого позвать или во что ещё сыграть. */
+  picking: '' | 'mate' | 'game' = '';
   protected app: App; protected games: Games;
   protected t: T | null = null;
   protected e: Record<'root' | 'stat' | 'time' | 'board' | 'field' | 'mate' | 'face' | 'words' | 'again' | 'tools' | 'quit' | 'swap' | 'pick' | 'talk' | 'empty', HTMLElement> | null = null;
@@ -44,7 +44,7 @@ export abstract class Desk<T extends Table> {
   protected parting(t: T): [string, string, () => void] { return ['Выйти', over(t) ? '' : 'Точно выйти?', () => this.games.quit()]; }
 
   get alive() { return !!this.e?.root.isConnected; }
-  close() { this.shape?.disconnect(); this.shape = null; this.e = null; this.t = null; this.picking = false; }
+  close() { this.shape?.disconnect(); this.shape = null; this.e = null; this.t = null; this.picking = ''; }
 
   open(t: T): HTMLElement {
     this.close(); this.said = ''; this.sure = 0;
@@ -55,8 +55,8 @@ export abstract class Desk<T extends Table> {
       root: h('div', { class: `desk ${t.game}` }), stat: h('div', { class: 'stat' }), time: h('b', { class: 'time' }), board: h('div', { class: 'board' }), field: h('div', { class: 'field' }), mate: h('div', { class: 'mate' }),
       face: icon(app.art, 'ivan_face_smile', 74, 84), words: h('p'), again: h('div', { class: 'again' }), tools: h('div'), pick: h('div', { class: 'invite', hidden: true }),
       quit: h('button', { class: 'btn small gray quit', type: 'button', onclick: () => this.leave() }),
-      swap: h('button', { class: 'btn small gray swap', type: 'button', onclick: () => { app.snd.play('click'); this.games.act('again', { game: t.game === 'mines' ? 'chess' : 'mines' }); } }, t.game === 'mines' ? 'В шахматы' : 'В сапёра'),
-      empty: h('button', { class: 'vacant', type: 'button', onclick: () => this.pick() }, h('i', {}, '+'), h('span', {})),
+      swap: h('button', { class: 'btn small gray swap', type: 'button', onclick: () => this.pick('game') }, 'Другая игра'),
+      empty: h('button', { class: 'vacant', type: 'button', onclick: () => this.pick('mate') }, h('i', {}, '+'), h('span', {})),
       talk: h('div', { class: 'speech' }, h('div', { class: 'pick' }, this.phrases.map(p => h('button', { class: 'chip', type: 'button', onclick: () => speak(p) }, p))), h('form', { onsubmit: (q: Event) => { q.preventDefault(); speak(say.value); say.value = ''; if (touch) say.blur(); } }, say, h('button', { class: 'btn', type: 'submit', 'aria-label': 'Сказать' }, svg(SEND, 20, 24)))),
     };
     const chat = h('button', { class: 'btn small gray speak', type: 'button', 'aria-label': 'Сказать другу', onclick: () => { app.snd.play('click'); e.root.classList.toggle('chatting'); } }, svg(SPEAK, 24, 40));
@@ -90,7 +90,7 @@ export abstract class Desk<T extends Table> {
     e.root.classList.toggle('over', over(t)); e.root.classList.toggle('both', !!pal); e.root.dataset.phase = t.phase;
     this.pal.el.hidden = !pal; e.empty.hidden = !!pal; e.empty.classList.toggle('wait', !!t.calls.length);
     e.empty.lastElementChild!.replaceChildren(...(t.calls.length ? [h('b', {}, t.calls.join(', ')), h('small', {}, 'жду ответа')] : ['Позвать друга']));
-    if (pal && this.picking) this.pick(false);
+    if (this.picking && (this.picking === 'game' ? !pal || !over(t) : pal)) this.pick('');
     this.show(t, was, !was || was.id !== t.id || was.round !== t.round);
     this.seat(this.mine, me, true); this.seat(this.pal, pal, false);
     const [name, ask] = this.parting(t); if (over(t) || Date.now() - this.sure > 3400 || ask !== this.armed) { this.sure = 0; e.quit.textContent = name; }      // друг вернулся, и теперь это уже не «Выйти», а «Сдаться»: переспросим заново
@@ -145,18 +145,22 @@ export abstract class Desk<T extends Table> {
     if (e.root.classList.contains('lost') !== lost) { e.root.classList.toggle('lost', lost); this.seat(this.mine, this.games.me, true); }
   }
 
-  // ------------------------------------------------------------ кого позвать
-  pick(on = !this.picking) {
-    const e = this.e!;
-    this.picking = on; e.pick.hidden = !on; e.pick.dataset.key = '';
-    if (on) { this.app.snd.play('open'); this.games.look(); this.friends(); }
+  // ------------------------------------------------------------ кого позвать и во что ещё сыграть
+  /** Открывает список поверх поля, а если он уже открыт, закрывает. */
+  pick(what: '' | 'mate' | 'game') {
+    const { pick } = this.e!, { games } = this, { snd } = this.app;
+    this.picking = this.picking === what ? '' : what; pick.hidden = !this.picking; pick.dataset.key = '';
+    if (this.picking) snd.play('open');
+    if (this.picking === 'mate') { games.look(); this.friends(); }
+    if (this.picking === 'game') this.sheet('Во что сыграем?', h('div', { class: 'rooms' }, games.others(this.t!.game).map(([game, name]) => h('button', { class: 'item', type: 'button', onclick: () => { snd.play('click'); games.act('again', { game }); } }, games.pic(game, 46), h('b', {}, name)))));
   }
+  private sheet(title: string, ...kids: Kid[]) { this.e!.pick.replaceChildren(h('header', {}, h('b', {}, title), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.pick('') })), h('div', { class: 'list' }, ...kids)); }
   /** Список друзей пришёл или кого-то уже зовём. Пока он тот же или палец лежит на окне, его не трогаем: иначе прокрутка прыгает, а нажатие пропадает. */
   friends() {
-    if (!this.e || !this.picking) return;
+    if (!this.e || this.picking !== 'mate') return;
     const { pick } = this.e, key = this.games.folk, top = pick.querySelector('.list')?.scrollTop ?? 0;
     if (pick.dataset.key === key || pick.dataset.key && this.app.ui.win.held) return;
     pick.dataset.key = key;
-    pick.replaceChildren(h('header', {}, h('b', {}, 'Кого позвать?'), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.pick(false) })), h('div', { class: 'list' }, this.games.friends())); pick.querySelector('.list')!.scrollTop = top;
+    this.sheet('Кого позвать?', this.games.friends()); pick.querySelector('.list')!.scrollTop = top;
   }
 }

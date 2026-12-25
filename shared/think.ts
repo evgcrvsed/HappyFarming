@@ -1,5 +1,6 @@
 // Как Иван думает над ходом: перебирает свои ходы и ответы соперника и выбирает то, после чего его положение лучше.
-import { BISHOP, BLACK, Chess, from, KING, KNIGHT, PAWN, QUEEN, replay, ROOK, to, turned, word, type Level } from './chess.ts';
+import { BISHOP, BLACK, Chess, from, KING, KNIGHT, PAWN, QUEEN, replay, ROOK, to, turned, word } from './chess.ts';
+import type { Level } from './duel.ts';
 
 /** Цена фигур в сотых долях пешки: в начале партии и под её конец. */
 const EARLY = [0, 90, 330, 345, 480, 980, 0], LATE = [0, 115, 300, 320, 540, 960, 0];

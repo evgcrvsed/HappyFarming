@@ -1,19 +1,18 @@
-// Иван за шахматной доской: спрашивает у потока thinker.ts, как пойти.
-import type { Level } from '../shared/chess.ts';
-import { think } from '../shared/think.ts';
+// Иван за столом: спрашивает у потока thinker.ts, как пойти.
+import { answer, type Task } from './thinker.ts';
 
 declare const THINKER: string;
 
 export class Rival {
   private w: Worker | null = null; private n = 0;
-  private wait = new Map<number, { ok: (move: string) => void; moves: string; level: Level }>();
+  private wait = new Map<number, { ok: (move: string) => void; task: Task }>();
 
   /** Ход Ивана словом. */
-  move(moves: string, level: Level): Promise<string> {
+  move(task: Task): Promise<string> {
     const n = ++this.n;
     return new Promise(ok => {
-      this.wait.set(n, { ok, moves, level });
-      try { this.hire().postMessage({ n, moves, level }); } catch { this.alone(n); return; }
+      this.wait.set(n, { ok, task });
+      try { this.hire().postMessage({ ...task, n }); } catch { this.alone(n); return; }
       setTimeout(() => this.alone(n), 9000);
     });
   }
@@ -25,5 +24,5 @@ export class Rival {
     return w;
   }
   /** Отдельный поток не завёлся или молчит: думаем прямо здесь, но недолго, чтобы ферма не замерла. */
-  private alone(n: number) { const q = this.wait.get(n); if (!q) return; this.wait.delete(n); this.w?.terminate(); this.w = null; q.ok(think(q.moves, q.level, 200)); }
+  private alone(n: number) { const q = this.wait.get(n); if (!q) return; this.wait.delete(n); this.w?.terminate(); this.w = null; q.ok(answer(q.task, 200)); }
 }

@@ -1,7 +1,8 @@
 // Шахматы: доска, ходы, конец игры и сама партия за столом. Правила одни у сервера, у страницы и у Ивана, который по ним думает (think.ts).
 // Доска лежит в массиве 16x8: левая половина каждого ряда настоящая, правая пустая, и ход за край узнаётся одним битом (0x88).
 
-import { across, type Base, type Side } from './table.ts';
+import { Duel, plies, scored, type Break, type Level, type Turns } from './duel.ts';
+import type { Side } from './table.ts';
 
 /** Фигуры: 1 пешка, 2 конь, 3 слон, 4 ладья, 5 ферзь, 6 король. Чёрные на 8 больше. */
 export const PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6, BLACK = 8;
@@ -158,30 +159,19 @@ export function write(c: Chess, text: string): string {
   return say + (c.check ? c.legal().length ? '+' : '#' : '');
 }
 
-/** Как играет Иван и сколько монет дают за победу над ним. */
-export const LEVELS = [{ name: 'Легко', gold: 15 }, { name: 'Средне', gold: 45 }, { name: 'Трудно', gold: 100 }];
-/** Монеты за победу над другом. */
-export const FRIEND = 60;
+/** Сколько монет за победу над другом и над Иваном на каждом уровне. */
+export const PRIZE = { friend: 60, ivan: [15, 45, 100] };
 /** За победу в партии короче этого числа ходов монет не дают, если дело не кончилось матом: иначе можно просто сдаваться друг другу. */
 const SHORT = 20;
-/** 0 - Ивана за столом нет, 1 - играет легко, 3 - старается. */
-export type Level = 0 | 1 | 2 | 3;
-export const isLevel = (v: unknown): v is Level => v === 1 || v === 2 || v === 3;
-/** Чем кончилась партия: ещё можно сдаться, согласиться на ничью или уйти из-за стола. */
-export type Finish = End | 'resign' | 'agreed' | 'left';
-/** О чём просят соперника: согласиться на ничью или вернуть ход. */
-export type Plea = { side: Side; what: 'draw' | 'back' };
-/** moves - ходы словами через пробел, white - кто играет белыми, winner - кто победил, пусто - ничья, ivan - как играет Иван, если второе место занял он. */
-export interface ChessTable extends Base { game: 'chess'; moves: string; white: Side; phase: 'new' | 'play' | 'over'; end: Finish; winner: Side | ''; ivan: Level; ask?: Plea }
-/** Итог партии: 1 - победа, 0 - ничья, -1 - поражение. gold - сколько монет за неё полагается. */
+export type Finish = End | Break;
+export interface ChessTable extends Turns<Exclude<End, ''>> { game: 'chess' }
+/** Итог партии. gold - сколько монет за неё полагается. */
 export interface ChessResult { game: 'chess'; score: number; gold: number }
-/** Чей ход. */
-export const mover = (t: { moves: string | string[]; white: Side }): Side => (typeof t.moves === 'string' ? t.moves ? t.moves.split(' ').length : 0 : t.moves.length) % 2 ? across(t.white) : t.white;
 
 /** Чем партия кончилась для side. */
 export function outcome(t: { moves: string | string[]; end: Finish; winner: Side | ''; ivan: Level }, side: Side): ChessResult {
-  const n = (typeof t.moves === 'string' ? t.moves.split(' ') : t.moves).length, score = !t.winner ? 0 : t.winner === side ? 1 : -1, fair = t.end === 'mate' || n >= SHORT;
-  return { game: 'chess', score, gold: score > 0 && fair ? t.ivan ? LEVELS[t.ivan - 1].gold : FRIEND : 0 };
+  const score = scored(t, side), fair = t.end === 'mate' || plies(t.moves) >= SHORT;
+  return { game: 'chess', score, gold: score > 0 && fair ? t.ivan ? PRIZE.ivan[t.ivan - 1] : PRIZE.friend : 0 };
 }
 
 /** Партия целиком: доска, запись ходов, кто что съел (0 - белые, 1 - чёрные) и последний ход. */
@@ -199,30 +189,13 @@ export function story(moves: string): Story {
 }
 
 /** Партия на сервере. */
-export class Match {
-  moves: string[] = []; white: Side; phase: ChessTable['phase'] = 'new'; t0 = 0; t1 = 0; end: Finish = ''; winner: Side | '' = ''; ivan: Level = 0; ask?: Plea;
-  /** Кому и в чём соперник уже отказал: до следующего хода об этом больше не спрашивают. */
-  refused: string[] = [];
+export class Match extends Duel<Exclude<End, ''>> {
+  game = 'chess' as const;
   private c?: Chess;
-  constructor(white: Side, ivan: Level = 0) { this.white = white; this.ivan = ivan; }
   toJSON() { const { c, ...rest } = this; void c; return rest; }
   private get pos() { return this.c ??= replay(this.moves.join(' ')); }
-  play(side: Side, text: string, now: number): boolean {
-    if (this.phase === 'over' || mover(this) !== side || !this.pos.play(text)) return false;
-    if (this.phase === 'new') { this.phase = 'play'; this.t0 = now; }
-    this.moves.push(text); this.refused = [];
-    if (this.ask && (this.ask.what === 'back' || this.ask.side !== side)) this.ask = undefined;      // вместо ответа сделан ход. Своё предложение ничьей ход не снимает
-    const { end } = this.pos;
-    if (end) this.stop(end, end === 'mate' ? side : '', now);
-    return true;
-  }
-  stop(end: Finish, winner: Side | '', now: number) { this.phase = 'over'; this.end = end; this.winner = winner; this.t1 = now; this.t0 ||= now; this.ask = undefined; }
-  /** Можно ли этому игроку вернуть свой последний ход. Ответ соперника, если он уже есть, возвращается вместе с ним. */
-  spare(side: Side): number { const n = mover(this) === side ? 2 : 1; return this.phase === 'play' && this.moves.length >= n ? n : 0; }
-  back(side: Side): boolean {
-    const n = this.spare(side); if (!n) return false;
-    this.moves.splice(-n); this.c = undefined; this.ask = undefined; this.refused = [];
-    if (!this.moves.length) { this.phase = 'new'; this.t0 = 0; }
-    return true;
-  }
+  protected wins(end: End) { return end === 'mate'; }
+  protected step(text: string) { return !!this.pos.play(text); }
+  protected result() { return this.pos.end; }
+  protected clear() { this.c = undefined; }
 }
