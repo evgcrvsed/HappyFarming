@@ -216,6 +216,8 @@ export class Mirror {
   back = false;
   /** Показать голову крупно. */
   near = false;
+  /** Позвать, когда человек впервые появится в зеркале. */
+  shown: (() => void) | null = null;
   private tailor: Tailor; private canvas: HTMLCanvasElement; private doll: Doll; private puppet = new Puppet(); private suit: Suit | null = null; private made = ''; private seen = false; private age = 0; private zoom = 0; private lag = 0;
   private actor: Actor = { pose: 'stand', gait: 0, t: 0, dur: 1, wave: 0, idle: Math.random() * 5 };
   constructor(closet: Closet, canvas: HTMLCanvasElement, d: Doll) { this.tailor = tailorOf(closet); this.canvas = canvas; this.doll = d; LIVE.add(this); if (LIVE.size === 1) { last = performance.now(); requestAnimationFrame(run); } }
@@ -234,7 +236,7 @@ export class Mirror {
     dt = this.lag; this.lag = 0;
     if (a.pose !== 'stand') { a.t += dt; if (a.t >= a.dur) { a.pose = 'stand'; a.idle = 0; } } else { a.idle += dt; a.wave = Math.max(0, a.wave - dt); }
     const view: View = this.back ? 'b' : 'f', want = view + tailor.closet.turn;
-    if (this.made !== want) { const s = tailor.get(this.doll, view, !small); if (s && (s === this.suit || GLASS.take(s))) { this.made = want; if (s !== this.suit) { if (this.suit) leave(this.suit, 'зеркало'); this.suit = s; puppet.wear(s); } } }
+    if (this.made !== want) { const s = tailor.get(this.doll, view, !small); if (s && (s === this.suit || GLASS.take(s))) { this.made = want; if (s !== this.suit) { if (this.suit) leave(this.suit, 'зеркало'); else this.shown?.(); this.suit = s; puppet.wear(s); } } }
     if (!this.suit) return true;
     puppet.move(a, this.doll.tall, this.doll.wide, dt);
     this.zoom += ((this.near ? 1 : 0) - this.zoom) * Math.min(1, dt * 9);
@@ -251,6 +253,7 @@ export async function face(closet: Closet, art: Art, canvas: HTMLCanvasElement, 
     if (FACES.get(canvas) !== me) return;                                                         // пока ждали, попросили другое лицо
     if (s && GLASS.take(s)) {
       const p = new Puppet(); p.wear(s); p.move({ pose: 'stand', gait: 0, t: 0, dur: 1, wave: 0, idle: 0 }, 0, 0, 0);
+      canvas.dataset.job = '';                                                                     // прежний фермер мог ещё грузиться: теперь он опоздал
       GLASS.draw(canvas, p, 0, -190, canvas.width / 150); leave(s, 'зеркало');
       return;
     }

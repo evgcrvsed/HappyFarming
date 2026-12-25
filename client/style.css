@@ -365,7 +365,7 @@ select:focus, input:focus { border-color: #94ba72; outline: none; }
 .glass { grid-area: glass; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .pane { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 22px; background: linear-gradient(#cadcf6, #e9ecd2 74%, #c5d39e 74%, #d6dfb3); cursor: pointer; touch-action: none; }
 .pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.late { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 14px; text-align: center; font-weight: 700; color: var(--soft); }
+.late { animation: arrive .3s .7s backwards; position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 14px; text-align: center; font-weight: 700; color: var(--soft); }
 .knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .knob { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 4px 2px; border-radius: 14px; background: var(--sheet); font-size: 13px; line-height: 1.05; font-weight: 700; text-align: center; }
 .knob:hover, .cloth:hover { background: #fff1d6; }
@@ -827,4 +827,5 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 @media (max-width: 380px) { .tabbar { grid-template-columns: 1fr 1fr 1.52fr 1.1fr 1fr; } .phone .round.tool .cap { font-size: 11px; letter-spacing: -.2px; } }
 @media (max-width: 356px) { .phone .tab .cap { font-size: 11px; } }
 @media (max-height: 400px) { .phone:not(.tall) .box .round { height: 54px; } .phone:not(.tall) .tools { grid-template-columns: repeat(9, 1fr); } .phone:not(.tall) .tools > .round, .phone:not(.tall) .tools > .round:nth-child(6) { grid-column: auto; } .phone:not(.tall) .box.open { width: min(620px, calc(100vw - 8px)); } .phone:not(.tall) .box > small { display: none; } .phone:not(.tall) .tractors { margin-top: 5px; } .phone:not(.tall) .tab { height: 52px; } .phone:not(.tall) .tab > .ic, .phone:not(.tall) .tab > .svg, .phone:not(.tall) .rig .ic { zoom: .86; } .phone:not(.tall) .tab .ivan { width: 34px; height: 34px; } .phone:not(.tall) .tab .ivan .ic { zoom: .58; } .phone:not(.tall) .rig .lock { bottom: 17px; } .phone:not(.tall) .corner { bottom: calc(66px + var(--b)); } }
+@media (max-height: 400px) { .phone .tut { top: calc(66px + var(--t)); left: calc(92px + var(--l)); } .phone .tut:has(.btns) { max-width: 460px; } }          /* экран низкий: облачко выше, а ручка карточки остаётся слева от него */
 @media (prefers-reduced-motion: reduce) { .ivan.work .dot, .sprout svg, .wake svg, .finger i { animation: none; } }

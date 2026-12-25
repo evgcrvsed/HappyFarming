@@ -1,5 +1,5 @@
 // Картинки одежды, причёсок и лиц: что уже нарисовано, загрузка по одной и покраска.
-import { paintOf, slotKind, type Doll, type Paint, type Wear } from '../shared/wear.ts';
+import { MUST, paintOf, slotKind, type Doll, type Paint, type Wear } from '../shared/wear.ts';
 import type { View } from './rig.ts';
 
 /** Место вещи: x, y, w, h в файле, потом x, y, w, h на клетке 320 на 320. У вещей без манекена вместо клетки точка привязки. */
@@ -86,6 +86,9 @@ const LIDS = new Set(['eyes/sleepy', 'eyes/tired']);
 /** Через сколько миллисекунд пробовать ещё раз, если картинка не загрузилась. Последнее число повторяется, пока она не придёт. */
 const AGAIN = [300, 1000, 2000, 3000, 5000, 10000, 30000];
 
+/** Без этого человека не показываем: он вышел бы без тела или без лица. */
+const CORE = new RegExp(`^(${MUST.join('|')})/`);
+
 /** Картинки вещей: список приходит с сервера, сами картинки грузятся по одной, когда понадобились. */
 export class Closet {
   /** Растёт, когда сменился список вещей или догрузилась картинка, без которой уже обошлись: по нему куклы понимают, что пора собраться заново. */
@@ -109,7 +112,7 @@ export class Closet {
       this.items = d.items; this.full = Object.keys(d.items).length > 0; this.cuts.clear(); this.turn++;
       this.live = new Set(Object.values(d.items).map(q => q[0]));
       for (const m of [this.pics, this.lost]) for (const f of [...m.keys()]) if (!this.live.has(f)) m.delete(f);
-      for (const f of this.subs) f();
+      this.again();
     } catch (e) { if (this.v === v) { this.v = old; console.warn('список одежды', e); setTimeout(() => { if (this.v === old) this.load(v); }, 8000); } }
   }
   /** Список вещей уже пришёл. */
@@ -119,9 +122,13 @@ export class Closet {
   has(w: { key: string }): boolean { return w.key in this.items; }
   /** Позвать, когда появились новые картинки. Возвращает отписку. */
   onChange(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }
+  /** Нарисовать всё заново: видеокарту сбросило, и холсты опустели. */
+  again() { for (const f of this.subs) f(); }
 
-  /** Загружены ли картинки этих вещей. Ненарисованные не ждём. Вещь, которая никак не грузится, пропускаем: придёт позже. Но без кожи и домашнего человека не показываем. */
-  ready(keys: string[]) { return keys.every(k => { const e = this.items[k]; return !e || this.pics.has(e[0]) || !this.soon && this.lost.has(e[0]) && !/^(skin|under)\//.test(k); }); }
+  /** Загружены ли картинки этих вещей. Ненарисованные не ждём. Вещь, которая никак не грузится, пропускаем: придёт позже. Но без кожи, глаз, рта и домашнего человека не показываем. */
+  ready(keys: string[]) { return keys.every(k => { const e = this.items[k]; return !e || this.pics.has(e[0]) || !this.soon && this.lost.has(e[0]) && !CORE.test(k); }); }
+  /** Застряла картинка, без которой человека не показать: пока выйдет прежний фермер. */
+  stuck(keys: string[]) { return keys.some(k => CORE.test(k) && this.lost.has(this.items[k]?.[0])); }
   /** Загружает картинки вещей. Не дождались одной - остальные всё равно покажем. */
   async need(keys: string[]) { await Promise.all(keys.map(k => this.items[k] ? this.fetch(this.items[k][0]) : undefined)); }
   private fetch(file: string): Promise<void> {
@@ -135,7 +142,7 @@ export class Closet {
     const im = new Image(); im.src = '/art/wear/' + file;
     im.decode().then(() => {
       this.pics.set(file, im); done();
-      if (this.lost.delete(file)) { clearTimeout(this.soon); this.soon = window.setTimeout(() => { this.soon = 0; this.turn++; for (const f of this.subs) f(); }, 250); }      // кого-то уже одели без неё
+      if (this.lost.delete(file)) { clearTimeout(this.soon); this.soon = window.setTimeout(() => { this.soon = 0; this.turn++; this.again(); }, 250); }      // кого-то уже одели без неё
     }, () => {
       if (n === 2 && this.live.has(file)) this.lost.add(file);
       if (n >= 2 || !this.live.has(file)) done();

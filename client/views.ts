@@ -8,6 +8,7 @@ import { Figure, SCALE } from './doll.ts';
 import type { Rig, Sim, Walker } from './sim.ts';
 import { Routine } from './life.ts';
 import { Water, type Wind } from './shaders.ts';
+import { keysOf } from './suit.ts';
 import type { World } from './world.ts';
 import { Leaves, lookOf } from './year.ts';
 
@@ -406,7 +407,7 @@ export class Person {
   private dress() {
     const { look } = this, d = look?.own ? look.doll : undefined;
     this.dressed = look;
-    if (!d) { this.own?.destroy(); this.own = null; } else if (this.own) this.own.set(d); else { this.own = new Figure(this.w.art.closet, d); this.late = 2.5; }
+    if (!d) { this.own?.destroy(); this.own = null; } else if (this.own) this.own.set(d); else { const { closet } = this.w.art; this.own = new Figure(closet, d); this.late = closet.stuck(keysOf(d)) ? 0 : 2.5; }
   }
   tick(dt: number) {
     const { k, w, body, look } = this, [x, y] = iso(k.x, k.y);

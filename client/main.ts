@@ -11,7 +11,7 @@ function cover() {
   const [big, small] = eve && boot.eve?.[0] ? boot.eve : boot.cover ?? ['', ''], url = innerWidth * devicePixelRatio > 1000 ? big : small || big;
   if (!url) return;
   const i = new Image();
-  i.onload = () => { const p = h('div', { class: 'art', style: `background-image:url(${url})` }); $('#cover').append(p); };
+  i.onload = () => { const p = h('div', { class: 'art', style: `background-image:url(${url})` }); $('#cover')?.append(p); };
   i.src = url;
 }
 

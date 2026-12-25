@@ -349,6 +349,18 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   { // первая рубашка досталась от прежнего фермера: «Как было» возвращает её цвет, а зелёный из палитры это зелёный
     const { g } = make(500, 1), at = () => g.self!.wear.top?.join(), shirt = w('top/shirt'); g.setOwn(true); const first = at(); g.dye('top', 'c85a50'); g.dye('top'); ok('рубашка как была', first === 'shirt,' + fromLook(g.s.look).wear.top![1] && at() === first && g.factory(shirt) === first.split(',')[1], [first, at()]); g.dye('top', shirt.color); ok('заводской цвет рубашки из палитры', at() === 'shirt', at());
   }
+  { // цвет помнится с той минуты, как его выбрали: ни случайный облик, ни наряд, ни новый вход в игру его не меняют
+    const make2 = () => { const { g } = make(500, 1); g.rnd = Math.random; g.setOwn(true); g.dye('top', 'c85a50'); return g; }, top = (g: Game) => g.self!.wear.top?.join(), shirt = w('top/shirt'), again = (g: Game) => new Game(upgrade(JSON.parse(J(g.dump())), 0));
+    let a = 0, b = 0, c = 0; for (let i = 0; i < 150; i++) {
+      let g = make2(); g.roll(); const on = worn(g.self!, 'top'), was = top(g); if (on) { g.takeOff('top'); g.putOn(on); if (top(g) !== was) a++; } g.takeOff('top'); g.undress(); g.putOn(shirt); if (top(g) !== 'shirt,c85a50') a++;      // снял случайную рубашку и надел: она та же, а свой цвет цел
+      g = make2(); g.roll(); g = again(g); g.rnd = Math.random; g.roll(); g.undress(); g.putOn(shirt); if (top(g) !== 'shirt,c85a50') b++;      // закрыл игру в случайном облике
+      g = make2(); g.keepOutfit(); g.dye('top', '7fa95e'); g.dye('top', '5a6398'); g.dress(g.s.outfits[0]); g.undress(); g.putOn(shirt); if (top(g) !== 'shirt,5a6398') c++;
+    }
+    ok('выбранный цвет переживает случайный облик, вход в игру и наряд', !a && !b && !c, [a, b, c]);
+    const g = make2(), was = fromLook(g.s.look).wear.top![1]!; g.setOwn(false); g.s.look.shirt = [206, 60, 60]; g.s.look.hair = [10, 20, 30]; g.setOwn(true); ok('прежнего фермера перекрасили, а первый цвет человека тот же', g.factory(shirt) === was && again(g).factory(shirt) === was && g.dye('top') && top(g) === 'shirt,' + was && g.dye('hair') && g.self!.hair === fromLook(newSave(0).look).hair, [top(g), was]);
+    const old = make2().dump(); old.dyes = {}; delete old.look.born; const back = new Game(upgrade(JSON.parse(J(old)), 0)); back.undress(); back.putOn(shirt); ok('цвет надетого из прежнего сохранения не теряется', top(back) === 'shirt,c85a50' && !!back.s.look.born && !Object.keys(upgrade(JSON.parse(J({ ...back.dump(), dyes: {} })), 0).dyes).length, [top(back), back.s.dyes]);
+    ok('заводской цвет это вещь без цвета', cleanDoll({ ...g.self, wear: { ...g.self!.wear, top: ['shirt', shirt.color], hat: ['straw', 'c85a50'] } })!.wear.top!.length === 1 && dressed(g.self!, shirt, shirt.color).wear.top!.length === 1);
+  }
   { // покрасил вещь, крутил случайный облик, пока она не снялась, надел снова: цвет прежний
     let lost = 0; for (let i = 0; i < 200; i++) { const { g } = make(500, 1); g.rnd = Math.random; g.setOwn(true); g.putOn(w('hat/straw'), 'c85a50'); for (let k = 0; k < 40; k++) { g.roll(); if (k && !g.self!.wear.hat) break; } if (g.self!.wear.hat) continue; g.putOn(w('hat/straw')); if (g.self!.wear.hat!.join() !== 'straw,c85a50') lost++; } ok('случайный облик не стирает выбранный цвет', !lost, lost);
   }

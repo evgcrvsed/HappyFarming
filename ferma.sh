@@ -86,13 +86,17 @@ settle() {                                                     # настрой�
     case "$arg" in "$dir/копии/"*) [ -f "$arg" ] || arg="$dir/backups/${arg##*/}";; esac
   fi
   rmdir "$dir/web" 2>/dev/null || true
+  [ ! -f "$b/.env" ] || sed -i "1s/^$(printf '\357\273\277')//; s/$(printf '\r')\$//" "$b/.env" 2>/dev/null || true       # .env правили в Windows: метка в начале и чужие концы строк здесь мешают
 }
 
 # ------------------------------------------------------------ настройки в .env: их обновление не трогает
-get() { local f; f="$(base)/.env"; [ -f "$f" ] && sed -n "s/^$1=//p" "$f" | tail -n 1 | tr -d '\r"' || true; }
+get() {                                                        # строки правят и руками: пробелы вокруг =, кавычки и пояснение после # понимаем так же, как docker compose
+  local f; f="$(base)/.env"; [ -f "$f" ] || return 0
+  sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$f" | tail -n 1 | sed 's/[[:space:]]#.*//; s/[[:space:]]*$//' | tr -d "\r\"'"
+}
 put() {
   local f; f="$(base)/.env"; touch "$f"
-  { grep -v "^$1=" "$f" || true; [ -z "$2" ] || echo "$1=$2"; } >"$f.new" 2>/dev/null && mv "$f.new" "$f" || { rm -f "$f.new"; fail "Не могу записать настройки в $f. $(why)"; }
+  { grep -v "^[[:space:]]*$1[[:space:]]*=" "$f" || true; [ -z "$2" ] || echo "$1=$2"; } >"$f.new" 2>/dev/null && mv "$f.new" "$f" || { rm -f "$f.new"; fail "Не могу записать настройки в $f. $(why)"; }
   [ "$1" != DOMAIN ] || put COMPOSE_PROFILES "${2:+https}"     # вместе с доменом включается и контейнер https
 }
 
@@ -258,7 +262,7 @@ why_not() {                                                    # почему ht
 }
 
 main() {
-  local self="${BASH_SOURCE[0]:-}" arg="${1:-}" port was plain=""
+  local self="${BASH_SOURCE[0]:-}" arg="${1:-}" port was plain="" web=""
   log="$(mktemp)"; trap 'rm -f "$log"' EXIT
   trap '' HUP                                                  # закрыли окно или пропала связь с сервером: доделываем без них
   exec 8>&1; trap '{ echo; warn "Остановлено. Фермы целы. Чтобы игра точно работала, запустите скрипт ещё раз."; } >&8; exit 130' INT TERM
@@ -288,7 +292,10 @@ main() {
 
   if [ -n "$plain" ]; then quiet compose rm -sf https || true; put DOMAIN ""; port="$(get PORT)"; put PORT "${port##*:}"; fi
   was="$(get DOMAIN)"
-  if [ -n "$arg" ] && [ ! -f "$arg" ]; then put DOMAIN "$arg"; port="$(get PORT)"; [ "$arg" = "$was" ] || put PORT "${port##*:}"; fi      # пока новый домен не заработал, игра открыта по порту
+  if [ -n "$arg" ] && [ ! -f "$arg" ]; then
+    put DOMAIN "$arg"; port="$(get PORT)"; port="${port##*:}"
+    if [ "$port" = 80 ] || [ "$port" = 443 ]; then web="$port"; put PORT 8080; elif [ "$arg" != "$was" ]; then put PORT "$port"; fi      # пока новый домен не заработал, игра открыта по порту. Порты 80 и 443 нужны самому https
+  fi
   choose_port; tidy
   put COMPOSE_FILE compose.server.yaml; put COMPOSE_PROFILES "$([ -z "$(get DOMAIN)" ] || echo https)"        # чтобы и простые команды docker compose в этой папке брали вариант для сервера
   local farms=""                                               # пусто: первая установка, ферм ещё нет
@@ -340,6 +347,7 @@ main() {
     if [ "$(get PORT)" != "$port" ]; then put PORT "$port"; quiet compose up -d app || true; fi
     if [ -n "$arg" ] && [ ! -f "$arg" ]; then                  # домен указали только что, и он не заработал: не запоминаем, иначе каждый запуск ждал бы его зря
       quiet compose rm -sf https || true; put DOMAIN "$was"; [ -z "$was" ] || compose up -d https >/dev/null 2>&1 || true
+      if [ -n "$web" ] && [ -z "$was" ]; then port="$web"; put PORT "$port"; quiet compose up -d app || true; fi               # игра снова на своём прежнем порту
     fi
   fi
   was="$(where)"; say "Игра открыта: $was"

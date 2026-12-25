@@ -54,6 +54,8 @@ export class Wardrobe {
   private tiles: Tile[] = []; private none: HTMLElement | null = null; private note: HTMLElement | null = null; private veil: HTMLElement | null = null; private sizes: [('tall' | 'wide'), HTMLInputElement, HTMLButtonElement][] = [];
   /** Что красим у глаз: сами глаза или ресницы. */
   private lashes = false;
+  /** У глаз со своим рисунком ресниц нет, поэтому красим сами глаза, даже если выбраны «Ресницы». */
+  private get lashing() { return this.lashes && this.slot === 'eyes' && worn(this.shown, 'eyes')?.paint === 'i'; }
   private own!: HTMLInputElement; private reset!: HTMLButtonElement; private inks: [string, HTMLElement][] = []; private inkOf = '';
   private eye: IntersectionObserver | null = null; private shape: ResizeObserver | null = null; private stop: (() => void) | null = null;
   private told: unknown = null; private later = 0; private frame = 0; private moves = 0; private bar = ''; private sets = '';
@@ -85,15 +87,15 @@ export class Wardrobe {
     this.old = back('phone-only');
     this.eye = new IntersectionObserver(list => { for (const q of list) { const t = this.tiles.find(v => v.el === q.target); if (t) { t.near = q.isIntersecting; if (t.near) this.draw(t); } } }, { root: e.shelf, rootMargin: '120px 0px' });
     this.shape = new ResizeObserver(() => { const k = e.glass.clientHeight / e.glass.clientWidth; if (k > 0 && k < 9) { const H = Math.round(me.width * k); if (me.height !== H) me.height = H; } }); this.shape.observe(e.glass);      // холст той же формы, что и зеркало, иначе у шляпы вблизи срезаны края
-    this.stop = this.closet.onChange(() => { for (const t of this.tiles) if (t.near) { t.ink = null; this.draw(t); } this.blurred(); });
+    this.stop = this.closet.onChange(() => { for (const t of this.tiles) { t.ink = null; if (t.near) this.draw(t); } this.blurred(); });
     this.told = this.g.s.look; this.seen = ''; this.bar = ''; this.behind = false;
-    this.mirror = new Mirror(this.closet, me, this.shown);
+    this.mirror = new Mirror(this.closet, me, this.shown); this.late.hidden = false; this.mirror.shown = () => { this.late.hidden = true; };
     this.fill();
     queueMicrotask(() => this.place());                                                                                // окно сейчас появится на странице, и станет видно, что где лежит
     return e.root;
   }
   private old: HTMLElement | null = null;
-  /** Одежды на сервере ещё нет или список не пришёл: в зеркале пока пусто. */
+  /** Картинки человека ещё не пришли: в зеркале пока пусто. */
   private late = h('p', { class: 'late' }, 'Твой человек скоро появится');
   close() {
     this.stop?.(); this.stop = null; this.eye?.disconnect(); this.shape?.disconnect(); this.eye = this.shape = null; cancelAnimationFrame(this.frame);
@@ -149,7 +151,7 @@ export class Wardrobe {
     if (on && on.offsetTop + on.offsetHeight > e.shelf.clientHeight) e.shelf.scrollTop = on.offsetTop - (e.shelf.clientHeight - on.offsetHeight) / 2;
   }
   private behind = false;
-  private blurred() { this.late.hidden = this.closet.open; if (this.note) this.note.hidden = this.tiles.every(t => this.closet.has(t.w)); }
+  private blurred() { if (this.note) this.note.hidden = this.tiles.every(t => this.closet.has(t.w)); }
   private sliders(d: Doll) {
     const one = (k: 'tall' | 'wide', name: string, plain: string) => {
       let from = 0, was: Doll | null = null;
@@ -181,7 +183,7 @@ export class Wardrobe {
   }
   private paint(color: string, quiet = false) {
     if (!this.alive) return;
-    if (this.lashes && this.slot === 'eyes') this.g.lash(color); else if (this.fit?.w.slot === this.slot) this.fit.color = color; else this.g.dye(this.slot, color);
+    if (this.lashing) this.g.lash(color); else if (this.fit?.w.slot === this.slot) this.fit.color = color; else this.g.dye(this.slot, color);
     this.was = null;
     if (!quiet) this.app.snd.play('click');
     this.changed();
@@ -219,13 +221,13 @@ export class Wardrobe {
     this.colors(show); this.offer();
   }
   private draw(t: Tile) {
-    const d = this.shown, now = [d, this.g.self!].map(q => q.wear[t.w.slot]).find(q => q?.[0] === t.w.id), color = (now ? now[1] : this.g.s.dyes[t.w.key]) || paintOf(d, t.w), ink = t.w.slot === 'eyes' ? color + JSON.stringify({ ...d, wear: 0 }) : color;
+    const d = this.shown, now = [d, this.g.self!].map(q => q.wear[t.w.slot]).find(q => q?.[0] === t.w.id), color = (now ? now[1] : this.g.hue(t.w)) || paintOf(d, t.w), ink = t.w.slot === 'eyes' ? color + JSON.stringify({ ...d, wear: 0 }) : color;
     if (ink === t.ink) return;
     t.ink = ink; this.closet.draw(t.pic, t.w, d, color || undefined);                                                  // у глаз, кроме радужки, бывают ресницы: их цвет closet берёт у самого человека
   }
   /** Полоса цвета: всегда для той вещи, которая сейчас на человеке. */
   private colors(d: Doll) {
-    const e = this.e!, w = worn(d, this.slot), duo = this.slot === 'eyes' && w?.paint === 'i', lash = duo && this.lashes, now = lash ? d.lash ?? '' : w ? paintOf(d, w) : '', kind = lash ? 'lash' : w && w.paint in FIRST ? w.paint : '*', first = lash ? LASHES : w && FIRST[w.paint];
+    const e = this.e!, w = worn(d, this.slot), duo = this.slot === 'eyes' && w?.paint === 'i', lash = this.lashing, now = lash ? d.lash ?? '' : w ? paintOf(d, w) : '', kind = lash ? 'lash' : w && w.paint in FIRST ? w.paint : '*', first = lash ? LASHES : w && FIRST[w.paint];
     if (!this.part.slots.length) return;
     if (duo) { if (!e.name.querySelector('.either')) e.name.replaceChildren(h('span', { class: 'either', role: 'group', 'aria-label': 'Что красить' }, ['Глаза', 'Ресницы'].map((t, i) => h('button', { type: 'button', onclick: () => { this.lashes = !!i; this.app.snd.play('tab'); this.colors(this.shown); } }, t)))); e.name.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === lash))); }
     else e.name.replaceChildren(...(w ? OF[this.slot] ? [`Цвет ${OF[this.slot]}`] : ['Цвет: ', h('b', {}, w.name)] : ['Цвет: пока ничего не надето']));
@@ -240,8 +242,8 @@ export class Wardrobe {
     const wheel = this.own.parentElement!, mine = !!now && !mark;
     wheel.classList.toggle('on', mine); wheel.style.setProperty('--c', mine ? '#' + now : 'transparent');
     this.own.disabled = !w; if (document.activeElement !== this.own && (now || lash)) this.own.value = '#' + (now || LASHES[1][0]);
-    const tone = w && toneOf(w), fit = this.fit?.w.slot === this.slot ? this.fit : null;
-    this.reset.disabled = !w || (lash ? !d.lash : fit ? !fit.color : (tone ? d[tone] : d.wear[this.slot]?.[1] ?? '') === this.g.factory(w));
+    const tone = w && toneOf(w), plain = !w ? '' : this.fit?.w !== w ? this.g.factory(w) : tone ? this.g.self![tone] : '';      // у примерки «как было» это вещь без цвета
+    this.reset.disabled = !w || (lash ? !d.lash : (tone ? d[tone] : d.wear[this.slot]?.[1] ?? '') === plain);
     const key = this.slot + (w?.id ?? '') + kind;
     if (mark && key !== this.markOf) { const r = mark.offsetLeft - (e.dyes.clientWidth - mark.offsetWidth) / 2; e.dyes.scrollLeft = Math.max(0, r); }      // выбрали другую вещь: показываем её цвет
     this.markOf = key;

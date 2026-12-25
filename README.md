@@ -87,15 +87,15 @@ bash ferma.sh
 
 ## Команды для хозяина сервера
 
-Все выполняются в этой папке, рядом с файлом `compose.yaml`, а на сервере в папке `HappyFarming`. Имя игрока берите в кавычки: в нём бывают пробелы.
+Все выполняются в этой папке, рядом с файлом `compose.yaml`, а на сервере в папке `HappyFarming`. Имя игрока берите в одинарные кавычки, как в таблице: в нём бывают пробелы и значки. Двойные нужны только в старом окне `cmd` или если в самом имени есть апостроф.
 
 | Что сделать | Команда |
 |---|---|
 | Список игроков | `docker compose exec app node server/cli.ts users` |
-| Новый пароль, если игрок забыл свой | `docker compose exec app node server/cli.ts reset-password "ИМЯ"` |
-| Прошлые снимки фермы | `docker compose exec app node server/cli.ts backups "ИМЯ"` |
-| Вернуть ферму из снимка | `docker compose exec app node server/cli.ts restore "ИМЯ" НОМЕР` |
-| Перенести ферму из старой игры | `docker compose cp save.json app:/tmp/save.json`, затем `docker compose exec app node server/cli.ts import-save "ИМЯ" /tmp/save.json` |
+| Новый пароль, если игрок забыл свой | `docker compose exec app node server/cli.ts reset-password 'ИМЯ'` |
+| Прошлые снимки фермы | `docker compose exec app node server/cli.ts backups 'ИМЯ'` |
+| Вернуть ферму из снимка | `docker compose exec app node server/cli.ts restore 'ИМЯ' НОМЕР` |
+| Перенести ферму из старой игры | `docker compose cp save.json app:/tmp/save.json`, затем `docker compose exec app node server/cli.ts import-save 'ИМЯ' /tmp/save.json` |
 | Копия всей базы в файл `ferma.dump` | `docker compose exec db pg_dump -U ferma -Fc -f /tmp/ferma.dump ferma`, затем `docker compose cp db:/tmp/ferma.dump ferma.dump` |
 | Вернуть базу из файла | `docker compose cp ferma.dump db:/tmp/ferma.dump`, затем `docker compose exec db pg_restore -U ferma -d ferma --clean --if-exists /tmp/ferma.dump` и `docker compose restart app` |
 | Остановить игру | `docker compose stop` |
@@ -105,7 +105,7 @@ bash ferma.sh
 
 ## Настройки
 
-Необязательны. На своём компьютере скопируйте `.env.example` в `.env`, поправьте порт, папку с листами или пароль базы и выполните `docker compose up -d`. На сервере файл `.env` уже есть: поправьте строку прямо в нём и запустите `bash ferma.sh`.
+Необязательны. На своём компьютере скопируйте `.env.example` в `.env`, поправьте порт или папку с листами и выполните `docker compose up -d`. На сервере файл `.env` уже есть: поправьте строку прямо в нём и запустите `bash ferma.sh`.
 
 **В интернет** игру лучше открывать через HTTPS, иначе пароли пойдут по сети открытым текстом. Скрипт `ferma.sh` с доменом делает это сам. Если перед игрой уже стоит свой Caddy или nginx с сертификатом, пусть он передаёт заголовок `X-Forwarded-Proto`.
 

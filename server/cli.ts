@@ -7,7 +7,7 @@ import { hashPassword } from './auth.ts';
 import * as db from './db.ts';
 import { check, now } from './farms.ts';
 
-const HELP = `Команды (если в имени есть пробелы или значки, возьми его в кавычки):
+const HELP = `Команды (если в имени есть пробелы или значки, возьми его в одинарные кавычки):
   users                              список игроков
   import-save <имя> <файл>           положить ферму из save.json в аккаунт
   reset-password <имя>               новый случайный пароль (все входы этого игрока закроются)
@@ -16,7 +16,7 @@ const HELP = `Команды (если в имени есть пробелы и�
 
 const [cmd, login, arg, ...extra] = process.argv.slice(2);
 const TAKES: Record<string, number> = { users: 0, 'import-save': 2, 'reset-password': 1, backups: 1, restore: 2 };       // сколько слов идёт после команды
-const QUOTES = 'Если в имени есть пробелы или значки, возьми его в кавычки.';
+const QUOTES = 'Если в имени есть пробелы или значки, возьми его в одинарные кавычки, а в старом окне cmd в двойные.';
 const when = (d: Date | null) => d ? d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : 'ещё не играл';
 async function user() {
   const u = login && await db.userByLogin(login);

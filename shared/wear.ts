@@ -34,14 +34,17 @@ export interface Doll { skin: string; hair: string; eyes: string; lash?: string;
 /** Без этого человека не бывает: если место пустое, берётся первая вещь. */
 export const MUST: Slot[] = ['skin', 'eyes', 'mouth', 'under'];
 
+/** Заводской цвет, взятый из палитры, это то же самое, что вещь без цвета. */
+export const tint = (w: Wear, color = '') => w.paint === '*' && color === w.color ? '' : color;
+
 export const isHex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{6}$/.test(v);
 export function cleanDoll(v: any): Doll | undefined {
   if (!v || typeof v !== 'object' || !v.wear || typeof v.wear !== 'object') return undefined;
   const k = (n: unknown) => typeof n === 'number' && n >= -1 && n <= 1 ? Math.round(n * 100) / 100 : 0;
   const d: Doll = { skin: isHex(v.skin) ? v.skin : SKINS[1], hair: isHex(v.hair) ? v.hair : HAIRS[1], eyes: isHex(v.eyes) ? v.eyes : EYES[0], ...(isHex(v.lash) ? { lash: v.lash } : {}), tall: k(v.tall), wide: k(v.wide), wear: {} };
   for (const s of SLOTS) {
-    const w = Object.hasOwn(v.wear, s) && Array.isArray(v.wear[s]) ? v.wear[s] : null;
-    if (w && typeof w[0] === 'string' && wear(s, w[0])) d.wear[s] = isHex(w[1]) ? [w[0], w[1]] : [w[0]];
+    const w = Object.hasOwn(v.wear, s) && Array.isArray(v.wear[s]) ? v.wear[s] : [], item = typeof w[0] === 'string' ? wear(s, w[0]) : undefined, color = item && isHex(w[1]) ? tint(item, w[1]) : '';
+    if (item) d.wear[s] = color ? [item.id, color] : [item.id];
     else if (MUST.includes(s)) d.wear[s] = [WEAR[s][0].id];
   }
   return d;
