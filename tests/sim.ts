@@ -6,7 +6,7 @@ import { D, realTime, xpNeed } from '../shared/data.ts';
 import { Farm, neighbourFarm, seeded } from '../shared/farm.ts';
 import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
 import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
-import { Chess, Match, outcome, replay, story, word, write } from '../shared/chess.ts';
+import { Chess, Match, nameOf, outcome, replay, spot, story, to, word, write } from '../shared/chess.ts';
 import { Checkers, CheckersMatch, DAME, setup, stepWord, tale } from '../shared/checkers.ts';
 import { mover } from '../shared/duel.ts';
 import { revive, settle } from '../shared/duels.ts';
@@ -425,6 +425,17 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
   ok('нечем ставить мат', ['4k3/8/8/8/8/8/8/4K3', '4k3/8/8/8/8/8/8/4KN2', '4kb2/8/8/8/8/8/8/2B1K3'].every(f => new Chess(f + ' w - - 0 1').end === 'few') && ['4k3/8/8/8/8/8/P7/4K3', '4kb2/8/8/8/8/8/8/4KB2', '4kn2/8/8/8/8/8/8/4KN2'].every(f => new Chess(f + ' w - - 0 1').end === ''));
   const c = new Chess(); ok('запись ходов', 'e2e4 d7d5 e4d5 g8f6 g1f3 f6d5 f1c4 e7e6 e1g1 f8d6 b1c3 e8g8 c3e4 d5f4 f3g5 d8g5 e4g5'.split(' ').map(w => write(c, w)).join(' ') === 'e4 d5 exd5 Кf6 Кf3 Кxd5 Сc4 e6 0-0 Сd6 Кc3 0-0 Кe4 Кf4 Кfg5 Фxg5 Кxg5', c.plies);
   const s = story('e2e4 d7d5 e4d5 d8d5 b1c3 d5e5'); ok('кто что съел', s.loot[0].join() === '1' && s.loot[1].join() === '1' && s.notes.at(-1) === 'Фe5+' && s.c.check, s.notes);
+}
+{ // шахматы: куда может пойти фигура, своя или чужая. Подсмотрели, а на доске всё осталось как было
+  const see = (c: Chess, at: string) => { const was = [c.key, c.turn, c.ep, c.half, c.castle, c.plies, c.kings.join(), c.board.join()].join('|'), list = [...new Set(c.reach(spot(at)).map(m => nameOf(to(m))))].sort().join(' '); return [c.key, c.turn, c.ep, c.half, c.castle, c.plies, c.kings.join(), c.board.join()].join('|') === was ? list : 'доска испорчена'; };
+  const c = new Chess(); ok('в начале партии', see(c, 'e2') === 'e3 e4' && see(c, 'e7') === 'e5 e6' && see(c, 'b8') === 'a6 c6' && see(c, 'd8') === '' && see(c, 'e4') === '', [see(c, 'e2'), see(c, 'e7'), see(c, 'b8'), see(c, 'd8')]);
+  ok('чужой ферзь после первых ходов', see(replay('e2e4 e7e5 g1f3'), 'f3') === 'd4 e5 g1 g5 h4' && see(replay('e2e4 e7e5 g1f3 d8f6'), 'f6') === 'a6 b6 c6 d6 d8 e6 e7 f3 f4 f5 g5 g6 h4 h6', see(replay('e2e4 e7e5 g1f3 d8f6'), 'f6'));
+  ok('связанная фигура стоит на месте', see(new Chess('4k3/4n3/8/8/8/8/8/K3R3 w - - 0 1'), 'e7') === '' && see(new Chess('4k3/4r3/8/8/8/8/8/K3R3 w - - 0 1'), 'e7') === 'e1 e2 e3 e4 e5 e6');
+  ok('кто объявил шах: до короля', see(new Chess('4k3/8/8/8/7q/8/8/4K3 w - - 0 1'), 'h4').split(' ').includes('e1') && see(new Chess('4k3/8/8/8/7q/8/8/4K3 w - - 0 1'), 'e1') === 'd1 d2 e2 f1', see(new Chess('4k3/8/8/8/7q/8/8/4K3 w - - 0 1'), 'e1'));
+  ok('связанный конь объявил шах: видно, кому', see(new Chess('4k3/8/8/8/4n3/2K5/8/4R3 w - - 0 1'), 'e4') === 'c3' && see(new Chess('4k3/8/8/8/4n3/2K5/8/4R3 b - - 0 1'), 'e4') === '' && see(replay('e2e4 e7e5 f2f4 e5f4 e1f2 g8f6 d1e2 f6e4'), 'e4') === 'f2');
+  ok('чужая рокировка и превращение', see(new Chess('r3k2r/8/8/8/8/8/p7/4K3 w kq - 0 1'), 'e8') === 'c8 d7 d8 e7 f7 f8 g8' && see(new Chess('4k3/8/8/8/8/8/p7/1N2K3 w - - 0 1'), 'a2') === 'a1 b1');
+  const pass = replay('e2e4 a7a6 e4e5 d7d5'); ok('взятие на проходе никуда не делось', see(pass, 'd5') === 'd4' && see(pass, 'e5') === 'd6 e6', see(pass, 'e5'));
+  for (const fen of [undefined, 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1']) { const c = new Chess(fen), list = c.legal(); let n = 0; for (let i = 0; i < 120; i++) if (!(i & 0x88) && (c.board[i] & 8) === c.turn) n += c.reach(i).length; ok('свои ходы те же, что разрешены', n === list.length, [n, list.length]); }
 }
 { // шахматы: партия за столом
   const m = new Match('b'), row = (side: 'a' | 'b', text: string) => m.play(side, text, 100);

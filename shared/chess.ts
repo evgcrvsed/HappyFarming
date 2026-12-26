@@ -124,6 +124,14 @@ export class Chess {
   unpass() { this.keys.pop(); this.turn ^= 8; this.half = this.past.pop()!; this.ep = this.past.pop()!; }
   /** Все разрешённые ходы. */
   legal(): number[] { return this.pseudo().filter(m => { if (!this.make(m)) return false; this.undo(); return true; }); }
+  /** Куда может пойти фигура с этой клетки. Если сейчас не её очередь, считаем, будто ходит она: так видно, чем грозит соперник. */
+  reach(i: number): number[] {
+    const wait = !!this.board[i] && (this.board[i] & 8) !== this.turn, king = wait ? this.kings[this.turn >> 3] : -1;
+    if (wait) this.pass();
+    const list = this.pseudo().filter(m => { if (from(m) !== i) return false; if (to(m) === king) return true; if (!this.make(m)) return false; this.undo(); return true; });      // шах объявляет и та фигура, которой нельзя отойти от своего короля
+    if (wait) this.unpass();
+    return list;
+  }
   /** Ход словом. Возвращает его число или 0, если так ходить нельзя. */
   play(text: string): number {
     const m = this.legal().find(q => word(q) === text); if (!m) return 0;

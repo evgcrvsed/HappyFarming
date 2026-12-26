@@ -42,6 +42,10 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   protected shut() { return false; }
   /** «Вернуть ход», когда ход ещё не сделан до конца: отменяем только начатое. */
   protected undo() { return this.shut(); }
+  /** Мышь теперь над этой клеткой. -1 - ушла с доски. */
+  protected hover(_i: number) {}
+  /** Нажали на клетку, куда сейчас не пойти. Если там чужая фигура, доска может показать её ходы. Отвечает, показала ли. */
+  protected peek(_i: number) { return false; }
   /** Этой фигурой сейчас ходить нельзя: показывает почему. */
   protected refuse(_i: number) { return false; }
 
@@ -120,6 +124,7 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
       this.hushed(); const at = this.at(q), i = this.sel >= 0 && at === this.stand(this.sel) ? this.sel : at, m = this.men.get(i);
       this.down = at;
       if (this.shut()) { this.down = -1; return; }
+      if (!this.fits(at) && this.peek(at)) { this.down = -1; return; }
       if (!this.myTurn) { this.nudge(); this.down = -1; return; }
       if (!m || (m.p & BLACK) !== this.turn || this.fits(at)) return;            // бой по кругу кончается там, где шашка стояла: это ход, а не выбор
       const again = this.sel === i; if (!again) { if (this.refuse(i)) { this.down = -1; return; } this.choose(i); }
@@ -127,13 +132,14 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
       try { f.setPointerCapture(q.pointerId); } catch { /* палец уже подняли */ }
     });
     f.addEventListener('pointermove', q => {
-      const d = this.drag; if (!d || q.pointerId !== d.id) return;
+      const d = this.drag; if (!d && q.pointerType !== 'touch') this.hover(this.at(q)); if (!d || q.pointerId !== d.id) return;
       const { el } = d.m;
       if (!d.on) { if (Math.hypot(q.clientX - d.x, q.clientY - d.y) < (q.pointerType === 'mouse' ? 4 : 9)) return; d.on = true; el.classList.add('held'); el.classList.toggle('big', q.pointerType !== 'mouse'); }
       const r = f.getBoundingClientRect(), c = f.clientWidth / 8, j = this.at(q);
       el.style.translate = `${q.clientX - r.left - f.clientLeft - c / 2}px ${q.clientY - r.top - f.clientTop - c / 2}px`;
       if (j !== d.over) { if (d.over >= 0) this.sq[d.over].classList.remove('aim'); d.over = j; if (j >= 0 && this.fits(j)) this.sq[j].classList.add('aim'); }
     });
+    f.addEventListener('pointerleave', () => this.hover(-1));
     const end = (q: PointerEvent, ok: boolean) => {
       const d = this.drag, i = this.at(q), { down } = this;
       if (d ? q.pointerId !== d.id : q.button > 0) return;                      // фигуру отпускаем, даже если последней отпустили правую кнопку
