@@ -69,7 +69,7 @@ export class App {
     keeper.onFresh = v => { if (v !== document.documentElement.dataset.build) this.renew(v); };
     w.onNoise = (id, x, y, vol) => { const [v, p] = this.hear(x, y); this.snd.play(id, vol * v, p, 'nature'); };
     keeper.onStatus = () => this.ui.refresh();
-    keeper.onTaken = () => { this.stopped = true; this.ui.taken(() => this.back()); };
+    keeper.onTaken = () => { this.stopped = true; this.games.still(); this.ui.taken(() => this.back()); };
     keeper.onReplace = n => this.replace(n);
     keeper.onAway = sec => { if (sec > 300) this.ui.welcome(sec); };
     const paint = (v: string) => { this.art.reload(v).then(ok => { if (ok) { this.w.renew(); this.ui.look(); } }).catch(() => setTimeout(() => paint(v), 5000)); };
@@ -115,7 +115,8 @@ export class App {
     const dt = this.last ? Math.min(.1, (now - this.last) / 1000) : .016;
     this.last = now;
     if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(dt); this.guests.tick(dt); }
-    this.w.veiled = this.ui.win.full; this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
+    this.w.veiled = this.ui.win.full || weak && this.games.crawling;                  // слабому компьютеру хватит и змейки: ферма за окном почти замирает
+    this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
   };
 
   // ------------------------------------------------------------ ферма сменилась: гости, сервер, другое устройство

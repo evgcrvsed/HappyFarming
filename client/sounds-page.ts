@@ -4,7 +4,7 @@ import { ApiError, get, post } from './net.ts';
 
 interface Snd { id: string; title: string; group: string; files: string[]; loop?: boolean; vol: number }
 declare const SOUNDS: Snd[];
-const GROUPS: Record<string, string> = { farmer: 'Фермер', animals: 'Животные', nature: 'Вокруг фермы', ui: 'Кнопки и окна', ambience: 'Фон', music: 'Музыка' };
+const GROUPS: Record<string, string> = { farmer: 'Фермер', animals: 'Животные', nature: 'Вокруг фермы', ui: 'Кнопки и окна', snake: 'Змейка', ambience: 'Фон', music: 'Музыка' };
 const player = new Audio();
 let now: HTMLElement | null = null;
 const stop = () => { player.pause(); now?.classList.remove('on'); now = null; };

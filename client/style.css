@@ -1063,6 +1063,75 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .xo .loot .svg { width: 22px; }
 .xo .loot .svg svg { margin: 0; }
 .xo .loot b { margin-left: 5px; }
+/* змейка */
+.cover.snaky .svg { position: static; }
+.snake .field { display: block; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pitch { display: block; }
+.snake .again { display: none; }
+.snake .lives { justify-content: flex-start; gap: 2px; }
+.snake .nap { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.snake .stat .left .svg { display: grid; }
+.snake .stat .time:has(+ [hidden]) { grid-column: 1 / 3; }
+.plate { position: absolute; z-index: 3; inset: 0; margin: auto; width: fit-content; height: fit-content; min-width: 214px; max-width: calc(100% - 24px); max-height: calc(100% - 8px); display: grid; justify-items: center; gap: 9px; padding: 17px 24px 19px; border-radius: 22px; background: rgba(255, 250, 240, .95); border: 2px solid var(--line); box-shadow: 0 8px 30px rgba(66, 42, 76, .28); text-align: center; pointer-events: none; }
+.plate .btn { pointer-events: auto; }
+.plate.ready { top: auto; bottom: 5%; }
+.plate > b { font-size: 20px; line-height: 1.2; color: var(--head); }
+.plate small { max-width: 290px; font-size: 14.5px; text-wrap: balance; }
+.plate small:empty { display: none; }
+.plate-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.plate-mods { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 250px; }
+.plate .sum { display: flex; align-items: center; gap: 8px; }
+.plate .sum b { font-size: 46px; line-height: 1; color: var(--head); }
+.how { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; justify-content: center; }
+.how kbd { display: grid; place-items: center; height: 34px; border-radius: 9px; background: #fff; border: 2px solid #d3bd93; border-bottom-width: 4px; font: 700 13px/1 'Nunito Variable', sans-serif; color: var(--head); }
+.how .k0 { grid-column: 2; }
+.how .k1 { grid-column: 1; }
+.how.swipe { display: block; height: 58px; }
+.how.swipe .svg { display: block; animation: swipe 2.4s ease-in-out infinite; }
+@keyframes swipe { 0%, 100% { translate: -34px 0; rotate: -8deg; } 45%, 60% { translate: 34px 0; rotate: 8deg; } }
+.role { display: flex; justify-content: center; gap: 6px; font-size: 27px; line-height: 1; color: #6b9c4d; }
+.role.up { flex-direction: column; gap: 2px; }
+.role i { font-style: normal; animation: call 1.2s ease-in-out infinite; }
+.lamps { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.lamps span { display: flex; align-items: center; gap: 7px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 12px 5px 9px; border-radius: 13px; background: var(--sheet); }
+.lamps span::before { content: ''; flex: none; width: 11px; height: 11px; border-radius: 50%; background: #d9c8a6; }
+.lamps .on { background: var(--mint); }
+.lamps .on::before { background: #6cb33f; }
+.num { position: absolute; z-index: 4; inset: 0; margin: auto; width: fit-content; height: fit-content; font-size: min(150px, 34vmin); font-weight: 900; line-height: 1; color: #fffaf0; -webkit-text-stroke: 14px #7a5236; paint-order: stroke fill; pointer-events: none; }
+.laws h3 { margin: 15px 0 7px; }
+.laws > h3:first-child { margin-top: 0; }
+.laws .pair { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 26px; }
+.laws .pair .chip span { display: flex; align-items: center; gap: 6px; }
+.laws i, .laws em { font-style: normal; }
+.laws em { display: flex; align-items: center; gap: 6px; }
+.laws .svg { display: grid; flex: none; }
+.laws .head { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
+.laws .head h3 { flex: 1; margin: 0; }
+.laws .btn:disabled { opacity: .45; }
+.laws .head h3 i { display: inline-block; min-width: 24px; margin-left: 7px; padding: 0 6px 1px; border-radius: 12px; background: var(--mint); font-size: 14px; text-align: center; }
+.gist { position: sticky; top: -6px; z-index: 2; display: block; min-height: 46px; margin: 7px 0 8px; padding: 5px 13px 6px; border-radius: 13px; border: 2px solid var(--line); background: var(--cream); font-size: 14px; line-height: 1.25; }          /* пояснение остаётся на виду, пока листают картинки */
+.book { margin-bottom: 11px; border-radius: 18px; border: 2px solid var(--line); background: var(--sheet); }
+.book summary { position: relative; display: grid; gap: 1px; padding: 8px 46px 10px 14px; border-radius: 16px; cursor: pointer; list-style: none; }
+.book summary::-webkit-details-marker { display: none; }
+.book summary::after { content: ''; position: absolute; right: 19px; top: calc(50% - 9px); width: 10px; height: 10px; border: solid var(--head); border-width: 0 3px 3px 0; border-radius: 2px; rotate: 45deg; }
+.book[open] summary::after { top: calc(50% - 3px); rotate: 225deg; }
+.book summary b { font-size: 17px; }
+.book summary i { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin-top: 4px; font-style: normal; font-size: 13.5px; font-weight: 700; }
+.book summary em { font-style: normal; }
+.book .laws { padding: 0 13px 14px; }
+.plate-mods.named { gap: 5px; max-width: 380px; }
+.plate-mods.named > span { display: flex; align-items: center; gap: 5px; padding: 2px 10px 3px 5px; border-radius: 12px; background: var(--sheet); font-size: 13px; font-weight: 700; line-height: 1.1; }
+.plate-mods.named > span:last-child:not(:has(svg)) { padding-left: 10px; }
+.mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 7px; }
+.mod { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 7px 2px 7px; border-radius: 15px; background: var(--sheet); border: 2px solid var(--line); font-size: 12.8px; font-weight: 700; line-height: 1.12; text-align: center; }
+.mod:hover { background: #fff1d6; }
+.mod.idle { opacity: .5; }
+.mod[aria-pressed=true] { background: var(--mint); border-color: #82ac5d; box-shadow: inset 0 0 0 1.5px #82ac5d; }
+.hues { display: flex; flex-wrap: wrap; gap: 11px; padding: 4px; }
+.hues button { width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 0 0 3px var(--cream), 0 0 0 5px var(--line); }
+.hues button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--cream), 0 0 0 7px #7dab52; }
+.begin { position: sticky; bottom: -14px; z-index: 2; display: grid; margin: 12px -14px -14px; padding: 9px 14px 13px; background: linear-gradient(rgba(255, 250, 240, 0), var(--cream) 26%); }
+.begin .btn { justify-self: center; min-width: min(320px, 100%); min-height: 46px; }
 .playing .badge { display: none; }
 .playing.turn .badge { display: block; }
 
@@ -1083,7 +1152,7 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .tall .games:not(.play) .fields.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .games .tabs .short, .tall .games .tabs .long { display: none; }
 .tall .games .tabs .short { display: inline; }
-.tall .win.games .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+.tall .win.games .tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
 .tall .win.games .tabs button { flex-direction: column; justify-content: center; gap: 1px; padding: 5px 1px 6px; font-size: 13.5px; }
 .tall .calls { width: calc(100vw - 12px); top: calc(6px + var(--t)); }
 .tall .call { grid-template-columns: auto minmax(0, 1fr); }
@@ -1116,6 +1185,21 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .tall .again .chip { min-height: 44px; }
 .tall .again .btn { padding: 5px 12px 6px; }
 .tall .mines[data-phase=play] .ivan-says, .phone .moves { display: none; }
+.snake .ivan-says { touch-action: none; }          /* палец мог начать движение и отсюда */
+.tall .snake .ivan-says { height: 58px; align-content: center; font-size: 13.5px; line-height: 1.2; }
+.tall .laws .head { flex-wrap: wrap; }
+.tall .laws .head h3 { flex: 1 1 100%; }
+.tall .laws .head .btn { flex: 1; }
+.tall .laws .pair { grid-template-columns: minmax(0, 1fr); }
+.tall .laws .pair .pick { flex-wrap: nowrap; }
+.tall .laws .pair .chip { flex: 1; min-width: 0; justify-content: center; padding: 4px 6px 6px; }
+@media (max-width: 430px) { .laws .pair .chip .svg { display: none; } }
+@media (max-width: 350px) { .tall .vacant i { display: none; } }
+.phone .mods { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.phone .mod { font-size: 12px; }
+.phone .plate { padding: 12px 16px 14px; gap: 7px; min-width: 190px; }
+.phone .plate .sum b { font-size: 38px; }
+.tall .snake .chair .long { display: none; }
 .tall .low { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
 .tall .desk:not(.both) .low { grid-template-columns: minmax(0, 1fr) auto; }
 .tall .low .btn { padding: 5px 13px 6px; }
@@ -1136,6 +1220,12 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .tall .duel .again > .btn, .tall .duel .again > .fields, .tall .again > .fields:only-child { grid-column: 1 / 3; }
 .tall .speech { display: none; }
 .tall .chatting .speech { display: grid; position: absolute; z-index: 6; left: 6px; right: 6px; bottom: max(calc(66px + var(--b)), calc(var(--kb, 0px) + 8px)); padding: 11px; border-radius: 18px; background: var(--cream); border: 1.5px solid var(--line); box-shadow: var(--shade); animation: rise .16s ease-out; }
+/* пока змейка ползёт, готовые слова встают рядом внизу, на место кнопок: поле закрывать нельзя */
+.tall .snake.chatting[data-state=go] .low { visibility: hidden; }
+.tall .snake.chatting[data-state=go] .speech { inset: auto 6px calc(7px + var(--b)); padding: 0; background: none; border: 0; box-shadow: none; }
+.tall .snake.chatting[data-state=go] .speech form { display: none; }
+.tall .snake.chatting[data-state=go] .speech .pick { max-height: 44px; overflow: hidden; gap: 5px; }
+.tall .snake.chatting[data-state=go] .speech .chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 3px 5px 5px; white-space: nowrap; }
 @media (max-width: 380px) { .tall .asks svg { display: none; } }
 .phone .speech .chip { min-height: 42px; }
 .phone .speech input { height: 44px; font-size: 16px; }
@@ -1174,10 +1264,25 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .phone:not(.tall) .vacant i { width: 32px; height: 32px; font-size: 22px; }
 .phone:not(.tall) .win.games:has(.invite:not([hidden])) > header { visibility: hidden; }
 @media (min-width: 600px) and (max-aspect-ratio: 1/1) {          /* планшет стоя: доска во всю ширину, места по бокам от неё нет */
-  .phone:not(.tall) .desk.duel { grid-template: "one two" auto "board board" minmax(0, 1fr) "says talk" auto "low talk" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 10px 14px calc(12px + var(--b)); font-size: 15px; }
-  .phone:not(.tall) .duel .col-pal { display: contents; }
-  .phone:not(.tall) .duel .mate { grid-area: two; padding-right: 46px; }
-  .phone:not(.tall) .duel .ivan-says { align-self: end; }
+  .phone:not(.tall) .desk:is(.duel, .snake) { grid-template: "one two" auto "board board" minmax(0, 1fr) "says talk" auto "low talk" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; padding: 10px 14px calc(12px + var(--b)); font-size: 15px; }
+  .phone:not(.tall) :is(.duel, .snake) .col-pal { display: contents; }
+  .phone:not(.tall) :is(.duel, .snake) .mate { grid-area: two; padding-right: 46px; }
+  .phone:not(.tall) :is(.duel, .snake) .ivan-says { align-self: end; }
+}
+@media (min-aspect-ratio: 1/1) {          /* телефон лёжа: змейке нужно всё место, что есть */
+  .phone:not(.tall) .desk.snake { grid-template-columns: 108px minmax(0, 1fr) 108px; }
+  .phone:not(.tall) .snake :is(.chair .long, .ivan-says, .speech form) { display: none; }
+  .phone:not(.tall) .snake .chair .short { display: inline; }
+  .phone:not(.tall) .snake :is(.stat, .asks) { grid-template-columns: 1fr; }
+  .phone:not(.tall) .snake .stat .left { justify-content: start; }
+  .phone:not(.tall) .snake .stat .time { grid-column: auto; text-align: left; }
+  .phone:not(.tall) .snake .lives { grid-column: auto; }
+  .phone:not(.tall) .snake .lives .ic { zoom: .78; }
+  .phone:not(.tall) .snake .low { gap: 5px; }
+  .phone:not(.tall) .snake.over.both .low { grid-template-columns: 1fr; }
+  .phone:not(.tall) .snake .low .btn { min-height: 40px; }
+  .phone:not(.tall) .snake .vacant { padding: 5px; }
+  .phone:not(.tall) .snake .speech .chip { flex: 1 1 100%; justify-content: center; }
 }
 @media (max-height: 380px) {
   .phone:not(.tall) .ivan-says { font-size: 12.2px; line-height: 1.2; }
@@ -1186,4 +1291,4 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
   .phone:not(.tall) .again .chip { min-height: 36px; padding: 2px 3px 3px; }
   .phone:not(.tall) .again .btn { min-height: 38px; padding: 3px 8px 5px; }
 }
-@media (prefers-reduced-motion: reduce) { .ivan.work .dot, .sprout svg, .wake svg, .finger i, .playing, .vacant.wait i, .cell.new::before { animation: none; } .cell.new::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ivan.work .dot, .sprout svg, .wake svg, .finger i, .playing, .vacant.wait i, .role i, .how.swipe .svg, .cell.new::before { animation: none; } .cell.new::before { display: none; } }

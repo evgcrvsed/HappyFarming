@@ -5,6 +5,7 @@ import { cleanDoll, DYES, EYES, fromLook, HAIRS, isHex, LEVEL, MUST, PRICE, PRIZ
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 import { cleanLook } from './live.ts';
 import { BOARDS, type Size } from './mines.ts';
+import { CLASSIC, cleanRules, HUES, type Rules } from './snake.ts';
 import { daysLeft, SAY, seasonOf } from './season.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
@@ -32,7 +33,7 @@ export interface Save {
   /** Гардероб: купленные вещи (место/вещь), цвета, в которые игрок перекрасил свои вещи, и сохранённые наряды. */
   wardrobe: string[]; dyes: Record<string, string>; outfits: Doll[];
   /** Мини-игры: сколько побед, лучшее время на каждом поле в секундах, сколько побед было в день day и за какую игру уже заплачено. */
-  games: { won: number; best: Partial<Record<Size, number>>; chess: Score; checkers: Score; xo: Score; day: string; paid: number[]; keys: string[] };
+  games: { won: number; best: Partial<Record<Size, number>>; snake: Crawls; chess: Score; checkers: Score; xo: Score; day: string; paid: number[]; keys: string[] };
 }
 export const SCHEMA = 2;
 
@@ -54,10 +55,14 @@ export type Ev =
 
 /** За столько лучших побед дня в мини-играх дают монеты. */
 export const WINS = 3;
+/** Для скольких наборов правил помним рекорд в змейке. */
+const BESTS = 60;
 /** Сколько последних игр помним, чтобы не засчитать одну и ту же дважды. */
 const RECALL = 12;
 /** Сколько партий выиграно, сыграно вничью и проиграно. */
 export interface Score { won: number; drawn: number; lost: number }
+/** Змейка: сколько игр и съеденных плодов, рекорды по наборам правил, а ещё правила и расцветка, которые выбирали в прошлый раз. */
+export interface Crawls { games: number; ate: number; best: Record<string, number>; rules: Rules; skin: number }
 const noScore = (): Score => ({ won: 0, drawn: 0, lost: 0 });
 /** Сколько нарядов можно сохранить. */
 export const OUTFITS = 6;
@@ -107,7 +112,7 @@ export function newSave(now: number): Save {
   return {
     schema: SCHEMA, gold: D.START_GOLD, gems: D.START_DIAMONDS, level: 1, xp: 0, fuel: D.FUEL_MAX, fuel_t: 0, hours: 0, awards: {}, orders: [], inbox: [], wish: 'tree/orange', next_gift: 6, nb: {},
     pet_fed: -99, tut: 0, tut_base: 0, bonus_day: '', look: { girl: false, hair: [44, 36, 40], shirt: [60, 150, 160], pants: [50, 80, 150], hat: true },
-    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, chess: noScore(), checkers: noScore(), xo: noScore(), day: '', paid: [], keys: [] },
+    opts: { speed: speedAt(1), sound: true, music: true, nature: true, evening: true, guests: true, mute: [] }, stats: {}, items: {}, things: {}, recipes: [], tractors: [], time: now, farm: starter().dump(), helper: newHelper(), seed: '', seen: [], birds: {}, wardrobe: [], dyes: {}, outfits: [], games: { won: 0, best: {}, snake: { games: 0, ate: 0, best: {}, rules: CLASSIC, skin: 0 }, chess: noScore(), checkers: noScore(), xo: noScore(), day: '', paid: [], keys: [] },
   };
 }
 
@@ -128,7 +133,8 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   if (!(out.helper.love >= 0 && out.helper.love <= 1)) out.helper.love = 1;
   if (!out.birds || typeof out.birds !== 'object' || Array.isArray(out.birds)) out.birds = {};
   const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']> & { key?: string }, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '', score = (q?: Partial<Score>): Score => ({ won: whole(q?.won), drawn: whole(q?.drawn), lost: whole(q?.lost) });
-  out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), chess: score(m.chess), checkers: score(m.checkers), xo: score(m.xo), day: text(m.day), paid: list(m.paid).map(whole).filter(Boolean).slice(0, WINS), keys: list(m.keys ?? [m.key]).map(text).filter(Boolean).slice(-RECALL) };
+  const z = (m.snake && typeof m.snake === 'object' ? m.snake : {}) as Partial<Crawls>;
+  out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), snake: { games: whole(z.games), ate: whole(z.ate), best: Object.fromEntries(Object.entries(z.best ?? {}).filter(([k, v]) => /^[sml][123][135][sto][0-9a-z]{1,6}$/.test(k) && whole(v)).map(([k, v]) => [k, whole(v)]).slice(-BESTS)), rules: cleanRules(z.rules), skin: whole(z.skin) % HUES }, chess: score(m.chess), checkers: score(m.checkers), xo: score(m.xo), day: text(m.day), paid: list(m.paid).map(whole).filter(Boolean).slice(0, WINS), keys: list(m.keys ?? [m.key]).map(text).filter(Boolean).slice(-RECALL) };
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
@@ -778,6 +784,17 @@ export class Game {
     m.won++; if (was === undefined || sec < was) m.best[size] = sec;
     this.touch();
     return { gold: this.purse(BOARDS[size].gold * (duo ? 2 : 1), day), best: was !== undefined && sec < was };
+  }
+  /** Какие правила и цвет змейки выбрали: в следующий раз они уже стоят. */
+  crawling(rules: Rules, skin: number) { Object.assign(this.s.games.snake, { rules, skin }); this.touch(); }
+  /** Змейка доползла. code - имя набора правил: рекорд у каждого свой, без него не считается. key пустой у одиночной игры: её засчитывает сама страница, и ровно один раз. null - эту игру уже засчитали. */
+  crawled(key: string, score: number, gold: number, code: string, day: string): { gold: number; best: boolean; was: number } | null {
+    if (key && this.counted(key)) return null;
+    const m = this.s.games.snake, was = m.best[code] ?? 0;
+    m.games++; m.ate += score;
+    if (code && score > was) { delete m.best[code]; m.best[code] = score; const old = Object.keys(m.best); if (old.length > BESTS) delete m.best[old[0]]; }
+    this.touch();
+    return { gold: gold > 0 ? this.purse(gold, day) : 0, best: !!code && was > 0 && score > was, was };
   }
   /** Партия окончена: шахматы, шашки или крестики-нолики. score: 1 - победа, 0 - ничья, -1 - поражение, gold - сколько монет за неё полагается. null - эту партию уже засчитали. */
   played(game: 'chess' | 'checkers' | 'xo', key: string, score: number, gold: number, day: string): { gold: number } | null {

@@ -200,8 +200,8 @@ export class Chat {
       t.unread = t.list.filter(m => m.id > t.seen && m.who !== this.app.login && !this.muted(m.who)).length;
       t.count.textContent = t.unread > 99 ? '99+' : String(t.unread); t.count.hidden = !t.unread; this.unread += t.unread;
     }
-    const { calling, turn, plea, table } = this.app.games;
-    document.title = !document.hidden ? TITLE : calling ? `${calling} зовёт играть!` : plea ? 'Друг ждёт ответа' : turn ? `Твой ход ${GAMES[table!.game].at}!` : this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
+    const { calling, turn, plea, waits, table } = this.app.games;
+    document.title = !document.hidden ? TITLE : calling ? `${calling} зовёт играть!` : plea ? 'Друг ждёт ответа' : turn ? `Твой ход ${GAMES[table!.game].at}!` : waits ? 'Друг ждёт тебя в змейке!' : this.unread ? `(${this.unread}) ${TITLE}` : TITLE;
   }
   /** Новое сообщение ненадолго показывается рядом с кнопкой чата. */
   private peek(m: Say) {

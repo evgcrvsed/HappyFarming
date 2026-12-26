@@ -448,7 +448,7 @@ export class Ui implements Face {
     const { play } = this.app, q = play.todo, left = [q.list.length, q.all, q.cost, play.crop].join();
     if (this.season !== g.season) { this.season = g.season; if (!this.seedBox.hidden && this.seedBox.dataset.of === 'seeds') this.sowing(this.spot); }
     if (play.tool === 'cut' && !play.grown(play.only).length || play.tool === 'sow' && !play.crop) play.cancel(); else if (left !== this.left) { this.left = left; this.toolChanged(); }
-    e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.turn || !!this.app.games.plea);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - там ждут твоего хода или ответа
+    e.play.hidden = !this.app.games.table || this.win.isOpen; e.play.classList.toggle('turn', this.app.games.waits);      // игра идёт, а окно закрыто: сюда можно вернуться. Восклицательный знак - там ждут твоего хода или ответа
     // очередь
     const n = sim.jobs.length, rig = sim.rigLeft;
     e.queue.hidden = n < 2 && !rig;

@@ -315,6 +315,19 @@ export function icon(art: Art, name: string, size: number, tall?: number): HTMLE
 }
 export function setIcon(art: Art, el: HTMLElement, name: string) { if (el.dataset.ic !== name) { el.dataset.ic = name; paint(art, el); } }
 
+/** Картинка, вырезанная на свой холст. x и y - точка опоры. */
+export interface Cut { cv: HTMLCanvasElement; x: number; y: number }
+const sheets = new Map<string, Promise<HTMLImageElement>>();
+/** Вырезает картинку из атласа для поля, которое рисует себя само. unit - сколько точек холста в одной точке игры. */
+export async function snip(art: Art, name: string, unit: number): Promise<Cut | null> {
+  const r = art.rec(name); if (!r) return null;
+  const url = '/art/' + art.file(r, art.own);
+  let p = sheets.get(url); if (!p) { p = heavy(async () => { const i = new Image(); i.src = url; await i.decode(); return i; }); sheets.set(url, p); p.catch(() => sheets.delete(url)); }          // не загрузилась: в следующий раз попросим снова
+  const img = await p, k = img.naturalWidth / art.man.pages[r.page][2], cv = h('canvas', { width: Math.max(1, Math.round(r.s[0] * unit)), height: Math.max(1, Math.round(r.s[1] * unit)) }), g = cv.getContext('2d')!;
+  g.imageSmoothingQuality = 'high'; g.drawImage(img, r.f[0] * k, r.f[1] * k, r.f[2] * k, r.f[3] * k, 0, 0, cv.width, cv.height);
+  return { cv, x: r.o[0] * unit, y: r.o[1] * unit };
+}
+
 /** Человек из слоёв (рубашка, комбинезон, волосы своего цвета) картинкой на canvas: для карточки игрока и гардероба. */
 export async function portrait(art: Art, canvas: HTMLCanvasElement, name: string, look: { shirt: number[]; pants: number[]; hair: number[] } | null, crop?: (r: Rec) => Rect) {
   const r = art.rec(name);

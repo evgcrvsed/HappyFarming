@@ -35,7 +35,7 @@ from scipy.signal import lfilter, resample_poly
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent
 SR = 44100
-GROUPS = ("farmer", "animals", "nature", "ui", "ambience", "music")
+GROUPS = ("farmer", "animals", "nature", "ui", "snake", "ambience", "music")
 PEAK = -1.5          # выше этого пика (дБ) не поднимаемся: mp3 ещё немного добавит
 
 

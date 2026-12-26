@@ -1,0 +1,281 @@
+{
+"defaults": {"vol": 0.8, "loud": -25, "fade": 0.06},
+"sounds": [
+
+{"id": "snake_eat", "title": "Ам!", "loud": -24, "fade": 0.03,
+ "base": {"duration": 0.18, "layers": [
+   {"type": "voice", "gain": 0.62, "dur": 0.17, "seed": "$a", "tilt": 1.2, "rough": 0.04, "noise": [[0, 0.35], [0.025, 0.08], [0.17, 0.02]], "top": [[0, 2800], [0.085, 2600], [0.12, 1300], [0.17, 900]], "ntop": 2600,
+    "pitch": [[0, 290], [0.035, 262], [0.11, 262], [0.17, 248]], "formants": ["$f1", "$f2", [2500, 350, 0.2]], "amp": "$amp"},
+   {"type": "voice", "at": "$tb", "gain": 0.5, "dur": 0.1, "harm": 1, "rough": 0, "pitch": "$bub", "amp": [[0, 0], [0.003, 1], [0.04, 0.5], [0.1, 0]]},
+   {"type": "synth", "inst": "marimba", "notes": "C5", "at": 0.01, "dur": 0.08, "vel": 0.6, "gain": 0.85, "params": {"decay": 0.2}},
+   {"type": "sfx", "kind": "paper", "at": "$tc", "gain": 0.3, "params": {"action": "tear", "dur": 0.03, "seed": "$c"}, "fx": [{"type": "lowpass", "cutoff": 2600}, {"type": "highpass", "cutoff": 600}, {"type": "fade", "out": 0.04}]}
+  ], "fx": [{"type": "lowpass", "cutoff": 3400, "order": 2}]},
+ "variants": [
+  {"a": 1, "c": 3, "tb": 0.0458, "tc": 0.068, "bub": [[0, 310], [0.035, 523.25], [0.1, 523.25]],
+   "f1": [[[0, 780], [0.05, 760], [0.085, 380], [0.17, 280]], 120, 1], "f2": [[[0, 1300], [0.05, 1250], [0.085, 950], [0.17, 900]], 180, 0.7],
+   "amp": [[0, 0], [0.006, 0.9], [0.05, 1], [0.09, 0.45], [0.13, 0.3], [0.17, 0]]},
+  {"a": 2, "c": 7, "tb": 0.0498, "tc": 0.095, "bub": [[0, 1050], [0.025, 600], [0.05, 523.25], [0.1, 523.25]],
+   "f1": [[[0, 280], [0.025, 330], [0.06, 620], [0.09, 560], [0.12, 300], [0.17, 280]], 120, 1], "f2": [[[0, 1100], [0.025, 1000], [0.06, 950], [0.09, 900], [0.17, 850]], 180, 0.7],
+   "amp": [[0, 0], [0.01, 0.35], [0.03, 0.5], [0.06, 1], [0.09, 0.9], [0.12, 0.4], [0.17, 0]]},
+  {"a": 3, "c": 12, "tb": 0.0547, "tc": 0.1, "bub": [[0, 392], [0.03, 523.25], [0.1, 523.25]],
+   "f1": [[[0, 280], [0.025, 330], [0.065, 760], [0.09, 700], [0.12, 300], [0.17, 280]], 120, 1], "f2": [[[0, 2200], [0.025, 2100], [0.065, 1500], [0.09, 1250], [0.12, 950], [0.17, 900]], 200, 0.7],
+   "amp": [[0, 0], [0.01, 0.35], [0.03, 0.5], [0.065, 1], [0.09, 0.9], [0.12, 0.4], [0.17, 0]]}
+ ]},
+
+{"id": "snake_turn", "title": "Поворот", "vol": 0.7, "loud": -40, "fade": 0.02,
+ "base": {"duration": "$d", "layers": [
+   {"type": "sfx", "kind": "steel_ball", "at": "$t", "gain": 0.5, "params": {"surface": "wood", "force": 0.2, "seed": "$a"}, "fx": [{"type": "speed", "factor": "$sp"}]},
+   {"type": "sfx", "kind": "footfall", "gain": "$g", "params": {"surface": "$on", "weight": 0, "seed": "$b"}, "fx": [{"type": "speed", "factor": "$sg"}, {"type": "fade", "in": 0.002}]}
+  ], "fx": [{"type": "lowpass", "cutoff": "$cut"}, {"type": "highpass", "cutoff": 200}]},
+ "variants": [
+  {"d": 0.06, "a": 1, "b": 2, "t": 0, "sp": 1.0, "g": 0.5, "on": "grass", "sg": 1.0, "cut": 2600},
+  {"d": 0.055, "a": 4, "b": 5, "t": 0.014, "sp": 1.3, "g": 0.6, "on": "grass", "sg": 1.2, "cut": 3000},
+  {"d": 0.065, "a": 7, "b": 8, "t": 0, "sp": 0.78, "g": 0.7, "on": "sand", "sg": 1.0, "cut": 2200}
+ ]},
+
+{"id": "snake_count", "title": "Отсчёт", "loud": -27, "fade": 0.04, "variants": [
+  {"duration": 0.12, "layers": [
+    {"type": "drum", "kind": "woodblock", "gain": 0.7, "params": {"tune": 392}},
+    {"type": "drum", "kind": "woodblock", "gain": 0.5, "params": {"tune": 784}},
+    {"type": "synth", "inst": "marimba", "notes": "G4", "dur": 0.03, "vel": 0.7, "gain": 0.45, "params": {"decay": 0.12}},
+    {"type": "sfx", "kind": "steel_ball", "gain": 0.35, "params": {"surface": "wood", "force": 0.4, "seed": 2}}
+  ]}
+]},
+
+{"id": "snake_go", "title": "Поехали", "loud": -24, "fade": 0.12, "variants": [
+  {"duration": 0.37, "layers": [
+    {"type": "seq", "inst": "marimba", "steps": "C5:0.11@0.75 G5:0.25@0.85", "params": {"decay": 0.35}},
+    {"type": "seq", "inst": "kalimba", "steps": "C4:0.11@0.6 G4:0.25@0.7", "gain": 0.4},
+    {"type": "voice", "at": 0.03, "gain": 0.12, "dur": 0.11, "seed": 1, "harm": 2, "tilt": 2.2, "rough": 0.02, "noise": 0.05, "ntop": 3000, "pitch": [[0, 523.25], [0.03, 560], [0.085, 784], [0.11, 784]], "formants": [[900, 1800, 1]], "amp": [[0, 0], [0.03, 0.6], [0.08, 1], [0.11, 0]]},
+    {"type": "sfx", "kind": "pop", "gain": 0.18, "params": {"freq": 523.25}},
+    {"type": "sfx", "kind": "pop", "at": 0.11, "gain": 0.2, "params": {"freq": 784}},
+    {"type": "synth", "inst": "ukulele", "at": 0.11, "notes": "C4 E4 G4", "dur": 0.2, "strum": 0.01, "gain": 0.35}
+  ]}
+]},
+
+{"id": "snake_crash", "title": "Бум!", "loud": -21, "fade": 0.12, "vol": 0.9,
+ "base": {"duration": 0.57, "layers": [
+   {"type": "drum", "kind": "woodblock", "gain": 0.6, "params": {"tune": "$co"}, "fx": [{"type": "lowpass", "cutoff": 2600}]},
+   {"type": "drum", "kind": "log_drum", "gain": 0.5, "params": {"tune": "$lo", "decay": 0.16}},
+   {"type": "sfx", "kind": "knock", "gain": 0.3, "params": {"count": 1, "surface": "wood", "force": 0.4, "seed": "$a"}},
+   {"type": "drum", "kind": "woodblock", "at": 0.085, "gain": "$again", "params": {"tune": 440}, "fx": [{"type": "lowpass", "cutoff": 2200}]},
+   {"type": "drum", "kind": "log_drum", "at": 0.085, "gain": "$again", "params": {"tune": 220, "decay": 0.12}},
+   {"type": "voice", "at": "$t", "gain": 0.5, "dur": "$d", "seed": "$a", "tilt": 0.6, "rough": 0.04, "top": 2600, "pitch": "$p",
+    "wob": {"rate": "$r", "fm": [[0, 0.1], [0.49, 0.03]], "am": 0.2, "phase": 0.75},
+    "formants": ["$f", [330, 160, 0.5]], "amp": "$amp"}
+  ]},
+ "variants": [
+  {"a": 1, "co": 523, "lo": 262, "again": 0, "t": 0.05, "d": 0.49, "p": [[0, 175], [0.49, 147]], "r": [[0, 13], [0.49, 10.5]], "amp": [[0, 0], [0.008, 1], [0.15, 0.55], [0.3, 0.25], [0.49, 0]],
+   "f": [[[0, 650], [0.04, 1700], [0.08, 750], [0.12, 1600], [0.16, 750], [0.2, 1500], [0.245, 750], [0.29, 1350], [0.335, 750], [0.38, 1200], [0.49, 700]], 130, 1]},
+  {"a": 2, "co": 392, "lo": 196, "again": 0.26, "t": 0.125, "d": 0.44, "p": [[0, 131], [0.2, 165], [0.44, 220]], "r": [[0, 11], [0.44, 16]], "amp": [[0, 0], [0.01, 0.9], [0.12, 0.7], [0.27, 0.35], [0.44, 0]],
+   "f": [[[0, 600], [0.045, 1500], [0.09, 700], [0.133, 1600], [0.174, 760], [0.212, 1750], [0.248, 850], [0.282, 1850], [0.315, 950], [0.345, 1950], [0.44, 1300]], 130, 1]}
+ ]},
+
+{"id": "snake_over", "title": "Игра окончена", "loud": -22, "fade": 0.15, "vol": 0.9, "variants": [
+  {"duration": 1.5, "layers": [
+    {"type": "voice", "gain": 0.8, "dur": 0.24, "seed": 1, "tilt": 0.7, "rough": 0.06, "noise": 0.02, "top": 2600,
+     "pitch": [[0, 247], [0.035, 261.6], [0.19, 261.6], [0.24, 254]],
+     "formants": [[[[0, 360], [0.065, 950], [0.15, 780], [0.24, 380]], 180, 1], [[[0, 800], [0.065, 1550], [0.15, 1300], [0.24, 850]], 320, 0.55], [2400, 500, 0.1]],
+     "amp": [[0, 0], [0.02, 0.55], [0.07, 1], [0.17, 0.75], [0.24, 0]], "calls": [[0, 1, 1, 0.95], [0.27, 0.944, 1, 0.95]]},
+    {"type": "voice", "at": 0.54, "gain": 0.85, "dur": 0.88, "seed": 2, "tilt": 0.7, "rough": 0.06, "noise": 0.02, "top": 2600,
+     "pitch": [[0, 207], [0.045, 220], [0.48, 220], [0.68, 207], [0.88, 165]],
+     "formants": [[[[0, 360], [0.075, 950], [0.17, 520], [0.26, 900], [0.35, 500], [0.44, 850], [0.53, 480], [0.62, 750], [0.72, 430], [0.88, 330]], 170, 1],
+                  [[[0, 800], [0.075, 1550], [0.17, 1000], [0.26, 1480], [0.35, 950], [0.44, 1400], [0.53, 900], [0.62, 1250], [0.72, 850], [0.88, 750]], 320, 0.55], [2400, 500, 0.1]],
+     "wob": {"rate": 5.55, "phase": 0.3, "fm": [[0, 0], [0.12, 0.006], [0.5, 0.025], [0.88, 0.035]], "am": 0.12},
+     "amp": [[0, 0], [0.03, 0.55], [0.08, 1], [0.5, 0.8], [0.72, 0.5], [0.88, 0]]},
+    {"type": "seq", "inst": "pizzicato", "steps": "C3:0.27@0.6 B2:0.27@0.6 A2:0.5@0.6", "gain": 0.4}
+  ], "fx": [{"type": "reverb", "mix": 0.1, "size": 0.25, "width": 0}]}
+]},
+
+{"id": "snake_record", "title": "Новый рекорд", "loud": -21, "fade": 0.3, "vol": 0.9, "variants": [
+  {"duration": 1.7, "layers": [
+    {"type": "seq", "inst": "marimba", "steps": "C5:0.1@0.7 E5:0.1@0.7 G5:0.1@0.75 C6:0.2@0.85 G5:0.1@0.7 [C6,E6]:0.4@0.9", "gain": 0.9, "params": {"decay": 0.4}},
+    {"type": "seq", "inst": "kalimba", "steps": "C4:0.1@0.7 E4:0.1@0.7 G4:0.1@0.7 C5:0.2@0.7 G4:0.1@0.7 [C4,G4,C5]:0.6@0.8", "gain": 0.4},
+    {"type": "synth", "inst": "ukulele", "at": 0.6, "notes": "C4 E4 G4 C5", "dur": 0.6, "strum": 0.018, "gain": 0.45},
+    {"type": "seq", "inst": "glockenspiel", "at": 0.6, "steps": "C6:0.055@0.4 E6:0.055@0.4 G6:0.055@0.45 C7:0.5@0.4", "gain": 0.32},
+    {"type": "group", "at": 0.98, "gain": 0.95, "layers": [
+      {"type": "voice", "gain": 0.9, "dur": 0.09, "seed": 1, "harm": 2, "tilt": 1.6, "rough": 0, "noise": [[0, 0.6], [0.012, 0.15], [0.05, 0]], "nform": [[1300, 1200, 1]], "pitch": [[0, 440], [0.03, 196], [0.09, 131]], "formants": [[400, 900, 1]],
+       "amp": [[0, 0], [0.0015, 1], [0.03, 0.6], [0.09, 0]]},
+      {"type": "drum", "kind": "clap", "gain": 0.4, "params": {"decay": 0.12}, "fx": [{"type": "lowpass", "cutoff": 3800}]},
+      {"type": "drum", "kind": "rainstick", "at": 0.03, "gain": 0.5, "params": {"dur": 0.62, "density": 260, "seed": 1}, "fx": [{"type": "lowpass", "cutoff": 5000}, {"type": "fade", "in": 0.005, "out": 0.3}]},
+      {"type": "sfx", "kind": "paper", "at": 0.03, "gain": 0.35, "params": {"action": "crumple", "dur": 0.6, "seed": 6}, "fx": [{"type": "lowpass", "cutoff": 4500}, {"type": "fade", "in": 0.005, "out": 0.5}]}
+    ]}
+  ], "fx": [{"type": "reverb", "mix": 0.12, "size": 0.35, "width": 0}]}
+]},
+
+{"id": "snake_hole", "title": "Норка", "fade": 0.04, "variants": [
+  {"duration": 0.36, "layers": [
+    {"type": "voice", "gain": 0.55, "dur": 0.2, "seed": 1, "harm": 3, "tilt": 1.6, "rough": 0.03, "noise": 0.15, "pitch": [[0, 880], [0.05, 740], [0.13, 440], [0.2, 196]], "formants": [[[[0, 1500], [0.2, 350]], 700, 1]],
+     "nform": [[[[0, 1900], [0.2, 380]], 500, 1]], "ntop": 3500, "amp": [[0, 0], [0.015, 0.6], [0.1, 1], [0.175, 0.7], [0.2, 0]]},
+    {"type": "sfx", "kind": "whoosh", "gain": 0.28, "params": {"dur": 0.21, "low": 250, "high": 1900, "direction": "down"}, "fx": [{"type": "lowpass", "cutoff": 3500}]},
+    {"type": "voice", "at": 0.225, "gain": 0.95, "dur": 0.12, "seed": 2, "harm": 2, "tilt": 2.2, "rough": 0, "noise": [[0, 0.5], [0.006, 0.1], [0.03, 0]], "nform": [[1500, 900, 1]], "pitch": [[0, 350], [0.035, 880], [0.12, 1046]], "formants": [[900, 1500, 1]],
+     "amp": [[0, 0], [0.002, 1], [0.025, 0.7], [0.055, 0.28], [0.12, 0]]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.225, "gain": 0.3, "params": {"surface": "rubber", "force": 0.5, "seed": 3}}
+  ]}
+]},
+
+{"id": "snake_flip", "title": "Перевёртыш", "loud": -26, "fade": 0.06, "variants": [
+  {"duration": 0.36, "layers": [
+    {"type": "voice", "gain": 0.9, "dur": 0.35, "seed": 1, "tilt": 0.7, "rough": 0.03, "top": [[0, 1900], [0.35, 3000]],
+     "pitch": [[0, 131], [0.05, 175], [0.2, 330], [0.35, 523]],
+     "wob": {"rate": [[0, 15], [0.35, 22]], "fm": [[0, 0.16], [0.35, 0.05]], "am": 0.2, "phase": 0.2},
+     "formants": [[[[0, 380], [0.35, 800]], 180, 0.8], [[[0, 700], [0.035, 1300], [0.07, 850], [0.11, 1700], [0.15, 1100], [0.2, 2100], [0.24, 1500], [0.3, 2300], [0.35, 1800]], 170, 1]],
+     "amp": [[0, 0], [0.006, 1], [0.12, 0.75], [0.25, 0.45], [0.35, 0]]},
+    {"type": "drum", "kind": "log_drum", "gain": 0.35, "params": {"tune": 196, "decay": 0.1}}
+  ]}
+]},
+
+{"id": "snake_stone", "title": "Камень упал", "fade": 0.06,
+ "base": {"duration": 0.31, "layers": [
+   {"type": "drum", "kind": "stomp", "gain": 0.4, "params": {"tune": "$low", "decay": 0.12}, "fx": [{"type": "lowpass", "cutoff": 1200}]},
+   {"type": "drum", "kind": "log_drum", "gain": 0.3, "params": {"tune": "$tok", "decay": 0.09}, "fx": [{"type": "lowpass", "cutoff": 900}]},
+   {"type": "sfx", "kind": "footfall", "gain": 0.6, "params": {"surface": "sand", "weight": 0.9, "seed": "$a"}, "fx": [{"type": "lowpass", "cutoff": 2300}, {"type": "highpass", "cutoff": 150}, {"type": "fade", "out": 0.2}]},
+   {"type": "sfx", "kind": "footfall", "at": "$t", "gain": 0.45, "params": {"surface": "gravel", "weight": 0.2, "seed": "$b"}, "fx": [{"type": "lowpass", "cutoff": 2800}, {"type": "highpass", "cutoff": 200}]},
+   {"type": "sfx", "kind": "steel_ball", "at": "$t1", "gain": 0.3, "params": {"surface": "rubber", "force": 0.3, "seed": "$b"}},
+   {"type": "sfx", "kind": "steel_ball", "at": "$t2", "gain": 0.18, "params": {"surface": "rubber", "force": 0.3, "seed": "$a"}},
+   {"//": "короткий глухой тук в середине: телефон не играет низкий удар, и без этого слоя там остаётся один шорох",
+    "type": "voice", "gain": 1.1, "dur": 0.07, "seed": "$a", "harm": 6, "tilt": 0.6, "rough": 0, "noise": [[0, 0.6], [0.006, 0.25], [0.03, 0]], "nform": [[900, 700, 1]], "ntop": 2600,
+    "pitch": "$p", "formants": ["$r1", "$r2"], "amp": [[0, 0], [0.0012, 1], [0.012, 0.5], [0.035, 0.15], [0.07, 0]]}
+  ]},
+ "variants": [
+  {"a": 1, "b": 2, "low": 120, "tok": 185, "t": 0.08, "t1": 0.115, "t2": 0.19, "p": [[0, 330], [0.02, 262], [0.07, 247]], "r1": [560, 180, 1], "r2": [900, 260, 0.7]},
+  {"a": 5, "b": 6, "low": 105, "tok": 160, "t": 0.1, "t1": 0.14, "t2": 0.2, "p": [[0, 294], [0.02, 233], [0.07, 220]], "r1": [500, 170, 1], "r2": [820, 250, 0.7]}
+ ]},
+
+{"id": "snake_shed", "title": "Шкурка окаменела", "loud": -28, "fade": 0.05, "variants": [
+  {"duration": 0.6, "layers": [
+    {"type": "sfx", "kind": "paper", "gain": 0.75, "params": {"action": "crumple", "dur": 0.36, "seed": 6}, "fx": [{"type": "lowpass", "cutoff": 4200}, {"type": "fade", "in": 0.004, "out": 0.2}]},
+    {"type": "voice", "at": 0.17, "gain": 0.6, "dur": 0.37, "seed": 3, "noise": 1, "hoarse": 0, "pitch": 100, "formants": [[[[0, 640], [0.37, 430]], 200, 1], [[[0, 1400], [0.37, 980]], 350, 0.7], [2100, 600, 0.25]], "ntop": 2800,
+     "wob": {"rate": [[0, 78], [0.37, 36]], "am": 0.8, "sharp": 1.5, "jit": 1}, "amp": [[0, 0], [0.12, 0.9], [0.2, 0.65], [0.29, 1], [0.37, 0]]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.53, "gain": 0.45, "params": {"surface": "wood", "force": 0.3, "seed": 5}, "fx": [{"type": "speed", "factor": 0.7}]},
+    {"type": "drum", "kind": "log_drum", "at": 0.53, "gain": 0.22, "params": {"tune": 262, "decay": 0.06}}
+  ]}
+]},
+
+{"id": "snake_key", "title": "Ключик", "loud": -26, "fade": 0.1, "variants": [
+  {"duration": 0.32, "layers": [
+    {"type": "sfx", "kind": "keys", "gain": 0.26, "params": {"dur": 0.13, "shakes": 1, "seed": 18}, "fx": [{"type": "speed", "factor": 0.94}]},
+    {"type": "sfx", "kind": "keys", "at": 0.1, "gain": 0.26, "params": {"dur": 0.15, "shakes": 1, "seed": 6}},
+    {"type": "seq", "inst": "celesta", "at": 0.02, "steps": "C6:0.09@0.5 G6:0.2@0.5", "gain": 0.55}
+  ], "fx": [{"type": "lowpass", "cutoff": 5500}]}
+]},
+
+{"id": "snake_lock", "title": "Замок открылся", "loud": -28, "fade": 0.1, "variants": [
+  {"duration": 0.32, "layers": [
+    {"type": "sfx", "kind": "switch", "gain": 0.6, "params": {"state": "off", "seed": 3}, "fx": [{"type": "speed", "factor": 0.75}]},
+    {"type": "sfx", "kind": "switch", "at": 0.095, "gain": 0.7, "params": {"state": "on", "seed": 5}, "fx": [{"type": "speed", "factor": 0.9}]},
+    {"type": "sfx", "kind": "solenoid", "at": 0.095, "gain": 0.35, "params": {"size": 0.25, "metal": 0.35, "thump": 0.4, "bounce": 0.4, "seed": 4}, "fx": [{"type": "lowpass", "cutoff": 3500}]},
+    {"type": "synth", "inst": "kalimba", "at": 0.125, "notes": "G5", "dur": 0.15, "vel": 0.5, "gain": 0.3}
+  ], "fx": [{"type": "lowpass", "cutoff": 5000}]}
+]},
+
+{"id": "snake_push", "title": "Ящик ползёт", "vol": 0.7, "loud": -34, "fade": 0.04,
+ "base": {"duration": 0.16, "layers": [
+   {"type": "sfx", "kind": "steel_ball", "at": "$t", "gain": "$tok", "params": {"surface": "wood", "force": 0.15, "seed": "$b"}, "fx": [{"type": "speed", "factor": 0.65}]},
+   {"type": "sfx", "kind": "cloth", "gain": 0.5, "params": {"dur": 0.2, "weight": 1, "seed": "$a"}, "fx": [{"type": "lowpass", "cutoff": "$cut"}]},
+   {"type": "voice", "gain": 0.7, "dur": 0.15, "seed": "$b", "noise": 1, "hoarse": 0, "pitch": 100, "formants": [["$f", 130, 1], ["$f2", 250, "$g2"], [1800, 600, 0.3]], "ntop": 2600,
+    "wob": {"rate": "$r", "am": 0.6, "jit": 1}, "amp": "$amp"}
+  ]},
+ "variants": [
+  {"a": 1, "b": 1, "t": 0, "tok": 0.14, "cut": 1800, "f": 420, "f2": 950, "g2": 0.6, "r": 45, "amp": [[0, 0], [0.025, 1], [0.08, 0.6], [0.15, 0]]},
+  {"a": 4, "b": 5, "t": 0.1, "tok": 0.12, "cut": 1400, "f": 320, "f2": 780, "g2": 0.45, "r": 36, "amp": [[0, 0], [0.05, 0.45], [0.105, 1], [0.15, 0]]},
+  {"a": 8, "b": 9, "t": 0.02, "tok": 0.08, "cut": 2300, "f": 560, "f2": 1250, "g2": 0.8, "r": 56, "amp": [[0, 0], [0.03, 0.9], [0.065, 0.35], [0.1, 0.8], [0.15, 0]]}
+ ]},
+
+{"id": "snake_crate", "title": "Ящик открылся", "fade": 0.05, "variants": [
+  {"duration": 0.36, "layers": [
+    {"type": "voice", "gain": 0.85, "dur": 0.21, "seed": 4, "tilt": 0.3, "rough": 1.2, "noise": 0.1, "top": 3000, "pitch": [[0, 82], [0.1, 120], [0.21, 220]],
+     "formants": [[620, 110, 1], [1150, 170, 0.7], [1900, 250, 0.3]], "amp": [[0, 0], [0.03, 0.6], [0.16, 1], [0.21, 0]]},
+    {"type": "sfx", "kind": "creak", "gain": 0.25, "params": {"dur": 0.21, "pitch": 1.0, "seed": 2}, "fx": [{"type": "lowpass", "cutoff": 2800}, {"type": "fade", "out": 0.03}]},
+    {"type": "voice", "at": 0.215, "gain": 0.7, "dur": 0.11, "seed": 2, "harm": 2, "tilt": 2.2, "rough": 0, "noise": [[0, 0.5], [0.006, 0.1], [0.03, 0]], "nform": [[1200, 800, 1]], "pitch": [[0, 260], [0.04, 659], [0.11, 784]], "formants": [[800, 1500, 1]],
+     "amp": [[0, 0], [0.002, 1], [0.03, 0.65], [0.06, 0.25], [0.11, 0]]},
+    {"type": "sfx", "kind": "knock", "at": 0.215, "gain": 0.3, "params": {"count": 1, "force": 0.4, "seed": 4}, "fx": [{"type": "fade", "out": 0.35}]}
+  ]}
+]},
+
+{"id": "snake_dizzy", "title": "Мухомор", "loud": -24, "fade": 0.1, "variants": [
+  {"duration": 0.96, "layers": [
+    {"type": "voice", "gain": 0.8, "dur": 0.92, "seed": 1, "tilt": 1.0, "rough": 0.08, "noise": 0.03, "top": 2600,
+     "pitch": [[0, 220], [0.12, 349], [0.28, 220], [0.41, 330], [0.59, 196], [0.74, 294], [0.92, 147]],
+     "formants": [[[[0, 300], [0.12, 640], [0.28, 310], [0.41, 620], [0.59, 300], [0.74, 580], [0.92, 280]], 120, 1], [[[0, 650], [0.12, 1060], [0.28, 700], [0.41, 1020], [0.59, 680], [0.74, 960], [0.92, 620]], 170, 0.8], [2400, 400, 0.1]],
+     "amp": [[0, 0], [0.035, 0.55], [0.12, 1], [0.28, 0.42], [0.41, 1], [0.59, 0.38], [0.74, 0.85], [0.92, 0]]},
+    {"type": "voice", "at": 0.05, "gain": 0.16, "dur": 0.86, "seed": 5, "harm": 1, "rough": 0.05, "pitch": [[0, 440], [0.12, 698], [0.28, 440], [0.41, 660], [0.59, 392], [0.74, 588], [0.86, 392]], "amp": [[0, 0], [0.05, 1], [0.7, 0.9], [0.86, 0]]}
+  ], "fx": [{"type": "reverb", "mix": 0.08, "size": 0.2, "width": 0}]}
+]},
+
+{"id": "snake_world", "title": "Другой мир", "loud": -27, "fade": 0.2, "lead": 34, "variants": [
+  {"duration": 0.66, "layers": [
+    {"type": "synth", "inst": "marimba", "notes": "C5 G5 D6", "dur": 0.05, "vel": 0.35, "gain": 0.8, "params": {"decay": 0.3}, "fx": [{"type": "reverse"}]},
+    {"type": "seq", "inst": "celesta", "at": 0.284, "steps": "C6:0.042@0.6 E6:0.042@0.6 G6:0.042@0.6 E6:0.042@0.5 C6:0.042@0.5 D6:0.1@0.5", "gain": 0.55},
+    {"type": "seq", "inst": "music_box", "at": 0.284, "steps": "G5:0.084@0.5 C6:0.084@0.5 G5:0.1@0.5", "gain": 0.3}
+  ], "fx": [{"type": "reverb", "mix": 0.18, "size": 0.4, "width": 0}]}
+]},
+
+{"id": "snake_arrow", "title": "Стрелка", "loud": -28, "fade": 0.05, "variants": [
+  {"duration": 0.21, "layers": [
+    {"type": "sfx", "kind": "whoosh", "gain": 0.35, "params": {"dur": 0.16, "low": 500, "high": 3000, "direction": "up"}},
+    {"type": "voice", "gain": 0.4, "dur": 0.13, "seed": 1, "tilt": 1.0, "rough": 0.15, "noise": 0.25, "top": 3500, "pitch": [[0, 262], [0.13, 1046]], "formants": [[[[0, 700], [0.13, 2200]], 500, 1]], "amp": [[0, 0], [0.03, 0.7], [0.1, 1], [0.13, 0]]},
+    {"type": "synth", "inst": "marimba", "at": 0.07, "notes": "E5", "dur": 0.06, "vel": 0.6, "gain": 0.45, "params": {"decay": 0.2}}
+  ], "fx": [{"type": "lowpass", "cutoff": 5000, "order": 2}]}
+]},
+
+{"id": "snake_gate", "title": "Калитка", "loud": -30, "fade": 0.05,
+ "base": {"duration": 0.42, "layers": [
+   {"type": "voice", "gain": 0.6, "dur": 0.32, "seed": "$a", "tilt": 0.35, "rough": 1.2, "noise": 0.08, "top": 3000, "pitch": "$p", "formants": [["$f", 110, 1], [1400, 170, 0.8], [2250, 260, 0.35]], "amp": "$amp"},
+   {"type": "sfx", "kind": "creak", "gain": 0.22, "params": {"dur": 0.33, "pitch": 1.4, "seed": "$c"}, "fx": [{"type": "lowpass", "cutoff": 3000}]},
+   {"type": "sfx", "kind": "switch", "at": "$t", "gain": 0.45, "params": {"state": "off", "seed": "$b"}, "fx": [{"type": "speed", "factor": "$sp"}, {"type": "lowpass", "cutoff": 5000}]},
+   {"type": "sfx", "kind": "steel_ball", "at": "$t", "gain": "$m", "params": {"surface": "metal", "force": 0.2, "seed": "$b"}, "fx": [{"type": "speed", "factor": 0.8}, {"type": "lowpass", "cutoff": 4000}]},
+   {"type": "drum", "kind": "log_drum", "at": "$t", "gain": "$w", "params": {"tune": 294, "decay": 0.08}}
+  ]},
+ "variants": [
+  {"a": 1, "b": 2, "c": 3, "f": 720, "t": 0.345, "sp": 0.85, "m": 0.3, "w": 0.12, "p": [[0, 125], [0.08, 190], [0.19, 330], [0.32, 430]], "amp": [[0, 0], [0.03, 0.6], [0.1, 0.45], [0.22, 1], [0.32, 0]]},
+  {"a": 6, "b": 7, "c": 11, "f": 640, "t": 0.335, "sp": 0.7, "m": 0.12, "w": 0.35, "p": [[0, 390], [0.1, 320], [0.21, 215], [0.32, 120]], "amp": [[0, 0], [0.04, 1], [0.14, 0.5], [0.22, 0.75], [0.32, 0]]}
+ ]},
+
+{"id": "snake_sleep", "title": "Друг уснул", "loud": -24, "fade": 0.1, "variants": [
+  {"duration": 0.74, "layers": [
+    {"type": "voice", "gain": 0.5, "dur": 0.42, "seed": 1, "harm": 3, "tilt": 2.0, "rough": 0.03, "noise": 0.06, "ntop": 3500, "pitch": [[0, 1046], [0.05, 1175], [0.12, 1046], [0.42, 294]], "formants": [[900, 1800, 1]],
+     "wob": {"rate": 7.5, "fm": [[0, 0.005], [0.42, 0.03]]}, "amp": [[0, 0], [0.03, 0.7], [0.1, 0.8], [0.3, 0.7], [0.42, 0]]},
+    {"type": "voice", "at": 0.35, "gain": 0.85, "dur": 0.36, "seed": 2, "tilt": 1.3, "rough": 0.2, "noise": [[0, 0.85], [0.1, 0.5], [0.36, 0.7]], "hoarse": 0.1, "pitch": [[0, 208], [0.08, 220], [0.36, 131]], "top": 2000, "ntop": 2800,
+     "formants": [[[[0, 720], [0.36, 380]], 200, 1], [[[0, 1250], [0.36, 850]], 300, 0.7], [2400, 500, 0.2]], "amp": [[0, 0], [0.08, 1], [0.2, 0.55], [0.36, 0]]}
+  ], "fx": [{"type": "reverb", "mix": 0.08, "size": 0.2, "width": 0}]}
+]},
+
+{"id": "snake_wake", "title": "Друг проснулся", "loud": -24, "fade": 0.25, "variants": [
+  {"duration": 0.72, "layers": [
+    {"type": "voice", "gain": 0.2, "dur": 0.24, "seed": 1, "harm": 2, "tilt": 2.2, "rough": 0.03, "noise": 0.05, "ntop": 3500, "pitch": [[0, 392], [0.24, 1046]], "formants": [[900, 1800, 1]], "amp": [[0, 0], [0.04, 0.7], [0.18, 1], [0.24, 0]]},
+    {"type": "seq", "inst": "harp", "steps": "C4:0.045 E4:0.045 G4:0.045 C5:0.045 E5:0.045 G5:0.045 C6:0.4", "gain": 0.8},
+    {"type": "seq", "inst": "celesta", "at": 0.18, "steps": "E5:0.045@0.6 G5:0.045@0.6 C6:0.09@0.7 E6:0.35@0.7", "gain": 0.6}
+  ], "fx": [{"type": "reverb", "mix": 0.12, "size": 0.35, "width": 0}]}
+]},
+
+{"id": "snake_gold", "title": "Золотой плод", "loud": -26, "fade": 0.15, "variants": [
+  {"duration": 0.42, "layers": [
+    {"type": "seq", "inst": "celesta", "steps": "C6:0.03@0.5 E6:0.11@0.6 E6:0.03@0.5 G6:0.25@0.6", "gain": 0.7},
+    {"type": "seq", "inst": "glockenspiel", "steps": "-:0.03 E6:0.14@0.5 G6:0.25@0.5", "gain": 0.5}
+  ]}
+]},
+
+{"id": "snake_bonus", "title": "Золотой съеден", "loud": -23, "fade": 0.15, "variants": [
+  {"duration": 0.52, "layers": [
+    {"type": "voice", "gain": 0.7, "dur": 0.17, "seed": 3, "tilt": 1.2, "rough": 0.04, "noise": [[0, 0.35], [0.025, 0.08], [0.17, 0.02]], "top": [[0, 2800], [0.085, 2600], [0.12, 1300], [0.17, 900]], "ntop": 2600, "pitch": [[0, 290], [0.035, 262], [0.11, 262], [0.17, 248]],
+     "formants": [[[[0, 280], [0.025, 330], [0.065, 760], [0.09, 700], [0.12, 300], [0.17, 280]], 120, 1], [[[0, 2200], [0.025, 2100], [0.065, 1500], [0.09, 1250], [0.12, 950], [0.17, 900]], 200, 0.7], [2500, 350, 0.2]],
+     "amp": [[0, 0], [0.01, 0.35], [0.03, 0.5], [0.065, 1], [0.09, 0.9], [0.12, 0.4], [0.17, 0]]},
+    {"type": "voice", "at": 0.0547, "gain": 0.5, "dur": 0.1, "harm": 1, "rough": 0, "pitch": [[0, 392], [0.03, 523.25], [0.1, 523.25]], "amp": [[0, 0], [0.003, 1], [0.04, 0.5], [0.1, 0]]},
+    {"type": "synth", "inst": "marimba", "notes": "C5", "at": 0.01, "dur": 0.08, "vel": 0.6, "gain": 0.85, "params": {"decay": 0.2}},
+    {"type": "seq", "inst": "glockenspiel", "at": 0.13, "steps": "G5:0.05@0.5 C6:0.06@0.5 E6:0.045@0.5 G6:0.065@0.5 E6:0.2@0.45", "gain": 0.55},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.13, "gain": 0.14, "params": {"surface": "metal", "force": 0.3, "seed": 1}, "fx": [{"type": "lowpass", "cutoff": 6000}]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.205, "gain": 0.16, "params": {"surface": "metal", "force": 0.3, "seed": 2}, "fx": [{"type": "lowpass", "cutoff": 6000}]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.27, "gain": 0.12, "params": {"surface": "metal", "force": 0.3, "seed": 3}, "fx": [{"type": "lowpass", "cutoff": 6000}]},
+    {"type": "sfx", "kind": "steel_ball", "at": 0.35, "gain": 0.08, "params": {"surface": "metal", "force": 0.3, "seed": 4}, "fx": [{"type": "lowpass", "cutoff": 6000}]}
+  ]}
+]},
+
+{"id": "snake_fast", "title": "Быстрее!", "loud": -26, "fade": 0.05, "variants": [
+  {"duration": 0.36, "layers": [
+    {"type": "voice", "gain": 0.8, "dur": 0.35, "seed": 1, "tilt": 0.7, "rough": 0.3, "noise": 0.05, "top": 2600, "pitch": [[0, 98], [0.08, 115], [0.35, 262]],
+     "formants": [[[[0, 300], [0.35, 720]], 150, 1], [[[0, 800], [0.35, 1700]], 300, 0.7]], "wob": {"rate": [[0, 24], [0.35, 42]], "am": 0.55, "jit": 0.4}, "amp": [[0, 0], [0.03, 0.8], [0.27, 1], [0.35, 0]]},
+    {"type": "sfx", "kind": "whoosh", "at": 0.04, "gain": 0.14, "params": {"dur": 0.31, "low": 300, "high": 2400, "direction": "up"}, "fx": [{"type": "lowpass", "cutoff": 4000}]}
+  ]}
+]}
+]}

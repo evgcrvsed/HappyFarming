@@ -30,11 +30,14 @@ export async function get(name: string): Promise<any> {
 
 /** Картинки и звуки качаем не больше чем по четыре сразу. Браузер держит с сервером шесть соединений, по одному всё время приходят известия, и сообщению или ходу в игре должно оставаться свободное: иначе они ждут, пока докачается картинка. */
 export const LOADS = 4;
-let free = LOADS; const line: (() => void)[] = [];
+let most = LOADS, busy = 0; const line: (() => void)[] = [];
+const next = () => { while (line.length && busy < most) { busy++; line.shift()!(); } };
 export async function heavy<T>(load: () => Promise<T>): Promise<T> {
-  if (free) free--; else await new Promise<void>(go => line.push(go));
-  try { return await load(); } finally { const next = line.shift(); if (next) next(); else free++; }
+  await new Promise<void>(go => { line.push(go); next(); });
+  try { return await load(); } finally { busy--; next(); }
 }
+/** Идёт игра, где дорог каждый миг: пока она на экране, качаем по одному. */
+export function sparing(on: boolean) { most = on ? 1 : LOADS; next(); }
 
 /** news - кто заходил в гости, пока игрока не было. stored - ферма лежала в архиве. */
 export interface Opened { stored?: boolean; state: Save; now: number; away: number; lease: string; login: string; news?: { guest: string; helped: number }[] }

@@ -84,7 +84,7 @@ export class Sound {
 
   /** Браузер разрешает звук только после первого касания, поэтому зовём это из каждого нажатия. */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume(); return; }
     try { this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
     const ctx = this.ctx, soft = ctx.createDynamicsCompressor();
     soft.threshold.value = -14; soft.ratio.value = 5;
@@ -95,7 +95,7 @@ export class Sound {
     ctx.resume();
     for (const s of this.list.values()) if (s.group === 'ui' || s.group === 'farmer') s.files.forEach(f => this.load(f));
     this.amb = new Stream(ctx, this.bus.nature); this.music = new Stream(ctx, this.bus.music); this.air = new Air(ctx, this.bus.nature);
-    this.begin();
+    this.begin(); for (const g of this.wanted) this.prepare(g);
   }
   private begin() {
     const day = this.list.get('amb_day');
@@ -107,8 +107,11 @@ export class Sound {
     if (!p) { p = heavy(async () => (await fetch(url)).arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => { this.buf.delete(url); return null; }); this.buf.set(url, p); }
     return p;
   }
-  /** pan: -1 слева, 1 справа. */
-  async play(id: string, vol = 1, pan = 0, kind: 'sound' | 'nature' = 'sound') {
+  private wanted = new Set<string>();
+  /** Загружает заранее все звуки одного вида: в быстрой игре опоздавший звук хуже, чем никакого. Если звук браузер ещё не разрешил, сделаем это, как только разрешит. */
+  prepare(group: string) { this.wanted.add(group); if (this.ctx) for (const s of this.list.values()) if (s.group === group) s.files.forEach(f => this.load(f)); }
+  /** pan: -1 слева, 1 справа. rate - во сколько раз быстрее и выше. */
+  async play(id: string, vol = 1, pan = 0, kind: 'sound' | 'nature' = 'sound', rate = 0) {
     const s = this.list.get(id), ctx = this.ctx, now = performance.now();
     if (!s || !ctx || !this.bus || !this.opts[kind] || ctx.state !== 'running' || vol < .02 || this.voices > 16) return;
     if (now - (this.last.get(id) ?? -1e9) < (id === 'step' ? 130 : id === 'coin' ? 70 : 45)) return;
@@ -120,7 +123,7 @@ export class Sound {
     if (!b || performance.now() - now > 700) return;                       // долго грузился: момент уже прошёл
     const src = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner?.();
     src.buffer = b;
-    if (s.group !== 'ui') src.playbackRate.value = .95 + Math.random() * .1;
+    if (rate) src.playbackRate.value = rate; else if (s.group !== 'ui' && s.group !== 'snake') src.playbackRate.value = .95 + Math.random() * .1;
     g.gain.value = s.vol * vol;
     if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); src.connect(g).connect(p).connect(this.bus[kind]); } else src.connect(g).connect(this.bus[kind]);
     this.voices++;
