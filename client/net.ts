@@ -151,7 +151,7 @@ export class Keeper {
         const r = await post('save', body, 12000);
         this.saved = mark; draft.set(null);
         this.last = performance.now();
-        this.set('ok');
+        if (this.status === 'saving') this.set('ok');                       // пока сохраняли, ферму могли открыть в другом месте
         if (r.now) { this.clock(r.now); this.credit(r.now); }
         if (r.aids) this.onAids(r.aids);
       } catch (e) {
@@ -161,7 +161,7 @@ export class Keeper {
         else if (x.data?.stale) { draft.set(null); this.onReplace(await this.open()); }
         else {
           if (!x.code || x.code > 499 || x.code === 401) draft.set(JSON.stringify({ ...body, bye: true }));      // вкладку могут закрыть раньше, чем вернётся связь
-          if (x.code === 401) location.reload(); else this.set('offline');
+          if (x.code === 401) location.reload(); else if (this.status === 'saving') this.set('offline');
         }
         throw e;
       } finally { this.busy = null; }
