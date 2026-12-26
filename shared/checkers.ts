@@ -51,6 +51,8 @@ export class Checkers {
     }
     return out;
   }
+  /** Все ходы соперника того, чья очередь, будто ходит он: так видно, чем он грозит. */
+  threats(): Step[] { this.turn ^= BLACK; const list = this.legal(); this.turn ^= BLACK; return list; }
   /** Все бои шашки с клетки i. Побитых снимают после хода, поэтому второй раз через них не прыгнуть, а с начальной клетки шашка уже ушла. */
   private hunt(i: number, out: Step[]) {
     const { board, turn } = this, p = board[i], foe = (j: number) => !(j & 0x88) && !!board[j] && (board[j] & BLACK) !== turn;

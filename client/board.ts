@@ -1,6 +1,7 @@
-// Доска восемь на восемь, по которой ходят фигуры: общее у шахмат и шашек. Фигуру можно нажать, а потом нажать клетку, или перетащить, и точки показывают, куда она может пойти. Правила и рисунки у каждой игры свои: chess.ts и checkers.ts.
+// Доска восемь на восемь, по которой ходят фигуры: общее у шахмат и шашек. Фигуру можно нажать, а потом нажать клетку, или перетащить, и точки показывают, куда она может пойти. На чужую фигуру можно нажать или навести мышь и увидеть то же самое. Правила и рисунки у каждой игры свои: chess.ts и checkers.ts.
 import type { CheckersTable } from '../shared/checkers.ts';
 import { BLACK, nameOf, type ChessTable } from '../shared/chess.ts';
+import { over } from '../shared/table.ts';
 import { h } from './dom.ts';
 import { Duel } from './duel.ts';
 
@@ -11,6 +12,7 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   protected sq: HTMLElement[] = []; protected men = new Map<number, Man>();
   protected flip = false;                                                 // играю чёрными: доска повёрнута ко мне
   protected sel = -1;                                                     // выбранная фигура
+  private foe = -1; private near = -1; private rest = 0;                  // чужая фигура, на которую нажали, и клетка под мышью
   protected list!: HTMLElement; protected loot!: [HTMLElement, HTMLElement];
   private turn = 0; private drag: Drag | null = null; private down = -1;
 
@@ -23,6 +25,8 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   protected abstract grown(was: number, now: number): boolean;
   /** Выбирает фигуру на этой клетке и показывает её ходы. -1 - никакую. */
   protected abstract choose(i: number): void;
+  /** Отметки на клетках: куда пойдёт выбранная фигура, а если смотрят на чужую, то куда она. */
+  protected abstract dots(): void;
   /** Можно ли пойти выбранной фигурой на эту клетку. */
   protected abstract fits(i: number): boolean;
   /** Ходит выбранной фигурой на эту клетку, если так можно. dropped - её туда перетащили. */
@@ -42,10 +46,6 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   protected shut() { return false; }
   /** «Вернуть ход», когда ход ещё не сделан до конца: отменяем только начатое. */
   protected undo() { return this.shut(); }
-  /** Мышь теперь над этой клеткой. -1 - ушла с доски. */
-  protected hover(_i: number) {}
-  /** Нажали на клетку, куда сейчас не пойти. Если там чужая фигура, доска может показать её ходы. Отвечает, показала ли. */
-  protected peek(_i: number) { return false; }
   /** Этой фигурой сейчас ходить нельзя: показывает почему. */
   protected refuse(_i: number) { return false; }
 
@@ -66,7 +66,7 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
   /** Пустая доска, повёрнутая к игроку его стороной. */
   protected lay(t: T) {
     const { field } = this.e!, kids: HTMLElement[] = []; this.flip = t.white !== this.games.me?.side;
-    this.men.clear(); this.sq = []; this.drawn = null; this.choose(-1);
+    this.men.clear(); this.sq = []; this.drawn = null; this.foe = this.near = -1; this.choose(-1);
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const i = this.flip ? (7 - y) * 16 + 7 - x : y * 16 + x, name = nameOf(i);
       kids.push(this.sq[i] = h('div', { class: 'sq' + ((x + y) % 2 ? ' dark' : ''), 'data-at': name, 'data-row': x ? null : name[1], 'data-col': y === 7 ? name[0] : null }));
@@ -86,6 +86,9 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
     if (this.drawn === moves) return;
     this.letGo();                                                          // ход вернули, пока фигуру держали в руке
     const first = this.drawn === null, more = !first && moves.length > this.drawn!.length, { board, turn } = this.play(moves), field = this.e!.field; this.turn = turn;
+    const stays = (i: number) => !!board[i] && this.men.get(i)?.p === board[i];
+    if (!stays(this.near)) this.near = -1;                                 // под мышь приехала другая фигура: её ходы покажем, когда мышь сдвинется
+    if (!stays(this.foe)) this.foe = -1;
     const spare = [...this.men].filter(([i, m]) => board[i] !== m.p), need: number[] = [];
     for (let i = 0; i < 128; i++) if (!(i & 0x88) && board[i] && this.men.get(i)?.p !== board[i]) need.push(i);
     for (const [i] of spare) this.men.delete(i);
@@ -105,6 +108,21 @@ export abstract class Board<T extends ChessTable | CheckersTable> extends Duel<T
     this.drawn = moves;
     if (more && !quiet) this.sound();
     this.choose(-1); this.record();
+  }
+
+  // ------------------------------------------------------------ чужие фигуры
+  /** На этой клетке фигура соперника, и партия ещё идёт. */
+  private alien(i: number) { const m = this.men.get(i); return !!m && (m.p & BLACK) !== (this.flip ? BLACK : 0) && !over(this.t!); }
+  /** Чужая фигура, на которую сейчас смотрят: та, над которой мышь, или та, на которую нажали. Пока выбрана своя, никакая. */
+  protected get eyed() { return this.sel >= 0 ? -1 : [this.near, this.foe].find(i => this.alien(i)) ?? -1; }
+  /** Мышь едет по доске: показываем ходы, только когда она задержалась, иначе точки мелькают. */
+  private hover(i: number) { if (i === this.near) return; this.near = i; clearTimeout(this.rest); this.rest = window.setTimeout(() => { if (this.e && this.sel < 0) this.dots(); }, 50); }
+  /** Нажали на клетку, куда сейчас не пойти. Если там чужая фигура, показываем, куда она может пойти, до второго нажатия. Отвечает, чужая ли. */
+  private peek(i: number) {
+    const foe = this.alien(i), again = this.foe === i;
+    if (this.near !== i) this.near = -1;                                   // нажали пальцем, а мышь осталась лежать на другой фигуре
+    if (foe) this.choose(-1);
+    this.foe = foe && !again ? i : -1; this.dots(); return foe;
   }
 
   // ------------------------------------------------------------ руками

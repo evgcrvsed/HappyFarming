@@ -57,7 +57,7 @@ export class Draughts extends Board<CheckersTable> {
     if (!mine) return t.ivan ? ['think', 'Дай подумать…'] : ['smile', `Сейчас ходит ${name}.`];
     if (this.way.length > 1) return ['happy', 'Бей дальше! Точки показывают, куда прыгнуть.'];
     if (this.all[0]?.prey.length) return ['wow', 'Надо бить! Шашки, которые могут, обведены.'];
-    return ['smile', this.s.notes.length < 4 ? 'Твой ход. Нажми на шашку, и точки покажут, куда она может пойти.' : 'Твой ход.'];
+    return ['smile', this.s.notes.length < 4 ? 'Твой ход. Нажми на шашку, свою или чужую, и увидишь её ходы.' : 'Твой ход.'];
   }
 
   // ------------------------------------------------------------ ходы
@@ -69,8 +69,13 @@ export class Draughts extends Board<CheckersTable> {
     if (begun && this.sent === null) this.advise();
   }
   protected undo() { if (this.way.length < 2) return false; this.choose(-1); return true; }
-  /** Куда можно прыгнуть сейчас и где бой может кончиться. */
-  private dots() { const at = this.way.at(-1) ?? -1; this.e!.field.classList.toggle('hopping', this.way.length > 1); this.sq.forEach((el, j) => { el.classList.toggle('sel', j === at); el.classList.toggle('can', this.fits(j)); el.classList.remove('aim'); }); }
+  /** Куда можно прыгнуть сейчас и где бой может кончиться. А у чужой шашки все её остановки и те, кого она побьёт. Если ей стоять, потому что бить обязана другая, обведена та, другая. */
+  protected dots() {
+    const { way, eyed } = this, all = eyed < 0 ? [] : this.flip === (this.s.c.turn === BLACK) ? this.s.c.threats() : this.all, foe = all.filter(m => m.path[0] === eyed);
+    const at = eyed < 0 ? way.at(-1) ?? -1 : eyed, goes = new Set(foe.flatMap(m => m.path.slice(1))), prey = new Set(foe.flatMap(m => m.prey)), due = new Set(foe.length ? [] : all.filter(m => m.prey.length).map(m => m.path[0]));
+    this.e!.field.classList.toggle('hopping', way.length > 1); this.e!.field.classList.toggle('foe', eyed >= 0);
+    this.sq.forEach((el, j) => { el.classList.toggle('sel', j === at); el.classList.toggle('can', eyed < 0 ? this.fits(j) : goes.has(j)); el.classList.toggle('prey', prey.has(j)); el.classList.toggle('due', due.has(j)); el.classList.remove('aim'); });
+  }
   protected stand(i: number) { return this.way[0] === i ? this.way.at(-1)! : i; }
   protected fits(i: number) { const { way } = this, n = way.length; return this.can.some(m => m.path[n] === i || m.path.at(-1) === i && (n > 1 || i !== way[0])); }
   protected go(b: number, dropped = false): boolean {

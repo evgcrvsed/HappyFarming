@@ -1,6 +1,5 @@
 // Шахматы на экране: рисунки фигур, шах, превращение пешки и кто что съел. Саму доску рисует board.ts, а всё, что вокруг неё, desk.ts и duel.ts.
 import { BLACK, from, PAWN, story, to, turned, word, WORTH, type ChessTable, type Story } from '../shared/chess.ts';
-import { over } from '../shared/table.ts';
 import { Board } from './board.ts';
 import { h, svg } from './dom.ts';
 import { PIECES } from './pieces.ts';
@@ -14,21 +13,14 @@ export class Chessboard extends Board<ChessTable> {
   protected phrases = ['Твой ход', 'Красиво!', 'Думаю…', 'Ой!', 'Спасибо!', 'Ещё раз?'];
   private s: Story = story('');                                           // партия на доске
   private can: number[] = [];                                             // ходы выбранной фигурой
-  private foe = -1;                                                       // чужая фигура, на которую нажали
-  private near = -1; private rest = 0;                                    // клетка под мышью
   private promo!: HTMLElement;
 
   // ------------------------------------------------------------ разметка
   protected build() { super.build(); this.can = []; this.promo = h('div', { class: 'promo', hidden: true }); }
-  protected lay(t: ChessTable) { this.near = this.foe = -1; super.lay(t); this.e!.field.append(this.promo); this.promo.hidden = true; }
+  protected lay(t: ChessTable) { super.lay(t); this.e!.field.append(this.promo); this.promo.hidden = true; }
 
   // ------------------------------------------------------------ что изменилось
-  protected play(moves: string) {
-    const { near, foe } = this, was = this.s.c.board, { board } = (this.s = story(moves)).c;
-    if (board[near] !== was[near]) this.near = -1;                         // под мышь приехала другая фигура: её ходы покажем, когда мышь сдвинется
-    if (board[foe] !== was[foe]) this.foe = -1;
-    return this.s.c;
-  }
+  protected play(moves: string) { this.s = story(moves); return this.s.c; }
   protected dress(p: number): [HTMLElement, string] { return [figure(p, 48), 'pnbrqk'[(p & 7) - 1]]; }
   protected grown(was: number, now: number) { return (was & 7) === PAWN && (now & 7) !== PAWN; }
   protected sound() { const { notes, c } = this.s, last = notes.at(-1) ?? '', { snd } = this.app; snd.play(last.includes('x') ? 'pick' : 'place'); if (c.check) setTimeout(() => snd.play('notify', .7), 120); }
@@ -54,25 +46,13 @@ export class Chessboard extends Board<ChessTable> {
     const { promo } = this, open = !promo.hidden, m = open && this.men.get(this.sel);
     if (open) promo.hidden = true;
     if (m) this.put(m.el, this.sel);                                       // пешка уже стояла на краю, а кем ей стать, так и не выбрали
-    this.sel = i; this.can = i < 0 ? [] : this.s.c.reach(i); if (i >= 0) this.foe = -1;
-    this.dots();
+    this.sel = i; this.can = i < 0 ? [] : this.s.c.reach(i); this.dots();
     if (open) this.advise();
   }
-  /** Куда может пойти выбранная фигура. Пока своя не выбрана, то же самое про чужую: ту, над которой мышь, или ту, на которую нажали. */
-  private dots() {
-    const { c } = this.s, foe = this.sel >= 0 ? -1 : [this.near, this.foe].find(i => this.alien(i)) ?? -1, at = foe < 0 ? this.sel : foe, list = foe < 0 ? this.can : c.reach(foe);
-    this.e!.field.classList.toggle('foe', foe >= 0);
-    this.sq.forEach((el, j) => { el.classList.toggle('sel', j === at); el.classList.toggle('can', list.some(m => to(m) === j)); el.classList.toggle('prey', !!c.board[j]); el.classList.remove('aim'); });
-  }
-  /** На этой клетке фигура соперника, и партия ещё идёт. */
-  private alien(i: number) { const p = this.s.c.board[i]; return !!p && (p & BLACK) !== (this.flip ? BLACK : 0) && !over(this.t!); }
-  /** Мышь едет по доске: показываем ходы, только когда она задержалась, иначе точки мелькают. */
-  protected hover(i: number) { if (i === this.near) return; this.near = i; clearTimeout(this.rest); this.rest = window.setTimeout(() => { if (this.e && this.sel < 0) this.dots(); }, 50); }
-  protected peek(i: number) {
-    const foe = this.alien(i), again = this.foe === i;
-    if (this.near !== i) this.near = -1;                                   // нажали пальцем, а мышь осталась лежать на другой фигуре
-    if (foe) { this.sel = -1; this.can = []; }
-    this.foe = foe && !again ? i : -1; this.dots(); return foe;
+  protected dots() {
+    const { c } = this.s, { eyed } = this, at = eyed < 0 ? this.sel : eyed, goes = new Set((eyed < 0 ? this.can : c.reach(eyed)).map(to));
+    this.e!.field.classList.toggle('foe', eyed >= 0);
+    this.sq.forEach((el, j) => { el.classList.toggle('sel', j === at); el.classList.toggle('can', goes.has(j)); el.classList.toggle('prey', goes.has(j) && !!c.board[j]); el.classList.remove('aim'); });
   }
   protected fits(i: number) { return this.can.some(m => to(m) === i); }
   protected go(b: number, dropped = false): boolean {
