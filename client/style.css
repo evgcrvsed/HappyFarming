@@ -851,6 +851,7 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 @media (max-width: 400px) { .phone .visit { padding: 4px; } .phone .visit .btn { padding-left: 9px; padding-right: 10px; } .phone .deed { padding: 0 2px; } .phone .deed span { font-size: 11px; } }
 @media (max-width: 380px) { .tabbar { grid-template-columns: 1fr 1fr 1.52fr 1.1fr 1fr; } .phone .round.tool .cap { font-size: 11px; letter-spacing: -.2px; } }
 @media (max-width: 356px) { .phone .tab .cap { font-size: 11px; } }
+@media (max-height: 400px) { .phone:not(.tall) .more { grid-template-columns: repeat(6, 1fr); gap: 4px; width: min(560px, calc(100vw - 8px)); padding: 6px 8px; } .phone:not(.tall) .more .mi { min-height: 62px; } }          /* меню в два ряда: верхний из трёх уезжал за край */
 @media (max-height: 400px) { .phone:not(.tall) .box .round { height: 54px; } .phone:not(.tall) .tools { grid-template-columns: repeat(9, 1fr); } .phone:not(.tall) .tools > .round, .phone:not(.tall) .tools > .round:nth-child(6) { grid-column: auto; } .phone:not(.tall) .box.open { width: min(620px, calc(100vw - 8px)); } .phone:not(.tall) .box > small { display: none; } .phone:not(.tall) .tractors { margin-top: 5px; } .phone:not(.tall) .tab { height: 52px; } .phone:not(.tall) .tab > .ic, .phone:not(.tall) .tab > .svg, .phone:not(.tall) .rig .ic { zoom: .86; } .phone:not(.tall) .tab .ivan { width: 34px; height: 34px; } .phone:not(.tall) .tab .ivan .ic { zoom: .58; } .phone:not(.tall) .rig .lock { bottom: 17px; } .phone:not(.tall) .corner { bottom: calc(66px + var(--b)); } }
 @media (max-height: 400px) { .phone .tut { top: calc(66px + var(--t)); left: calc(92px + var(--l)); } .phone .tut:has(.btns) { max-width: 460px; } }          /* экран низкий: облачко выше, а ручка карточки остаётся слева от него */
 /* ---------------------------------------------------------------- мини-игры */
@@ -1283,7 +1284,58 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
   .phone:not(.tall) .snake .low .btn { min-height: 40px; }
   .phone:not(.tall) .snake .vacant { padding: 5px; }
   .phone:not(.tall) .snake .speech .chip { flex: 1 1 100%; justify-content: center; }
+  .phone:not(.tall) .snake .chair .words { width: max-content; max-width: 150px; }          /* место узкое, и слово в облачке рвалось посередине */
+  .phone:not(.tall) .snake .chair.pal .words { left: auto; right: 4px; transform-origin: calc(100% - 24px) 0; }
+  .phone:not(.tall) .snake .chair.pal .words::before { left: auto; right: 22px; }
 }
+@media (min-aspect-ratio: 1/1) and (max-height: 366px) {          /* телефон лёжа, и ещё часть высоты заняла панель браузера: всё чуть мельче, зато поле и кнопки видны целиком */
+  .phone:not(.tall) .snake .speech .pick { gap: 3px; }
+  .phone:not(.tall) .snake .speech .chip { min-height: 31px; padding: 1px 6px 3px; }
+  .phone:not(.tall) .desk:not(.snake) { row-gap: 4px; padding-top: 4px; padding-bottom: calc(4px + var(--b)); }
+  .phone:not(.tall) .desk:not(.snake) .col-me { gap: 4px; }
+  .phone:not(.tall) .desk:not(.snake) .chair { padding: 1px 3px; }
+  .phone:not(.tall) .desk:not(.snake) .chair .mug { width: 30px; height: 30px; }
+  .phone:not(.tall) .desk:not(.snake) .stat { padding: 2px 9px; }
+  .phone:not(.tall) .desk:not(.snake) .ivan-says > p { padding: 2px 6px 3px; font-size: 11.6px; line-height: 1.15; }
+  .phone:not(.tall) .desk:not(.snake) .again .levels .chip { min-height: 32px; line-height: 1.05; }
+  .phone:not(.tall) .desk:not(.snake) .modes { padding: 3px; }
+  .phone:not(.tall) .desk:not(.snake) .modes button { min-height: 32px; }
+  .phone:not(.tall) .desk:not(.snake) .low .btn { min-height: 34px; padding-top: 2px; padding-bottom: 4px; }
+  .phone:not(.tall) .desk:not(.snake) .speech { gap: 4px; }
+  .phone:not(.tall) .desk:not(.snake) .speech .chip { min-height: 31px; padding: 1px 8px 3px; }
+  .phone:not(.tall) .desk:not(.snake) .speech :is(input, .btn) { height: 38px; min-height: 38px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 321px) {
+  .phone:not(.tall) .desk.snake { row-gap: 4px; padding-top: 4px; padding-bottom: calc(4px + var(--b)); }
+  .phone:not(.tall) .snake .col-me { gap: 4px; }
+  .phone:not(.tall) .snake .col-pal { padding-top: 40px; }
+  .phone:not(.tall) .snake .chair { padding: 1px 3px; }
+  .phone:not(.tall) .snake .chair .mug { width: 30px; height: 30px; margin: 4px; }
+  .phone:not(.tall) .snake .vacant { min-height: 44px; padding: 2px 5px; }
+  .phone:not(.tall) .snake .stat { padding: 3px 9px; gap: 0; }
+  .phone:not(.tall) .snake .stat :is(.left, .time) { font-size: 14px; line-height: 1.3; }
+  .phone:not(.tall) .snake .stat .left > :first-child { zoom: .76; }
+  .phone:not(.tall) .snake :is(.low, .asks) { gap: 3px; }
+  .phone:not(.tall) .snake .low .btn { min-height: 33px; padding-top: 2px; padding-bottom: 4px; }
+  .phone:not(.tall) .snake .speech .chip { min-height: 26px; padding: 0 6px 2px; font-size: 12px; }
+  .phone:not(.tall) .snake .plate { padding: 7px 14px 9px; gap: 5px; }
+  .phone:not(.tall) .snake .plate.ready { bottom: 6px; }
+  .phone:not(.tall) .snake .plate > b { font-size: 17px; }
+  .phone:not(.tall) .snake .plate .btn { min-height: 38px; }
+  .phone:not(.tall) .duel.over .stat { display: none; }          /* партия кончена: место часов нужнее кнопке «Ещё раз» */
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 591px) {          /* поле 10×10 не бывает уже 226 точек: столбцы по бокам поуже */
+  .phone:not(.tall) .desk.xo { grid-template-columns: 150px minmax(0, 1fr) 150px; }
+  .phone:not(.tall) .desk.xo .speech .chip { padding-left: 5px; padding-right: 5px; }
+  .phone:not(.tall) .desk.xo .again .levels .chip { font-size: 11.5px; }
+  .phone:not(.tall) .desk.xo.over.both .low .btn { font-size: 12px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 265px) {
+  .phone:not(.tall) .desk:not(.snake) .speech .chip { min-height: 28px; }
+  .phone:not(.tall) .desk:not(.snake) .speech :is(input, .btn) { height: 31px; min-height: 31px; }
+  .phone:not(.tall) .snake .speech .chip { min-height: 24px; }
+}
+@media (max-width: 350px) { .tall .snake .chair { padding-right: 1px; gap: 2px; } .tall .snake .chair .mug { width: 30px; height: 30px; } }          /* самый узкий телефон: «ещё нет» под именем обрезалось */
 @media (max-height: 380px) {
   .phone:not(.tall) .ivan-says { font-size: 12.2px; line-height: 1.2; }
   .phone:not(.tall) .ivan-says > p { padding: 4px 6px 5px; }

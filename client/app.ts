@@ -135,11 +135,11 @@ export class App {
   /** На сервере уже новая игра. Как только игрок ничем не занят, сохраняемся и открываем страницу заново. */
   private async renew(build: string) {
     if (this.renewing) return;
-    this.renewing = true;
     try { if (sessionStorage.getItem('build') === build) return; sessionStorage.setItem('build', build); } catch { return; }        // ради этой версии уже перезагружались: по кругу не ходим
+    this.renewing = true; if (this.games.racing) { this.hurry = true; this.games.act('pause', {}, true); }          // правила у сервера уже новые, а здесь прежние: вдвоём так не играют
     this.ui.toast('Вышло обновление! Сейчас страница откроется заново', false, 'ivan_face_happy');
     await wait(3000);
-    const busy = () => !document.hidden && (this.sim.jobs.length > 0 || this.sim.rigLeft > 0 || this.ui.busy() || this.play.tool === 'place' || document.activeElement instanceof HTMLInputElement);
+    const busy = () => !document.hidden && (document.activeElement instanceof HTMLInputElement || !this.hurry && (this.sim.jobs.length > 0 || this.sim.rigLeft > 0 || this.ui.busy() && !this.games.resting || this.play.tool === 'place'));
     for (let i = 0; i < 180 && busy(); i++) await wait(1000);
     await this.again();
   }
@@ -160,7 +160,10 @@ export class App {
     if (g.visit?.real && g.visit.name === from) g.visit.name = to;
     this.guests.renamed(from, to); this.ui.chat.renamed(from, to); this.ui.refresh();
   }
-  private renewing = false;
+  /** Вышло обновление, и страница вот-вот откроется заново. */
+  renewing = false;
+  /** Кто-то из двоих за змейкой хочет играть дальше: дел фермера больше не ждём. */
+  hurry = false;
   private async back() {
     try { const o = await this.keeper.open(); this.keeper.status = 'ok'; this.replace(o); this.stopped = false; this.last = 0; }
     catch { this.ui.taken(() => this.back()); }

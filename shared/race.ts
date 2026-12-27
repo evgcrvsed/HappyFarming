@@ -40,6 +40,7 @@ export class Race {
       if (now.n % EVERY === 0 && this.snaps.at(-1)?.n !== now.n) { this.snaps.push(now.copy()); if (this.snaps.length > KEEP) this.snaps.shift(); }
       this.step(now); this.marks.set(now.n, now.mark); this.marks.delete(now.n - MARKS);
       this.onStep(now, again && now.n <= until);
+      if (this.now !== now) return;          // прямо на этом шаге добавили поворот: всё уже пересчитано до конца
     }
   }
   /** Доводит игру до этой миллисекунды от начала. Назад время не ходит, кроме паузы. */

@@ -1,7 +1,7 @@
 // Змейка на экране: управление, отсчёт и пауза, звуки, вибрация и игра вдвоём. Правила лежат в shared/snake.ts, время и повороты в shared/race.ts. Поле рисует serpent.ts, а всё вокруг него desk.ts.
 import { plural } from '../shared/data.ts';
 import { Race, read, readAll } from '../shared/race.ts';
-import { back, cleanRules, codeOf, fee, HUES, PLOTS, Snake, type Crash, type Dir, type Ev, type Play, type Rules, type SnakeTable, type Turn, type Worm } from '../shared/snake.ts';
+import { back, cleanRules, codeOf, fee, HUES, PLOTS, pulse, Snake, type Crash, type Dir, type Ev, type Play, type Rules, type SnakeTable, type Turn, type Worm } from '../shared/snake.ts';
 import { over, type Seat, type Side } from '../shared/table.ts';
 import { icon } from './assets.ts';
 import { Desk } from './desk.ts';
@@ -47,6 +47,7 @@ export class Serpentine extends Desk<SnakeTable> {
   private fly: { t: Turn; at: number }[] = [];                            // мои последние повороты: сервер мог прислать стол раньше, чем узнал о них
   private mail: Turn[] = []; private e0 = 0; private sent = 0; private numb = false;                              // мои повороты, на которые сервер ещё не ответил, и какой сейчас заход
   private skew = 0; private goal = 0; private times: { rtt: number; t: number }[] = []; private beats = 0; private beatAt = -1e9; private beating = false; private heard = 0; private odd = 0;
+  private gone = false;                                                    // окно потеряло клавиши, и с тех пор его не трогали
 
   // ------------------------------------------------------------ чья игра и сколько времени
   private get solo() { return this.run?.play === 'solo'; }
@@ -79,7 +80,7 @@ export class Serpentine extends Desk<SnakeTable> {
   protected fit() { const { run } = this; if (!run) return; const { board } = this.e!, { w, h: rows } = PLOTS[run.rules.size]; this.painter.resize(w, rows, clamp(Math.floor(Math.min((board.clientWidth - 8) / w, (board.clientHeight - 8) / rows)), 8, 64)); }
   close() {
     if (this.e) {
-      cancelAnimationFrame(this.raf); removeEventListener('keydown', this.press, true); removeEventListener('blur', this.away); removeEventListener('pagehide', this.store); removeEventListener('popstate', this.goback); document.removeEventListener('visibilitychange', this.away);
+      cancelAnimationFrame(this.raf); removeEventListener('keydown', this.press, true); removeEventListener('blur', this.away); removeEventListener('focus', this.near); removeEventListener('pagehide', this.store); removeEventListener('popstate', this.goback); document.removeEventListener('visibilitychange', this.away);
       sparing(false); if (this.solo) this.stop(); else { if (this.t && this.games.table?.id === this.t.id && !over(this.t) && (this.t.phase === 'play' || this.games.pal)) this.games.act('pause', { shut: true }, true); this.run = null; }      // окно закрыли: сама змейка ползти не должна, и друг один продолжить её не может
     }
     super.close();
@@ -98,7 +99,7 @@ export class Serpentine extends Desk<SnakeTable> {
     this.run = run; this.queue = []; this.evs.clear(); this.told.clear(); this.later = []; this.fly = []; this.mail = []; this.e0 = this.t?.e ?? 0; this.combo = 0; this.odd = 0; this.painter.clear(); this.key = ''; this.seen = run.race.now.n; this.course = this.worm?.dir ?? 1; this.reel = false;
     run.race.onStep = this.stepped; this.fit(); this.meter();
   }
-  private fresh(rules: Rules) { this.set(this.make(ALONE, 'solo', rules, Math.floor(Math.random() * 2 ** 32) | 0, 'a')); this.seats(); this.paint(); }
+  private fresh(rules: Rules) { this.set(this.make(ALONE, 'solo', rules, Math.floor(Math.random() * 2 ** 32) | 0, 'a')); this.tint(); this.seats(); this.paint(); }
   protected show(t: SnakeTable, was: SnakeTable | null, anew: boolean) {
     const { pal } = this.games, duo = !!pal || t.phase !== 'new'; if (duo && !this.run) this.run = this.kept();          // страницу перезагрузили посреди одиночной игры, а друг тем временем сел за стол
     const key = duo ? `${t.id}/${t.round}` : ALONE, { snd } = this.app, old = this.run;
@@ -119,10 +120,11 @@ export class Serpentine extends Desk<SnakeTable> {
     }
     if (duo && over(t)) this.past = `Прошлая игра: ${eaten(t.score)}. ${this.games.prize}`.trim();
     if (duo && over(t) && was && !over(was) && !anew) this.ending(this.run!);
-    const words = t.rules.duo === 'one' ? this.phrases.map(s => ({ 'Разбуди меня': 'Поворачивай!', 'Я туда!': 'Подожди!' })[s] ?? s) : this.phrases; this.e!.talk.querySelectorAll('.chip').forEach((q, i) => { q.textContent = words[i]; });          // в игре «одна на двоих» никто не засыпает
-    const { hues } = this; this.painter.hues = hues; for (const [c, s] of [[this.mine, this.games.me], [this.pal, pal]] as const) if (s) c.el.style.setProperty('--side', PAINT[hues[this.solo ? 'a' : s.side]][0]);
-    this.paint();
+    const swap: Record<string, string> = t.rules.duo === 'one' ? { 'Разбуди меня': 'Поворачивай!', 'Я туда!': 'Подожди!' } : t.rules.mods.includes('calm') ? { 'Разбуди меня': 'Подожди!' } : {}, words = this.phrases.map(s => swap[s] ?? s); this.e!.talk.querySelectorAll('.chip').forEach((q, i) => { q.textContent = words[i]; });          // в игре «одна на двоих» и в мирной никто не засыпает
+    this.tint(); this.paint();
   }
+  /** Красит змеек и рамки вокруг лиц. */
+  private tint() { const { hues } = this, { me, pal } = this.games; this.painter.hues = hues; for (const [c, s] of [[this.mine, me], [this.pal, pal]] as const) if (s) c.el.style.setProperty('--side', PAINT[hues[this.solo ? 'a' : s.side]][0]); }
   /** Цвета змеек. Если у обоих выбран один и тот же, второй получает другой: и у меня на экране, и у друга. */
   private get hues(): Record<Side, number> { const mine = this.app.g.s.games.snake.skin, of = (s: Side) => this.t?.seats.find(q => q.side === s)?.skin; if (this.solo) return { a: mine, b: mine }; const a = of('a') ?? 0, b = of('b') ?? 2; return { a, b: a === b ? (a + 2) % HUES : b }; }
 
@@ -138,12 +140,13 @@ export class Serpentine extends Desk<SnakeTable> {
     this.store();
   }
   /** Окно потеряло клавиши или страницу свернули: рулить нечем, значит, пауза. */
-  private away = () => { if (document.hasFocus() && !document.hidden) return; if (this.solo) this.stop(); else if (this.moving) this.games.act('pause', {}, true); };
+  private away = () => { this.gone = document.hidden || !document.hasFocus(); if (!this.gone) return; if (this.solo) this.stop(); else if (this.moving) this.games.act('pause', { away: true }, true); };
+  private near = () => { this.gone = false; };
   private get moving() { const st = this.look(); return st === 'go' || st === 'count'; }
   /** На телефоне движение от самого края экрана система понимает как «назад», и страница бы закрылась. Поэтому первое «назад» закрывает лист с правилами или ставит паузу, а второе закрывает окно. */
   private goback = () => { if (this.games.back()) history.pushState({ snake: 1 }, ''); else if (this.moving) { history.pushState({ snake: 1 }, ''); this.toggle(); } else this.app.ui.win.close(); };
   private toggle() {
-    const { run } = this, st = this.look(); if (!run) return;
+    const { run } = this, st = this.look(); if (!run || st === 'pause' && this.outdated()) return;
     if (st === 'go' || st === 'count') { if (this.solo) this.stop(); else this.games.act('pause'); }
     else if (st === 'pause') { if (!this.solo) this.games.act('resume'); else { run.hold = run.stop!; run.t0 = performance.now() + COUNT - run.stop!; run.stop = null; } (document.activeElement as HTMLElement | null)?.blur?.(); }
     this.paint();
@@ -161,14 +164,22 @@ export class Serpentine extends Desk<SnakeTable> {
     this.app.snd.play('open'); if (JSON.stringify(rules) !== JSON.stringify(this.t!.rules)) this.games.act('again', { rules }, true);          // правила могли поменять и закрыть лист, не начиная заново
     this.fresh(rules);
   }
-  private ready() { const { t } = this, { me } = this.games; if (t && me) this.games.act('ready', { on: !t.ready.includes(me.side) }); }
+  /** Вышло обновление: у сервера правила уже новые, а здесь ещё прежние, и поля бы разошлись. Страница вот-вот откроется заново. */
+  private outdated() { if (this.solo || !this.app.renewing) return false; this.app.hurry = true; this.games.tell('Вышло обновление, страница сейчас откроется заново', false, 'ivan_face_happy'); return true; }
+  private ready() { const { t } = this, { me } = this.games; if (t && me && !this.outdated()) this.games.act('ready', { on: !t.ready.includes(me.side) }); }
   /** Кнопка слева: правила, а в мирной игре, которая сама не кончится, - закончить. */
   private laws() { const st = this.look(); if (st !== 'ready' && st !== 'over' && this.run?.rules.mods.includes('calm')) { if (this.solo) this.finish(); else this.games.act('finish'); return; } this.pick('rules'); }
-  pick(what: Desk<SnakeTable>['picking']) { super.pick(what); if (this.picking) this.stop(); this.key = ''; }
+  pick(what: Desk<SnakeTable>['picking']) {
+    const was = this.picking, { run, t } = this, { me, pal } = this.games, { skin } = this.app.g.s.games.snake; super.pick(what); this.key = ''; if (this.picking) { this.stop(); return; }
+    if (was !== 'rules' || !run) return;
+    if (t && me && me.skin !== skin) this.games.act('ready', { on: t.ready.includes(me.side) }, true);          // цвет у каждого свой: сервер запомнит, и друг увидит сразу. На старте я или нет, остаётся как было
+    if (!this.solo || pal) return;
+    this.tint(); if (!run.begun && JSON.stringify(this.wish.rules) !== JSON.stringify(run.rules)) this.again();          // лист закрыли крестиком, а змейка ещё не поползла: выбранное уже действует
+  }
   protected rules() {
     const { run, t } = this; if (!run || !t) return;
     const card = new RulesCard(this.app, this.solo ? this.wish.rules : t.rules, () => {}), go = () => {
-      this.app.snd.play('click'); this.pick(''); this.queue = [];
+      this.app.snd.play('click'); super.pick(''); this.key = ''; this.queue = [];
       if (this.solo) { const said = this.depart(); if (said) this.games.tell(said, false, 'ivan_face_happy'); this.fresh(card.rules); this.games.act('again', { rules: card.rules }, true); } else this.games.act('again', { rules: card.rules });
     };
     this.sheet('Правила', card.el, h('div', { class: 'begin' }, h('button', { class: 'btn', type: 'button', onclick: go }, this.solo && run.begun && !run.done ? 'Начать заново' : 'Играть')));
@@ -201,7 +212,7 @@ export class Serpentine extends Desk<SnakeTable> {
     const off = this.goal - this.skew; this.skew += Math.abs(off) > .4 ? off : clamp(off, -dt * 3e-5, dt * 3e-5);          // часы подводим плавно, чтобы змейка не дёргалась
     const st = this.look(), { race } = run;
     if (st === 'go' && this.ms > race.now.time) race.to(this.ms);
-    if (!this.solo && !this.beating && (now - this.beatAt > (this.beats < 4 ? 180 : st === 'ready' || st === 'over' || st === 'pause' ? 4000 : 1000) || (st === 'go' || st === 'count') && now - Math.max(this.beatAt, this.sent) > 300)) this.beat();          // поворот сам говорит серверу то же, что и beat
+    if (!this.solo && !this.beating && (now - this.beatAt > (this.beats < 4 ? 180 : st === 'ready' || st === 'over' || st === 'pause' ? 2000 : 1000) || (st === 'go' || st === 'count') && now - Math.max(this.beatAt, this.sent) > 300)) this.beat();          // поворот сам говорит серверу то же, что и beat
     for (const q of this.later) if (q.at <= now) this.tell(q); this.later = this.later.filter(q => q.at > now);
     if (this.solo && st === 'go' && race.now.end && this.ms - race.now.time > MERCY + 15) this.finish();
     if (this.solo && st === 'go' && now - this.saved > 2500) this.store();
@@ -229,7 +240,7 @@ export class Serpentine extends Desk<SnakeTable> {
   protected note(s: Seat, me: boolean): Kid[] {
     const { run, t } = this; if (!run || !t) return [];
     const st = this.look();
-    if (st === 'ready') return this.solo ? [`уровень ${s.level}`] : t.ready.includes(s.side) ? [h('span', { class: 'long' }, 'на старте'), h('span', { class: 'short' }, 'готово')] : [h('span', { class: 'long' }, 'ещё не на старте'), h('span', { class: 'short' }, 'ещё нет')];
+    if (st === 'ready') return this.solo ? [h('span', { class: 'long' }, `уровень ${s.level}`), h('span', { class: 'short' }, `ур. ${s.level}`)] : t.ready.includes(s.side) ? [h('span', { class: 'long' }, 'на старте'), h('span', { class: 'short' }, 'готово')] : [h('span', { class: 'long' }, 'ещё не на старте'), h('span', { class: 'short' }, 'ещё нет')];
     if (run.play === 'one') return [h('span', { class: 'long' }, s.side === t.helm ? 'вверх и вниз' : 'влево и вправо'), h('span', { class: 'short' }, s.side === t.helm ? '▲ ▼' : '◀ ▶')];
     const w = run.race.now.worms.find(q => q.side === (this.solo ? 'a' : s.side)); if (!w) return [];
     if (!w.out || run.play !== 'two' || st === 'over') return [h('span', { class: 'long' }, 'съедено '), String(w.ate)];
@@ -248,10 +259,13 @@ export class Serpentine extends Desk<SnakeTable> {
     }
     if (st !== this.state) {
       sparing(!this.solo && (st === 'go' || st === 'count')); this.state = st; this.since = now; e.root.dataset.state = st; this.seats(); this.advise();
+      const off = st === 'count' || st === 'go';          // связь могла замереть и проспать отсчёт
+      if (off && !this.solo && this.app.renewing) { this.app.hurry = true; this.games.act('pause', {}, true); }          // друг уже открыл новую страницу и продолжил, а моя ещё прежняя
+      else if (off && this.gone) this.away();          // «Продолжить» или «Поехали» нажал друг, а я в другом окне
       if (st === 'count' && e.root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();          // иначе стрелки достались бы полю для слов
       if (st === 'go') { this.hushed(); if (this.picking) this.pick(''); }
     }
-    const calm = run.rules.mods.includes('calm'), wait = st === 'over' && now - this.since < 700, key = JSON.stringify([st, wait, run.key, run.text, t.ready, t.why, t.cut, pal?.login, pal?.state, this.picking, this.solo || this.games.prize, st === 'over' && this.sum, t.calls.length]);
+    const calm = run.rules.mods.includes('calm'), wait = st === 'over' && now - this.since < 700, key = JSON.stringify([st, wait, run.key, run.text, t.ready, t.why, t.cut, t.away, pal?.login, pal?.state, this.picking, this.solo || this.games.prize, st === 'over' && this.sum, t.calls.length]);
     if (this.key === key) return;
     this.key = key; const playing = st === 'go' || st === 'count' || st === 'pause' || st === 'lost';
     this.law.lastElementChild!.textContent = playing && calm ? 'Закончить' : 'Правила'; this.law.disabled = playing && !calm && !this.solo; this.halt.disabled = !(st === 'go' || st === 'count' || st === 'pause'); this.halt.lastElementChild!.textContent = st === 'pause' ? 'Дальше' : 'Пауза';
@@ -262,7 +276,7 @@ export class Serpentine extends Desk<SnakeTable> {
     else if (st === 'ready') kids.push(run.play === 'one' ? h('div', { class: 'role ' + (role ? 'up' : 'side') }, h('i', {}, role ? '▲' : '◀'), h('i', {}, role ? '▼' : '▶')) : null, h('b', {}, run.play === 'one' ? `Ты рулишь ${role ? 'вверх и вниз' : 'влево и вправо'}` : 'Две змейки, счёт общий'),
       run.rules.mods.length ? h('div', { class: 'plate-mods named' }, run.rules.mods.slice(0, 6).map(m => h('span', {}, svg(ART[m], 24, 40), ABOUT[m][0])), run.rules.mods.length > 6 ? h('span', {}, `и ещё ${run.rules.mods.length - 6}`) : null) : null, this.past ? h('small', {}, this.past) : null,
       h('div', { class: 'lamps' }, [me, pal].map(q => q && h('span', { class: t.ready.includes(q.side) ? 'on' : '' }, q === me ? 'Ты' : q.login))), me && t.ready.includes(me.side) ? h('small', {}, `Ждём, когда ${pal?.login ?? 'друг'} тоже нажмёт «Поехали»`) : btn('Поехали', () => this.ready()));
-    else if (st === 'pause') kids.push(svg(ART.pause, 46, 40), h('b', {}, 'Пауза'), !this.solo && t.why ? h('small', {}, pal && pal.state !== 'here' ? `${pal.login} сейчас не в игре, подождём` : t.why === me?.login ? '' : t.cut ? `У игрока ${t.why} пропала связь` : `${t.why} просит передышку`) : null, btn('Продолжить', () => this.toggle()));
+    else if (st === 'pause') kids.push(svg(ART.pause, 46, 40), h('b', {}, 'Пауза'), !this.solo && t.why ? h('small', {}, pal && pal.state !== 'here' ? `${pal.login} сейчас не в игре, подождём` : t.why === me?.login ? '' : t.cut ? `У игрока ${t.why} пропала связь` : t.away ? `${t.why} сейчас в другом окне` : `${t.why} просит передышку`) : null, btn('Продолжить', () => this.toggle()));
     else if (st === 'lost') kids.push(h('b', {}, 'Связь пропала'), h('small', {}, 'Ждём, игра не потеряется.'));
     else if (st === 'over') kids.push(h('div', { class: 'sum' }, icon(this.app.art, 'item_#apple', 44, 44), h('b', {}, this.sum)), s.end === 'full' ? h('b', {}, 'Поле заполнено целиком!') : t.why === 'left' && !this.solo ? h('b', {}, 'Друг уходит из игры') : null, h('small', {}, this.solo ? run.text : this.games.prize), h('div', { class: 'plate-btns' }, btn('Ещё раз', () => this.again()), btn('Правила', () => this.pick('rules'), 'gray')));
     this.card.replaceChildren(...(kids.flat().filter(Boolean) as Node[])); this.card.hidden = false; this.card.className = 'plate ' + st;
@@ -280,31 +294,32 @@ export class Serpentine extends Desk<SnakeTable> {
     }
     if (st === 'go' || st === 'count') { if (mods.length) return ['smile', turn([], 14000, s.time)]; return ['smile', pal ? run.play === 'one' ? 'Договоритесь, кто когда поворачивает: так ползти проще.' : 'Если кто-то уснёт, второй поест, и появится сердечко, которое его разбудит.' : touch ? 'За одно движение пальца можно повернуть несколько раз.' : 'Пробел ставит паузу.']; }
     const at = performance.now() - this.since;
-    if (pal) return ['smile', turn([run.play === 'one' ? `Змейка одна на двоих. ${me?.side === t.helm ? `Ты рулишь вверх и вниз, а ${pal.login} влево и вправо` : `Ты рулишь влево и вправо, а ${pal.login} вверх и вниз`}.${s.has('calm') ? '' : ` Сердечек ${s.lives + 1}.`}` : 'Счёт у вас общий. Если змейка друга уснёт, поешь, и появится сердечко. Оно её разбудит.'], 5000, at)];
+    if (pal) return ['smile', turn([run.play === 'one' ? `Змейка одна на двоих. ${me?.side === t.helm ? `Ты рулишь вверх и вниз, а ${pal.login} влево и вправо` : `Ты рулишь влево и вправо, а ${pal.login} вверх и вниз`}.${s.has('calm') ? '' : ` Сердечек ${s.lives + 1}.`}` : s.has('calm') ? 'Счёт у вас общий. Никто не уснёт: врезаться здесь не страшно.' : 'Счёт у вас общий. Если змейка друга уснёт, поешь, и появится сердечко. Оно её разбудит.'], 5000, at)];
     return ['smile', t.calls.length ? 'Зову! Пока ждём, можно поиграть.' : turn([touch ? 'Проведи пальцем в любую сторону. Рулить можно по всему экрану.' : 'Рули стрелками или буквами W, A, S, D.'], 5000, at)];
   }
   protected parting(): [string, string, () => void] { const st = this.look(); return ['Выйти', st === 'ready' || st === 'over' ? '' : 'Точно выйти?', () => this.games.quit()]; }
 
   // ------------------------------------------------------------ управление
   private wire() {
-    const { root } = this.e!; let id = -1, x = 0, y = 0, was = -1;
+    const { root } = this.e!, fingers = new Map<number, { x: number; y: number; was: number }>();          // рулить можно любым пальцем, даже если другой ещё лежит на экране
+    this.gone = !document.hasFocus();
     if (touch) { if (!history.state?.snake) history.pushState({ snake: 1 }, ''); addEventListener('popstate', this.goback); }
     this.e!.quit.addEventListener('click', () => { const st = this.look(); if (st === 'go' || st === 'count') this.toggle(); });          // пока переспрашиваем, змейка ждёт
     root.addEventListener('click', q => { if (q.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });          // после щелчка по кнопке пробел снова ставит паузу, а не нажимает её ещё раз
-    addEventListener('keydown', this.press, true); addEventListener('blur', this.away); addEventListener('pagehide', this.store); document.addEventListener('visibilitychange', this.away);
-    root.addEventListener('pointerdown', q => { if (id >= 0 && q.pointerId !== id && q.isPrimary === false || (q.target as Element).closest('input, label, .invite')) return; id = q.pointerId; x = q.clientX; y = q.clientY; was = -1; });
+    addEventListener('keydown', this.press, true); addEventListener('blur', this.away); addEventListener('focus', this.near); addEventListener('pagehide', this.store); document.addEventListener('visibilitychange', this.away);
+    root.addEventListener('pointerdown', q => { this.near(); if (!(q.target as Element).closest('input, label, .invite')) fingers.set(q.pointerId, { x: q.clientX, y: q.clientY, was: -1 }); });
     root.addEventListener('pointermove', q => {
-      if (q.pointerId !== id) return; if (q.pointerType === 'mouse' && !q.buttons) { id = -1; return; }          // кнопку мыши отпустили за краем окна
-      const dx = q.clientX - x, dy = q.clientY - y, a = Math.abs(dx), b = Math.abs(dy); if (Math.max(a, b) < 18) return;
-      x = q.clientX; y = q.clientY; if (Math.max(a, b) < Math.min(a, b) * 1.15) return;          // ровно наискосок: непонятно, куда
-      const d: Dir = a > b ? dx > 0 ? 1 : 3 : dy > 0 ? 2 : 0; if (d === was) return; was = d;          // палец всё ещё ведут туда же: это один поворот
-      try { root.setPointerCapture(id); } catch { /* палец уже подняли */ }                      // движение могли начать с кнопки: теперь она не нажмётся
+      const f = fingers.get(q.pointerId); if (!f) return; if (q.pointerType === 'mouse' && !q.buttons) { fingers.delete(q.pointerId); return; }          // кнопку мыши отпустили за краем окна
+      const dx = q.clientX - f.x, dy = q.clientY - f.y, a = Math.abs(dx), b = Math.abs(dy); if (Math.max(a, b) < 18) return;
+      f.x = q.clientX; f.y = q.clientY; if (Math.max(a, b) < Math.min(a, b) * 1.15) return;          // ровно наискосок: непонятно, куда
+      const d: Dir = a > b ? dx > 0 ? 1 : 3 : dy > 0 ? 2 : 0; if (d === f.was) return; f.was = d;          // палец всё ещё ведут туда же: это один поворот
+      try { root.setPointerCapture(q.pointerId); } catch { /* палец уже подняли */ }                      // движение могли начать с кнопки: теперь она не нажмётся
       this.steer(d, q.timeStamp);
     });
-    for (const n of ['pointerup', 'pointercancel'] as const) root.addEventListener(n, q => { if (q.pointerId === id) id = -1; });
+    for (const n of ['pointerup', 'pointercancel'] as const) root.addEventListener(n, q => { fingers.delete(q.pointerId); });
   }
   private press = (q: KeyboardEvent) => {
-    const el = q.target as HTMLElement | null, d = KEYS[q.code], st = this.look();
+    const el = q.target as HTMLElement | null, d = KEYS[q.code], st = this.look(); this.near();
     if (!this.e || this.app.keeper.status === 'taken' || q.ctrlKey || q.metaKey || q.altKey || el instanceof HTMLInputElement && el.type !== 'checkbox') return;
     if (d !== undefined) { if (this.picking) return; q.preventDefault(); q.stopPropagation(); if (!q.repeat) this.steer(d, q.timeStamp); return; }
     if (this.picking || !['Space', 'KeyP', 'Enter'].includes(q.code) || q.code !== 'KeyP' && el?.closest?.('button')) return;
@@ -348,6 +363,7 @@ export class Serpentine extends Desk<SnakeTable> {
     for (let from = performance.now(); same(); from = performance.now()) {
       const r = await post('game', { lease: this.app.keeper.lease, act: 'turn', round: this.t?.round, e, n: t[0], d: t[2], upto: this.upto(t) }, 2000).catch(() => null);
       if (!same()) return;
+      if (r?.taken) { this.mail = this.mail.filter(q => q !== t); return; }          // ферму открыли на другом устройстве: играют уже там
       if (typeof r?.step !== 'number') { await wait(250); continue; }          // не дошло или потерялся ответ: повторяем то же самое, второй раз сервер его не запишет
       this.mail = this.mail.filter(q => q !== t); this.sample(r.now, from); mine.at = performance.now(); if (r.step === t[0]) return;
       if (r.step) mine.t = [r.step, t[1], t[2]]; else this.fly = this.fly.filter(q => q !== mine);
@@ -358,13 +374,13 @@ export class Serpentine extends Desk<SnakeTable> {
   hear(round: number, text: string) { const { run, t } = this, turn = read(text); if (!run || !t || !turn || run.play === 'solo' || t.round !== round) return; this.heard = performance.now(); run.race.add(turn); }
   /** Который час у сервера: верим самому быстрому из последних ответов. */
   private sample(now: number, from: number) { const at = performance.now(), rtt = at - from; this.heard = at; this.times.push({ rtt, t: now + rtt / 2000 - at / 1000 }); if (this.times.length > 8) this.times.shift(); this.goal = this.times.reduce((a, b) => b.rtt < a.rtt ? b : a).t; if (this.beats < 3) this.skew = this.goal; }
-  /** Говорим серверу, до какого шага всё прислали, и заодно сверяем часы и поле. Не сошлось дважды подряд: берём его журнал. */
+  /** Говорим серверу, до какого шага всё прислали, и заодно сверяем часы и поле. Не сошлось дважды подряд: берём его журнал. Или игра там уже на паузе, а мы об этом не слышали. */
   private async beat() {
     const { run } = this, from = performance.now(); this.beating = true; this.beatAt = from; this.beats++;
     try {
       const r = await post('game', { lease: this.app.keeper.lease, act: 'beat', round: this.t?.round, e: this.t?.e, upto: this.upto() }, 2000); if (run !== this.run || typeof r.now !== 'number') return;
-      this.sample(r.now, from); const mine = r.step ? run!.race.mark(r.step) : undefined;
-      if (mine === undefined || mine === r.mark) this.odd = 0; else if (++this.odd > 1) { this.odd = 0; this.fly = []; this.games.act('sync', {}, true); }
+      this.sample(r.now, from); const { t } = this, mine = r.step ? run!.race.mark(r.step) : undefined;
+      if ((!t || r.at === pulse(t)) && (mine === undefined || mine === r.mark)) this.odd = 0; else if (++this.odd > 1) { this.odd = 0; this.fly = this.fly.filter(q => this.mail.includes(q.t)); this.games.act('sync', {}, true); }          // мои повороты, на которые ещё нет ответа, остаются
     } catch { /* следующий будет вот-вот */ } finally { this.beating = false; }
   }
 
@@ -376,12 +392,13 @@ export class Serpentine extends Desk<SnakeTable> {
     for (const e of s.ev) {
       const key = `${e.t}${e.side ?? ''}${e.at}`, was = this.told.get(key); if (was !== undefined && Math.abs(was - s.n) < 5) continue;
       if (this.told.size > 300) this.told.clear(); this.told.set(key, s.n);
-      const mine = !e.side || e.side === side || run.play === 'one', doubt = !solo && (!mine || run.play === 'one' && (e.t === 'crash' || e.t === 'life' || e.t === 'sleep') || e.t === 'crash' && ( e.why === 'pal' || e.why === 'mirror'));
+      const mine = !e.side || e.side === side || run.play === 'one', doubt = !solo && (!mine || run.play === 'one' && (e.t === 'crash' || e.t === 'life' || e.t === 'sleep') || e.t === 'crash' && (e.why === 'pal' || e.why === 'mirror'));
       if (e.t === 'crash' || (e.t === 'sleep' || e.t === 'life') && !doubt) this.painter.event(e.t === 'crash' ? { ...e, t: 'stop' } : e, s.ev, s, now);
       if (mine && (e.t === 'flip' || e.t === 'eat' && s.has('twin'))) this.queue = [];          // нажимали для прежней головы
       this.later.push({ at: now + (doubt ? DOUBT : e.t === 'crash' || e.t === 'sleep' || e.t === 'life' ? MERCY : e.t === 'eat' ? s.pace * .4 : 0), n: s.n, e, all: s.ev });
     }
     const w = this.worm; if (w && !w.out && !s.ev.some(e => e.t === 'crash' && e.side === w.side)) this.course = w.dir;
+    if (again && s.n < this.seen) return;          // пересчитали прошлое из-за поворота друга: рулим только с того шага, где змейка сейчас
     const reel = !!w && s.reels(w); if (reel !== this.reel) { this.reel = reel; this.queue = []; }          // руль поменялся: нажатое раньше сработало бы наоборот
     this.pump();
   };

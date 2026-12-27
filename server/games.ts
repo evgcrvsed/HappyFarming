@@ -4,7 +4,7 @@ import { isLevel, type Level } from '../shared/duel.ts';
 import { begin, isDuel, revive, settle, type DuelTable, type Party } from '../shared/duels.ts';
 import { cleanSay } from '../shared/live.ts';
 import { Field, isSize, type MinesTable } from '../shared/mines.ts';
-import { cleanRules, codeOf, fee, HUES, type Dir } from '../shared/snake.ts';
+import { cleanRules, codeOf, fee, HUES, pulse, type Dir } from '../shared/snake.ts';
 import { across, took, type Call, type Game, type Mate, type Result, type Seat, type Side, type Table } from '../shared/table.ts';
 import { isGrid } from '../shared/xo.ts';
 import type { Who } from './auth.ts';
@@ -15,8 +15,8 @@ import { Crawl, type CrawlDump } from './snake.ts';
 
 /** Сколько секунд ждём ответа на приглашение. */
 const ASK = 60;
-/** Сколько секунд место за столом ждёт того, у кого пропала связь. Партию, где ходят по очереди, и начатую змейку можно отложить на три дня, и доигранную без друга партию он тоже должен увидеть. А доигранную с Иваном беречь незачем. */
-const patience = ({ match: m, crawl: c }: { match: Party | null; crawl?: Pick<Crawl, 'phase'> | null }) => m && !(m.ivan && m.phase === 'over') || c?.phase === 'play' ? 3 * 86400 : 300;
+/** Сколько секунд место за столом ждёт того, у кого пропала связь. Партию, где ходят по очереди, и начатую змейку можно отложить на три дня, и доигранную без друга партию он тоже должен увидеть. А доигранную с Иваном беречь незачем. Одиночную змейку ведёт страница, и начата ли она, сервер не знает: её стол тоже ждёт долго. */
+const patience = ({ match: m, crawl: c, sits }: { match: Party | null; crawl?: Pick<Crawl, 'phase'> | null; sits: Sit[] }) => m && !(m.ivan && m.phase === 'over') || c && (c.phase === 'play' || sits.length < 2) ? 3 * 86400 : 300;
 /** gone - когда пропала связь, 0 - игрок здесь. card - каким его видели последний раз. skin - цвет змейки, shut - окно со змейкой у него закрыто. */
 interface Sit { id: number; side: Seat['side']; card: Card; dug: number; prize: number; gone: number; skin?: number; shut?: boolean }
 /** Приглашение: кто позвал, сколько его ждать и кто будет ходить первым. */
@@ -43,7 +43,7 @@ function table(r: Room): Table {
     const { match: m, tally } = r, { white, phase, winner, ivan, ask, t0, t1 } = m, all = { ...base, moves: m.moves.join(' '), white, phase, winner, ivan, t0, t1, tally, ...(ask ? { ask } : {}) };
     return { ...all, game: m.game, end: m.end, ...(m.game === 'xo' ? { size: m.size } : {}) } as DuelTable;
   }
-  if (r.crawl) { const { rules, seed, helm, phase, ready, score, stop, why, cut, t0, t1, race, e } = r.crawl; return { ...base, game: 'snake', e, rules, seed, helm, phase, ready: ready.join(''), log: race.text, score, t0, t1, ...(stop === undefined ? {} : { stop, ...(cut ? { cut } : {}) }), ...(why ? { why } : {}) }; }
+  if (r.crawl) { const { rules, seed, helm, phase, ready, score, stop, why, cut, away, t0, t1, race, e } = r.crawl; return { ...base, game: 'snake', e, rules, seed, helm, phase, ready: ready.join(''), log: race.text, score, t0, t1, ...(stop === undefined ? {} : { stop, ...(cut ? { cut } : {}), ...(away ? { away } : {}) }), ...(why ? { why } : {}) }; }
   const f = r.field!, { size, left, hearts, phase, t0, t1 } = f;
   return { ...base, game: 'mines', size, cells: f.view(), left, hearts, phase, t0, t1, ...(r.last ? { last: r.last } : {}) };
 }
@@ -78,7 +78,7 @@ function done(r: Room) {
 /** Цвет змейки, который выбрал игрок. */
 const hue = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < HUES ? v : undefined;
 /** Змейка встала на паузу. Если за миг до этого все уже врезались, она закончилась. */
-function rest(r: Room | undefined, why: string, cut = false) { if (r?.crawl) try { if (r.crawl.pause(now(), why, cut)) { if (r.crawl.phase === 'over') done(r); changed(r); } } catch (e) { broken(r, e); } }
+function rest(r: Room | undefined, why: string, cut = false, away = false) { if (r?.crawl) try { if (r.crawl.pause(now(), why, cut, away)) { if (r.crawl.phase === 'over') done(r); changed(r); } } catch (e) { broken(r, e); } }
 /** Правила споткнулись о какую-то странную игру. Она закончена, съеденное засчитано, а остальные столы и сервер живут дальше. */
 function broken(r: Room, e: unknown) { const c = r.crawl!; console.error('змейка сломалась:', JSON.stringify(c), e); c.scrap(); done(r); changed(r); }
 function sit(id: number, l: Live, r: Room, skin?: number) {
@@ -93,6 +93,7 @@ function deal(r: Room, side: Side, b: Record<string, unknown>) {
   r.round++; r.last = undefined; for (const s of r.sits) s.dug = s.prize = 0;
   const ivan: Level = r.sits.length > 1 ? 0 : isLevel(b.ivan) ? b.ivan : was?.ivan ?? 0;
   if (game !== old || !ivan !== !was?.ivan) r.tally = { a: 0, b: 0 };
+  if (game !== 'snake') for (const s of r.sits) s.shut = false;                    // окно закрывали со змейкой, а здесь другая игра
   if (game === 'mines') { r.field = new Field(isSize(b.size) ? b.size : r.field?.size ?? 's'); r.match = r.crawl = null; return; }
   if (game === 'snake') { r.crawl = new Crawl(cleanRules(b.rules ?? r.crawl?.rules), r.crawl ? r.crawl.phase === 'over' ? across(r.crawl.helm) : r.crawl.helm : Math.random() < .5 ? 'a' : 'b'); r.field = r.match = null; return; }
   const white = b.color === 'w' ? side : b.color === 'b' ? across(side) : was && b.color === undefined ? next(was) : Math.random() < .5 ? 'a' : 'b';
@@ -120,7 +121,7 @@ function brisk(id: number, t: number) { const p = pace.get(id) ?? { n: 40, t }; 
 const rang = new Map<string, number>();
 
 /** no - почему не вышло. Стол приходит и тогда: пока игрок ждал ответа, на нём могло что-то измениться. */
-export type Played = { table: Table | null; no?: string } | { taken: true } | { step: number; now: number; mark?: string } | Record<string, never>;
+export type Played = { table: Table | null; no?: string } | { taken: true } | { step: number; now: number; mark?: string; at?: string } | Record<string, never>;
 /** Всё, что игрок делает в мини-играх: сесть за стол, позвать, ответить, походить, сказать, уйти. */
 export async function play(who: Who, b: Record<string, unknown>): Promise<Played> {
   const l = await known(who, b.lease), { id } = who, t = now();
@@ -128,7 +129,10 @@ export async function play(who: Who, b: Record<string, unknown>): Promise<Played
   const no = (text: string) => ({ no: text, table: at.has(id) ? table(at.get(id)!) : null }), room = typeof b.room === 'string' ? rooms.get(b.room) : undefined;
   if (!brisk(id, t) && b.act !== 'quit') return b.act === 'at' ? {} : no('Слишком быстро. Подожди немного');
   const r = at.get(id), me = r?.sits.find(s => s.id === id), f = r?.field, c = r?.crawl, m = r?.match, i = Number.isInteger(b.i) ? b.i as number : -1;
-  if (me && c) { me.skin = hue(b.skin) ?? me.skin; if (me.shut && /^(beat|turn|ready|resume|again)$/.test(String(b.act))) { me.shut = false; changed(r!); } }
+  if (me && c) {          // цвет сменил или вернулся к игре: об этом узнают оба
+    const skin = hue(b.skin) ?? me.skin, back = me.shut && /^(beat|turn|ready|resume|again)$/.test(String(b.act)); if (back) me.shut = false;
+    if (back || skin !== me.skin) { me.skin = skin; changed(r!); }
+  }
   const others = (d: unknown) => { for (const s of r?.sits ?? []) if (s.id !== id) tell(s.id, d); };
   switch (b.act) {
     case 'open': open(id, l, b); break;
@@ -168,9 +172,9 @@ export async function play(who: Who, b: Record<string, unknown>): Promise<Played
     } break;
     // Змейка: на какой шаг записан поворот. Ответ короткий, весь стол ради него не шлём
     case 'turn': { const step = me && c && b.round === r!.round && b.e === c.e && Number.isInteger(b.n) && (b.d === 0 || b.d === 1 || b.d === 2 || b.d === 3) ? c.turn(me.side, b.n as number, b.d as Dir, t) : 0; if (step) { others({ turn: [r!.round, `${step}${me!.side}${b.d}`] }); c!.hear(me!.side, b.upto, t); } return { step, now: t }; }
-    // Несколько раз в секунду страница говорит, до какого шага (upto) прислала все повороты. В ответ - время, последний решённый шаг и отпечаток игры на нём, чтобы сверить часы и поле
-    case 'beat': if (me && c && b.round === r!.round && b.e === c.e) c.hear(me.side, b.upto, t); return { step: c?.going ? c.race.now.n : 0, now: t, mark: c?.race.now.mark };
-    case 'pause': if (me && c && b.shut === true && !me.shut && c.phase !== 'over') { me.shut = true; c.ready = c.ready.filter(s => s !== me.side); changed(r!); } if (me) rest(r, l.card.login); break;
+    // Несколько раз в секунду страница говорит, до какого шага (upto) прислала все повороты. В ответ - время, последний решённый шаг и отпечаток игры на нём, чтобы сверить часы и поле. at - идёт ли игра: известие о паузе могло застрять в пути
+    case 'beat': if (me && c && b.round === r!.round && b.e === c.e) c.hear(me.side, b.upto, t); return { step: c?.going ? c.race.now.n : 0, now: t, mark: c?.race.now.mark, at: c ? pulse({ round: r!.round, e: c.e, phase: c.phase, stop: c.stop }) : '' };
+    case 'pause': if (me && c && b.shut === true && !me.shut && c.phase !== 'over') { me.shut = true; c.ready = c.ready.filter(s => s !== me.side); changed(r!); } if (me) rest(r, l.card.login, false, b.away === true); break;
     case 'resume': {
       if (!me || c?.phase !== 'play') break;
       const pal = r!.sits.find(s => s !== me); if (pal && !here(pal)) { tell(pal.id, { wait: l.card.login }); return no(`${pal.card.login} ещё не здесь. Подожди немного`); }

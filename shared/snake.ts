@@ -139,7 +139,7 @@ export class Snake {
   /** Отражение клетки. */
   flip(c: number) { return this.size - 1 - c; }
   dist(a: number, b: number) { const { w, h } = this, x = Math.abs(a % w - b % w), y = Math.abs(Math.floor(a / w) - Math.floor(b / w)); return this.on.open ? Math.min(x, w - x) + Math.min(y, h - y) : x + y; }
-  /** Камень ещё падает. */
+  /** Камень ещё падает, а шкурка ещё мягкая. */
   falling(c: number) { return this.fresh.some(q => q[0] === c && this.n < q[1]); }
   /** За сколько шагов предупреждаем о калитке и о прыжке жабы: на глаз это всегда одно и то же время, даже когда змейка разогналась. */
   get warn() { return Math.ceil(700 / this.pace); }
@@ -147,12 +147,12 @@ export class Snake {
   hole(c: number) { return !!this.on.cheese && (c % this.w + Math.floor(c / this.w)) % 2 === 1; }
   /** Твёрдая ли i-я клетка змейки: там может быть дырка, а часть хвоста могла остаться в другом мире. */
   firm(w: Worm, i: number) { return !this.hole(w.cells[i]) && !(this.on.worlds && w.realm[i] !== this.world); }
-  /** Стрелка, с которой голова уйдёт только туда, куда та показывает. Навстречу стрелке ползти можно. */
-  led(w: Worm): number { const a = !w.hold && w.warp < 0 && this.on.arrows ? this.arrows.find(([c]) => c === w.cells[0]) : undefined; return a && a[1] !== back(w.dirs[0]) && !this.walled(this.go(a[0], a[1]), w) ? a[1] : -1; }
+  /** Стрелка, с которой голова уйдёт только туда, куда та показывает. Навстречу стрелке ползти можно, а если там ящик и его не сдвинуть, то и свернуть. */
+  led(w: Worm): number { const a = !w.hold && !w.strain && w.warp < 0 && this.on.arrows ? this.arrows.find(([c]) => c === w.cells[0]) : undefined; return a && a[1] !== back(w.dirs[0]) && !this.walled(this.go(a[0], a[1]), w) ? a[1] : -1; }
   /** Занята ли клетка так, что голова о неё разобьётся. */
   private walled(q: number, w: Worm): boolean {
     const { on } = this;
-    return q < 0 || this.shut.includes(q) || this.toads.some(t => t.at === q) || this.stones.includes(q) && !this.falling(q) || this.skins.some(s => s.includes(q))
+    return q < 0 || this.shut.includes(q) || this.toads.some(t => t.at === q) || (this.stones.includes(q) || this.skins.some(s => s.includes(q))) && !this.falling(q)
       || !this.hole(q) && this.live.some(v => (v === w || !on.pals && !v.safe) && v.cells.some((c, i) => (c === q || on.mirror && v === w && this.flip(c) === q) && (i < v.cells.length - 1 || v.grow > 0 || v.hold > 0) && !(on.worlds && v.realm[i] !== this.world)));
   }
 
@@ -176,8 +176,8 @@ export class Snake {
     for (let c = line.pop(); c !== undefined; c = line.pop()) { if (!ok[c]) continue; ok[c] = false; for (let d = 0; d < 4; d++) { const q = this.go(c, d); if (q >= 0 && ok[q] && --ways[q] < 2) line.push(q); } }
     return ok;
   }
-  /** Не ближе k клеток от каждой головы. */
-  private far(c: number, k: number) { return this.live.every(w => this.dist(c, w.cells[0]) >= k); }
+  /** Не ближе k клеток от каждой головы. И от того места, где она окажется через шаг: у выхода из норки, а у перевёртыша там, где сейчас хвост. */
+  private far(c: number, k: number) { return this.live.every(w => this.dist(c, w.cells[0]) >= k && (w.warp < 0 || this.dist(c, w.warp) >= k) && (!w.flip || this.dist(c, w.cells[w.cells.length - 1]) >= k)); }
   /** Случайная свободная клетка, которая подходит. -1 - такой нет. В самой середине поля голова встречает своё отражение, поэтому там ничего не кладём. */
   private pick(ok: (c: number, g: Uint8Array) => boolean, g = this.plan()): number {          // у каждой клетки свой жребий: если поле чуть другое, потому что поворот друга опоздал, выпадет почти всегда та же клетка
     const k = this.roll(2 ** 30); let best = -1, low = Infinity;
@@ -199,10 +199,12 @@ export class Snake {
   }
 
   // ------------------------------------------------------------ что появляется
-  private stone() { const c = this.stones.length < this.size * .12 ? this.pick((c, g) => this.roomy(c, g) && this.far(c, 4)) : -1; if (c >= 0) { this.stones.push(c); this.fresh = [...this.fresh.filter(q => q[1] > this.n), [c, this.n + Math.ceil(700 / this.pace)]]; this.ev.push({ t: 'stone', at: c }); } }
+  private stone() { const c = this.stones.length < this.size * .12 ? this.pick((c, g) => this.roomy(c, g) && this.far(c, 4)) : -1; if (c >= 0) { this.stones.push(c); this.soften([c]); this.ev.push({ t: 'stone', at: c }); } }
+  /** Только что появившееся твёрдое ещё 700 миллисекунд мягкое: от того, что возникло перед самым носом, не увернуться. */
+  private soften(cells: number[]) { const till = this.n + this.warn; this.fresh = [...this.fresh.filter(q => q[1] > this.n), ...cells.map((c): [number, number] => [c, till])]; }
   private point() {
     if (this.arrows.length >= PLOTS[this.rules.size].arrows[1]) return;
-    const ways = (c: number, g: Uint8Array) => [0, 1, 2, 3].filter(d => { const q = this.go(c, d); return q >= 0 && !(g[q] & ~BODY); }), g = this.plan(), c = this.pick(c => this.far(c, 3) && !this.ring(c).some(q => this.arrows.some(a => a[0] === q)) && ways(c, g).length > 0, g);
+    const ways = (c: number, g: Uint8Array) => [0, 1, 2, 3].filter(d => { const q = this.go(c, d); return q >= 0 && !(g[q] & ~BODY) && !(this.on.mirror && this.flip(q) === q); }), g = this.plan(), c = this.pick(c => this.far(c, 3) && !this.ring(c).some(q => this.arrows.some(a => a[0] === q)) && ways(c, g).length > 0, g);
     if (c >= 0) { const w = ways(c, g); this.arrows.push([c, w[this.roll(w.length)]]); }
   }
   /** Калитка: прямой кусок ограды внутри поля. */
@@ -220,23 +222,27 @@ export class Snake {
   }
   /** Кладёт плод на клетку. */
   private lay(at: number, more: Partial<Fruit> = {}): Fruit { const f: Fruit = { id: ++this.ids, at, mate: 0, lock: false, guard: 0, mat: -1, fly: this.roll(4), from: at, since: -99, ...more }; this.fruits.push(f); return f; }
-  /** Ищет место новому плоду. Если строгих условий не выполнить, соглашается на любое свободное. */
-  private seed(plain = false): Fruit | null {
+  /** Ищет место новому плоду. Если строгих условий не выполнить, соглашается на любое свободное. plain - без затей, hard - но его потом запрут, поэтому подальше от голов. */
+  private seed(plain = false, hard = false): Fruit | null {
     const { on } = this, core = this.core(), g = this.plan(), round = (c: number, bad: number) => [0, 1, 2, 3].every(d => { const q = this.go(c, d); return q >= 0 && !(g[q] & bad); }), fair = (c: number) => core[c] && !(on.mirror && this.flip(c) === c) && (!on.portal || round(c, HARD));
     const kinds = plain ? [] : ['key', 'boxes', 'shield'].filter(k => on[k]), kind = kinds[kinds.length > 1 ? this.roll(kinds.length) : 0];          // каждому плоду что-то одно: замок, ящик или плетень
     if (kind === 'key' || kind === 'boxes') {
-      const box = kind === 'boxes'; let c = this.pick(c => fair(c) && this.roomy(c, g) && this.far(c, 4) && (!box || round(c, HARD | GATES)), g);
-      if (c < 0 && !box) c = this.pick(c => fair(c) && this.far(c, 4) && this.snug(c, g), g);
+      const box = kind === 'boxes'; let c = this.apart(c => fair(c) && this.roomy(c, g) && (!box || round(c, HARD | GATES)), g);
+      if (c < 0 && !box) c = this.apart(c => fair(c) && this.snug(c, g), g);
       if (c >= 0 && box) { const mat = this.rug(c, g); if (mat >= 0) return this.lay(c, { mat }); }
       if (c >= 0 && !box) return this.lay(c, { lock: true });
     }
-    let c = on.shield && !plain ? this.pick(c => fair(c) && this.far(c, 4), g) : -1;
+    let c = on.shield && !plain ? this.apart(fair, g) : -1;
     if (c >= 0) return this.lay(c, { guard: this.hedge(c, g) });
-    c = this.pick(c => fair(c) && this.far(c, 2), g); if (c < 0) c = this.pick(fair, g); if (c < 0) c = this.pick(c => !(on.mirror && this.flip(c) === c), g);
+    if (hard) c = this.apart(fair, g);
+    if (c < 0) c = this.pick(c => fair(c) && this.far(c, 2), g);
+    if (c < 0) c = this.pick(fair, g); if (c < 0) c = this.pick(c => !(on.mirror && this.flip(c) === c), g);
     return c < 0 ? null : this.lay(c);
   }
+  /** Место для твёрдого плода: до него от каждой головы больше полусекунды пути, даже когда змейка разогналась, иначе не увернуться. На тесном поле хотя бы четыре клетки. */
+  private apart(ok: (c: number) => boolean, g: Uint8Array): number { let c = -1; for (let k = Math.max(4, Math.ceil(560 / this.pace)); k > 3 && c < 0; k--) c = this.pick(c => this.far(c, k) && ok(c), g); return c; }
   /** Второй плод у норок: оба исчезнут разом. */
-  private pair(f: Fruit) { const q = this.seed(true); if (q) { q.lock = f.lock; q.mate = f.id; f.mate = q.id; } }
+  private pair(f: Fruit) { const q = this.seed(true, f.lock); if (q) { q.lock = f.lock && this.far(q.at, 4); q.mate = f.id; f.mate = q.id; } }          // запертый плод твёрдый: перед самым носом ему не место
   /** Сколько толчков нужно ящику, чтобы попасть на каждую клетку. Стенки и камни мешают и ящику, и тому, кто толкает. goal - дальше этой клетки не ищем. */
   private pushes(from: number, g: Uint8Array, goal = -1): number[] {
     const far = Array(this.size).fill(-1) as number[], line = [from], shut = (c: number) => c < 0 || !!(g[c] & (HARD | GATES)); far[from] = 0;
@@ -320,8 +326,8 @@ export class Snake {
     if (led >= 0) { w.dir = led; this.ev.push({ t: 'arrow', side: w.side, at: w.cells[0], to: led }); if (list.length) { w.wish = list[list.length - 1]; w.hope = wait; } return; }
     if (list.some(d => this.balks(w, d)) && !list.some(d => d % 2 !== w.dirs[0] % 2)) { w.flip = true; return; }
     if (this.play === 'one' && !w.hold) {          // рулят двое, и нажатия приходят в любом порядке: берём то, что поперёк хода, а второе немного ждёт
-      const i = list.findIndex(d => d % 2 !== w.dirs[0] % 2), rest = i < 0 ? list : list.filter(d => d % 2 !== list[i] % 2);
-      if (i >= 0) w.dir = list[i];
+      const i = list.findIndex(d => d % 2 !== w.dirs[0] % 2 || d === w.dirs[0] && d !== w.dir), rest = i < 0 ? list : list.filter(d => d % 2 !== list[i] % 2);
+      if (i >= 0) w.dir = list[i];          // второе условие: свернула, упёрлась и стоит, а прямо свободно
       if (rest.length) { w.hope = mine.length ? wait : w.hope - 1; if (w.hope > 0) w.wish = rest[rest.length - 1]; }
       return;
     }
@@ -340,12 +346,12 @@ export class Snake {
     }
     this.ev.push({ t: 'flip', side: w.side, at: w.cells[0], to: w.cells[n - 1] });
   }
-  /** Старая шкурка каменеет, а змейка снова короткая. */
+  /** Старая шкурка каменеет, а змейка снова короткая. Твёрдой шкурка становится не сразу: сквозь неё как раз мог ползти друг. */
   private shedding(w: Worm) {
     w.shed = false; if (w.cells.length < 4) return;
-    const busy = new Set([...this.skins.flat(), ...this.live.flatMap(q => q === w ? w.cells.slice(0, 2) : q.cells)]), skin = [...new Set(w.cells.filter((c, i) => i > 1 && !this.hole(c) && !busy.has(c)))];
+    const busy = new Set([...this.stones, ...this.skins.flat(), ...this.live.flatMap(q => q === w ? w.cells.slice(0, 2) : q.cells)]), skin = [...new Set(w.cells.filter((c, i) => i > 1 && !this.hole(c) && !busy.has(c)))];
     w.cells.length = w.dirs.length = w.realm.length = 2; w.grow = PLOTS[this.rules.size].len - 2;
-    this.skins.push(skin); while (this.skins.length > 1 && this.stones.length + this.skins.flat().length > this.size / 4) this.skins.shift();          // когда твёрдого уже четверть поля, рассыпается самая старая
+    this.skins.push(skin); this.soften(skin); while (this.skins.length > 1 && this.stones.length + this.skins.flat().length > this.size / 4) this.skins.shift();          // когда твёрдого уже четверть поля, рассыпается самая старая
     const hard = new Set(skin); this.arrows = this.arrows.filter(([c, d]) => !hard.has(c) && !hard.has(this.go(c, d)));
     this.crumble(w); this.rebox();
     const core = this.core(); for (const f of [...this.fruits]) if (f.mat < 0 && !core[f.at] && this.fruits.includes(f)) this.take(f);          // что осталось в тупике, появится в другом месте
@@ -457,7 +463,7 @@ export class Snake {
   private hit(w: Worm, to: number, after: Map<Worm, number[]>): Crash | '' {
     const { on } = this;
     if (to < 0) return 'edge';
-    if (this.stones.includes(to) && !this.falling(to) || this.skins.some(s => s.includes(to))) return 'stone';
+    if ((this.stones.includes(to) || this.skins.some(s => s.includes(to))) && !this.falling(to)) return 'stone';
     if (this.shut.includes(to)) return 'gate';
     if (this.toads.some(t => t.at === to)) return 'toad';
     const f = w.warp >= 0 ? undefined : this.fruits.find(f => f.at === to);
@@ -466,10 +472,10 @@ export class Snake {
     if (f && f.mat >= 0) { const q = this.go(to, w.dir); if (q < 0 || this.shut.includes(q) || this.plan()[q] & HARD || this.fruits.some(p => p.at === q && (p.lock || p.mat >= 0)) || this.toads.some(t => t.at === q) || [...after.values()].some(b => b.includes(q))) return 'crate'; }
     if (this.hole(to) || this.melting(w.side)) return '';          // сквозь дырку пролезет и хвост друга, и отражение
     for (const [v, cells] of after) {
-      const own = v === w; if (!own && (on.pals || v.safe)) continue;
-      for (let i = own ? 0 : Math.ceil(280 / this.pace); i < cells.length; i++) {          // голова и шея друга не в счёт: он повернул только что, и на моём экране их здесь ещё не было
+      const own = v === w, rest = cells === v.cells, soft = own ? 0 : Math.ceil(280 / this.pace); if (!own && (on.pals || v.safe)) continue;
+      for (let i = soft; i < cells.length - (rest ? soft : 0); i++) {          // голова и шея друга не в счёт: он повернул только что, и на моём экране их здесь ещё не было. Перевернулся - значит, и хвост: только что там была голова
         const c = cells[i], ghost = on.mirror && own && this.flip(c) === to && this.n - w.leap > Math.ceil(450 / this.pace); if (c !== to && !ghost) continue;          // твёрдое только своё отражение: на поле их два, и чужое сбивало бы с толку
-        const k = v.hold ? i : i - 1; if (on.worlds && k >= 0 && v.realm[k] !== this.world) continue;
+        const k = rest ? i : i - 1; if (on.worlds && k >= 0 && v.realm[k] !== this.world) continue;
         if (c === to && !(own && !i)) return own ? 'self' : 'pal';
         if (ghost) return 'mirror';
       }
@@ -482,7 +488,7 @@ export class Snake {
     if (this.keys.includes(at)) { this.keys = this.keys.filter(c => c !== at); for (const f of this.fruits) f.lock = false; this.ev.push({ t: 'key', side, at }); }
     if (this.shrooms.includes(at)) { this.shrooms = this.shrooms.filter(c => c !== at); w.dizzy = this.steps(5000) + (this.reels(w) ? 0 : this.steps(300)); this.ev.push({ t: 'dizzy', side, at }); }
     if (this.gold === at) { this.gold = -1; this.score += 3; w.grow += grow; this.ev.push({ t: 'bonus', side, at }); }
-    if (this.mouse?.at === at) { Object.assign(this.mouse, { at: -1, from: -1, rest: NAP + 10 }); this.score++; this.ev.push({ t: 'mouse', side, at }); }
+    if (this.mouse?.at === at) { Object.assign(this.mouse, { at: -1, from: -1, rest: NAP + 10 }); this.score++; w.grow += grow; this.ev.push({ t: 'mouse', side, at }); }          // без роста можно было бы ловить одних мышей и остаться короткой
     if (this.heart === at) { this.heart = -1; this.ev.push({ t: 'wake', side, at }); for (const q of this.worms) if (q.out) q.hold = -1; }
     const toad = this.toads.find(t => t.at === at), f = this.fruits.find(f => f.at === at && !f.lock && f.mat < 0);
     if (toad) { const to = this.pick(c => this.far(c, 3)); if (to >= 0) { Object.assign(toad, { at: to, from: at, since: this.n, to: -1, left: 24 }); this.ev.push({ t: 'hop', at, to }); } }
@@ -522,8 +528,10 @@ export class Snake {
   }
 }
 
-/** Стол со змейкой. log - повороты через пробел, helm - кто рулит вверх и вниз, ready - кто уже готов, stop - на какой миллисекунде игры стоит пауза. why - из-за кого пауза, или почему игра кончилась: left - друг ушёл, done - наигрались. cut - пауза из-за пропавшей связи. */
-export interface SnakeTable extends Base { game: 'snake'; e: number; rules: Rules; seed: number; helm: Side; phase: 'new' | 'play' | 'over'; ready: string; log: string; score: number; stop?: number; why?: string; cut?: boolean }
+/** Стол со змейкой. log - повороты через пробел, helm - кто рулит вверх и вниз, ready - кто уже готов, stop - на какой миллисекунде игры стоит пауза. why - из-за кого пауза, или почему игра кончилась: left - друг ушёл, done - наигрались. cut - пауза из-за пропавшей связи, away - из-за того, что игрок ушёл в другое окно. */
+export interface SnakeTable extends Base { game: 'snake'; e: number; rules: Rules; seed: number; helm: Side; phase: 'new' | 'play' | 'over'; ready: string; log: string; score: number; stop?: number; why?: string; cut?: boolean; away?: boolean }
+/** Идёт ли игра и который это заход: по этому слову страница узнаёт, что известие о паузе или о новой игре до неё не дошло. */
+export const pulse = (t: { round: number; e: number; phase: string; stop?: number }) => `${t.round}/${t.e}/${t.phase}/${t.stop ?? ''}`;
 /** Итог: code - имя набора правил, для рекорда. */
 export interface SnakeResult { game: 'snake'; score: number; gold: number; code: string }
 /** Сколько у змейки расцветок. */

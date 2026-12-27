@@ -173,7 +173,7 @@ export class Ui implements Face {
   private layout() {
     const w = innerWidth, hh = innerHeight, phone = Math.min(w, hh) < 540 || w < 860, c = document.body.classList;
     const was = c.contains('phone');
-    c.toggle('phone', phone); c.toggle('tall', phone && w < 640); c.toggle('tight', !phone && w < 1240);
+    c.toggle('phone', phone); c.toggle('tall', phone && w < (w > hh * 1.3 ? 540 : 640)); c.toggle('tight', !phone && w < 1240);
     (phone ? this.e.bottom : this.root).prepend(this.chat.heard);
     if (was !== phone) this.toolChanged();
   }

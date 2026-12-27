@@ -65,6 +65,10 @@ export class Games {
   get alive() { return !!this.table && this.desk.alive; }
   /** Змейка сейчас на экране. */
   get crawling() { return this.table?.game === 'snake' && this.snake.alive; }
+  /** Змейка вдвоём сейчас ползёт. */
+  get racing() { const t = this.table; return t?.game === 'snake' && !!this.pal && t.phase === 'play' && t.stop === undefined; }
+  /** Змейка вдвоём на экране и стоит: пауза или ещё не начата. Если вышло обновление, самое время открыть страницу заново: у сервера правила уже новые, а у нас прежние. */
+  get resting() { const t = this.table; return t?.game === 'snake' && this.snake.alive && !!this.pal && (t.phase === 'new' || t.phase === 'play' && t.stop !== undefined); }
   /** Ферму открыли на другом устройстве: змейка здесь ползти не должна. */
   still() { this.snake.stop(); }
   /** Какую игру смотрим, пока ни за один стол не сели. */
@@ -117,7 +121,7 @@ export class Games {
   hello(d?: { table: Table | null; calls: Call[]; results?: Result[] }) {
     if (!d) return;
     if (d.table && d.table.id === this.owed) this.part(true);                       // уходил, когда связи не было: сервер ещё держит за мной место
-    else if (!d.table && !this.pal && this.snake.busy()) { this.left = this.owed = ''; this.table = null; this.act('open', { game: 'snake', ...this.snake.wish }, true); }          // долго не было связи, и сервер забыл стол, а одиночная змейка живёт на странице
+    else if (!d.table && !this.pal && this.snake.busy()) { this.snake.stop(); this.left = this.owed = ''; this.table = null; this.act('open', { game: 'snake', ...this.snake.wish }, true); }          // долго не было связи, и сервер забыл стол, а одиночная змейка живёт на странице
     else { this.left = this.owed = ''; if (this.table && !d.table) this.tell('Игра закончилась'); this.put(d.table); }
     d.results?.forEach(w => this.pay(w));
     for (const id of this.calls.keys()) if (!d.calls.some(c => c.room === id)) this.drop(id);

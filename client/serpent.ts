@@ -227,7 +227,7 @@ export class Painter {
     for (const w of [...s.live, ...this.past.map(p => p.w)]) for (let j = 0; j + 1 < w.cells.length; j++) if (this.link(s, w, w.cells, j) === 2) for (const q of [w.cells[j], w.cells[j + 1]]) { const [x, y] = this.at(q); this.put('hole', x, y); }
     for (const q of s.gates) { const up = q.cells.length > 1 && q.cells[1] - q.cells[0] === this.w, soon = s.soon(q); for (const e of q.cells) { const [x, y] = this.at(e), shut = s.shut.includes(e); this.put(shut ? 'shut' : 'ajar', x, y, 1, up ? Math.PI / 2 : 0); if (soon) this.put('shut', x, y, 1, up ? Math.PI / 2 : 0, .25 + .35 * Math.abs(Math.sin(now / 90))); } }
     for (const q of s.stones) { const [x, y] = this.at(q), a = age('s' + q), drop = clamp(a / 190, 0, 1); this.put('stone' + (1 + q * 7 % 3), x, y - (1 - drop * drop) * c * 1.6, 1.02, 0, Math.min(s.falling(q) ? .55 : 1, a / 90)); }
-    for (const skin of s.skins) for (const q of skin) { const [x, y] = this.at(q); this.put('skin', x, y, 1.02, 0, clamp(age('k' + q) / 200, .3, 1)); }
+    for (const skin of s.skins) for (const q of skin) { const [x, y] = this.at(q); this.put('skin', x, y, 1.02, 0, Math.min(s.falling(q) ? .55 : 1, clamp(age('k' + q) / 200, .3, 1))); }
     // плоды
     for (const q of s.fruits) {
       const wait = q.since < 0 ? this.gone.length ? 140 : 0 : 0, a = age('f' + q.id, wait), key = q.mate ? Math.min(q.id, q.mate) : q.id, [x, y0] = glide(q.from, q.at, q.since, q.mat >= 0 ? 1 : s.has('wings') ? 3 : 2), fly = s.has('wings') && !q.lock && q.mat < 0, y = y0 - (fly ? c * (.1 + .06 * Math.sin(now / 170 + q.id)) : 0), beat = 1 + .035 * Math.sin(now / 260 + q.id * 2), big = grow(a) * beat;
@@ -246,7 +246,11 @@ export class Painter {
     // змейки
     for (const w of s.worms) if (!this.heads.has(w.side)) this.heads.set(w.side, { angle: Math.atan2(VEC[w.dir][1], VEC[w.dir][0]), x: 0, y: 0, dx: 0, dy: 0, bump: 0, gulps: [], bite: 0, nap: 0, cells: [], dirs: [], realm: [], seen: 0 });
     for (const p of this.past) { const a = (now - p.t) / 900; this.veil(Math.max(0, 1 - a) * .8, () => this.worm(s, p.w, { ...v, f: 1 }, now, dt, p.hue, 'gone')); } this.past = this.past.filter(p => now - p.t < 900);
-    if (s.has('mirror')) for (const w of s.live) this.veil(s.play === 'two' && w.side === v.doubt ? .24 : .62, () => this.worm(s, { ...w, cells: w.cells.map(q => s.flip(q)), dirs: w.dirs.map(back), dir: back(w.dir), tail: w.tail < 0 ? -1 : s.flip(w.tail), warp: -1 }, v, now, dt, v.hues[w.side], 'mirror'));
+    if (s.has('mirror')) {          // после удара отражение остаётся: иначе не видно, обо что она ударилась. А у той, что тает, тает и оно
+      const twin = (w: Worm, a: number, v: View) => this.veil((s.play === 'two' && w.side === v.doubt ? .24 : .62) * a, () => this.worm(s, { ...w, cells: w.cells.map(q => s.flip(q)), dirs: w.dirs.map(back), dir: back(w.dir), tail: w.tail < 0 ? -1 : s.flip(w.tail), warp: -1 }, v, now, dt, v.hues[w.side], 'mirror'));
+      for (const w of s.worms) if (w.cells.length && (!w.out || s.end)) twin(w, 1, v);
+      for (const p of this.past) twin(p.w, 1 - (now - p.t) / 900, { ...v, f: 1 });
+    }
     for (const w of s.worms) {
       if (!w.cells.length) continue;
       const q = this.heads.get(w.side)!, near = this.hungry(s, w); q.bite += ((near ? 1 : 0) - q.bite) * (1 - Math.exp(-dt / 55)); q.gulps = q.gulps.filter(t => (now - t) / 95 < w.cells.length + 2); q.cells = w.cells; q.dirs = w.dirs; q.realm = w.realm;
@@ -276,13 +280,14 @@ export class Painter {
   private dusk(s: Snake, now: number, v: View) {
     const { c, w, h: hh } = this, k = .5, W = Math.ceil(w * c * k), H = Math.ceil(hh * c * k); this.mask ??= h('canvas'); const m = this.mask; if (m.width !== W || m.height !== H) { m.width = W; m.height = H; }
     const q = m.getContext('2d')!, glow = (x: number, y: number, r: number, a: number) => { const t = q.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * c * k); t.addColorStop(0, `rgba(0,0,0,${a})`); t.addColorStop(.55, `rgba(0,0,0,${a * .92})`); t.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = t; q.beginPath(); q.arc(x * k, y * k, r * c * k, 0, TAU); q.fill(); };
+    const round = s.has('open') ? [0, -1, 1] : [0], shine = (x: number, y: number, r: number, a: number) => { for (const i of round) for (const j of round) { const X = x + i * w * c, Y = y + j * hh * c, R = r * c; if (X > -R && Y > -R && X < w * c + R && Y < hh * c + R) glow(X, Y, r, a); } };          // без забора за краем соседняя клетка: свет достаёт и туда
     q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.fillStyle = 'rgba(22, 24, 58, .95)'; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'destination-out';
     for (const e of s.worms) {
       const d = this.heads.get(e.side); if (!d || !e.cells.length) continue;
-      const x = d.x || this.at(e.cells[0])[0], y = d.y || this.at(e.cells[0])[1], far = clamp(520 / s.pace, 3.7, 6); glow(x, y, v.live ? far : Math.max(5, far), 1);          // чем быстрее ползёт, тем дальше светит
-      if (s.has('mirror') && !e.out && !(s.play === 'two' && e.side === v.doubt)) glow(w * c - x, hh * c - y, 1.5, .85);          // своё отражение несётся навстречу: в темноте от него не увернуться
+      const x = d.x || this.at(e.cells[0])[0], y = d.y || this.at(e.cells[0])[1], far = clamp(520 / s.pace, 3.7, 6); shine(x, y, v.live ? far : Math.max(5, far), 1);          // чем быстрее ползёт, тем дальше светит
+      if (s.has('mirror') && (!e.out || s.end) && !(s.play === 'two' && e.side === v.doubt)) shine(w * c - x, hh * c - y, 1.5, .85);          // своё отражение несётся навстречу: в темноте от него не увернуться
     }
-    for (const e of s.fruits) { const a = Math.max(0, Math.sin(now / 620 + e.id * 1.9) - .35) / .65; if (a > 0) glow(...this.at(e.mat >= 0 ? e.at : e.at), 1.15, a * .8); if (e.mat >= 0) glow(...this.at(e.mat), .9, a * .6); }
+    for (const e of s.fruits) { const a = Math.max(0, Math.sin(now / 620 + e.id * 1.9) - .35) / .65; if (a > 0) glow(...this.at(e.at), 1.15, a * .8); if (e.mat >= 0) glow(...this.at(e.mat), .9, a * .6); }
     for (const e of [...s.keys, s.gold, s.heart]) if (e >= 0) glow(...this.at(e), 1.1, .7);
     this.g.drawImage(m, 0, 0, w * c, hh * c);
   }
