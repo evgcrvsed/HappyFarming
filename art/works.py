@@ -212,7 +212,7 @@ BLOCKS.append(("завод-станки", FIRST, FIRST + len(SHEETS) - 1, f"{P.n
 _a = FIRST + len(SHEETS)
 things()
 house()
-BLOCKS.append(("завод-склад-и-здание", _a, FIRST + len(SHEETS) - 1, f"{P.num('kitchen_f'):02d}, {P.num('house_1'):02d}, {FIRST}"))
+BLOCKS.append(("завод-склад-и-здание", _a, FIRST + len(SHEETS) - 1, f"{P.num('house_1'):02d}, {P.num('mill_f'):02d}, {P.num('kitchen_f'):02d}, {FIRST}"))
 _a = FIRST + len(SHEETS)
 goods()
 BLOCKS.append(("завод-товары", _a, FIRST + len(SHEETS) - 1, f"{P.num('item_radish'):02d}, {P.num('item_$soup'):02d}"))

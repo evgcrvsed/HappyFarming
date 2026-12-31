@@ -18,6 +18,8 @@ const count = (w: Works) => { const m: Record<string, number> = {}; w.on = e => 
 const store = (x: number, y: number, set = '', num = 0): Row => ['in', x, y, 0, set, 0, '', 0, num];
 /** Сколько штук сейчас на заводе вместе со складом. */
 const all = (w: Works, item: string) => { let n = (w.s.items[item] || 0) * pieces(item) + (w.p.loose[item] || 0); for (const r of w.dump().rows) { const bag = String(r[6] ?? ''); if (!bag) continue; if (r[0] === 'out') { if (r[4] === item) n += +bag.split('|')[0]; } else for (const part of bag.split('|')) for (const q of part.split(' ')) { const [k, v] = q.split(':'); if (k === item) n += MACHINES[r[0]].group === 'move' ? 1 : +v; } } return n; };
+/** Два одинаковых завода: один работает при открытой игре, другой без неё. */
+const twin = (rows: Row[], items: Record<string, number>, gold: number, sec: number) => { const a = make(rows.map(r => r.slice() as Row), items, gold, 2), b = make(rows.map(r => r.slice() as Row), items, gold, 2); a.w.run(300); b.w.run(300); const g = a.s.gold; a.w.run(sec); b.w.away(sec); return { a, b, g }; };
 
 { // таблица: из чего угодно можно дойти до сырья, и рецепт не открывается раньше своих частей
   const ids = Object.keys(GOODS); ok('товары не путаются с растениями', !ids.some(k => k in D.CROPS));
@@ -94,7 +96,6 @@ const all = (w: Works, item: string) => { let n = (w.s.items[item] || 0) * piece
   fixed.w.remove(fixed.w.units.slice()); ok('снёс всё: груз на складе', fixed.s.items.corn === 15, [fixed.s.items, fixed.w.p.loose]);
 }
 { // игрока не было: быстрый расчёт равен честному, ничего не берётся из воздуха
-  const twin = (rows: Row[], items: Record<string, number>, gold: number, sec: number) => { const a = make(rows.map(r => r.slice() as Row), items, gold, 2), b = make(rows.map(r => r.slice() as Row), items, gold, 2); a.w.run(300); b.w.run(300); const g = a.s.gold; a.w.run(sec); b.w.away(sec); return { a, b, g }; };
   for (const plan of READY) { const { a, b, g } = twin(plan.rows, {}, 1e5, 6 * 3600), x = a.s.gold - g, y = b.s.gold - g; ok(`«${plan.name}» без игрока`, near(x, y, 400 + Math.abs(x) * .06), [x, y]); const off = Object.keys(a.w.p.made).filter(k => !near(a.w.p.made[k], b.w.p.made[k], 30 + a.w.p.made[k] * .01)); ok('сделано столько же', !off.length, off.map(k => [k, a.w.p.made[k], b.w.p.made[k]])); }
   const { a, b } = twin([own(1, 1, 0, 'corn'), ...belt(2, 1, 0), ['mill', 3, 1, 0, 'flour'], ...belt(5, 1, 0), store(6, 1)], { corn: 400 }, 100, 7 * 3600); ok('кончилось сырьё: муки сколько из него выходит', near(a.s.items['%flour'], 1600, 2) && near(b.s.items['%flour'], 1600, 8), [a.s.items, b.s.items]);
   const broke = twin([['out', 1, 1, 0, '%sea', 0, '', 0, 2], ['evap', 2, 1, 0, 'salt'], store(4, 1)], {}, 2000, 7 * 3600); ok('кончились деньги: запас цел', broke.b.s.gold >= 200 && near(broke.a.s.items['%salt'], broke.b.s.items['%salt'], 40), [broke.a.s, broke.b.s]);
@@ -113,6 +114,34 @@ const all = (w: Works, item: string) => { let n = (w.s.items[item] || 0) * piece
   const shut = upgrade(JSON.parse(J(file)), 0); shut.time = 1000; catchUp(shut, 1000 + 7200); back.skip(7200); ok('сон вкладки и закрытая игра считают завод одинаково', J(shut.plant!.made) === J(back.works!.p.made) && shut.gold === back.s.gold, [shut.gold, back.s.gold]);
   ok('без завода сохранение прежнее', !('plant' in upgrade(newSave(0), 0)) && !('plant' in new Game(newSave(0)).dump()));
   g.works!.p.deals[0] = { who: 'Анечка', item: '%corncake', n: 5, gold: 300, xp: 10 }; g.s.items['%corncake'] = 5; const xp = g.s.xp + g.s.level * 1e6, had = g.s.gold; ok('заказ приносит монеты и опыт', g.deliverDeal(0)?.gold === 300 && g.s.gold >= had + 300 && g.s.xp + g.s.level * 1e6 > xp && !g.deliverDeal(0));
+}
+// «держать не больше» действует и тогда, когда игры нет: завод не должен скупать сырьё всю ночь
+for (const [good, crop, by, top] of [['raisins', 'grape', 'dryer', 1000], ['starch', 'potato', 'evap', 300]] as const) {
+  const rows: Row[] = [['out', 1, 1, 0, crop, 0, '', 0, 2], [by, 2, 1, 0, good], ...(good === 'starch' ? [['out', 2, 3, 3, '%water', 0, '', 0, 2] as Row] : []), store(4, 1, '%' + good, top)], { a, b } = twin(rows, {}, 60000, 8 * 3600);
+  ok(`предел склада ночью: ${good}`, near(b.s.items['%' + good] ?? 0, a.s.items['%' + good] ?? 0, 30) && near(b.s.gold, a.s.gold, a.s.gold * .03), [a.s.items, a.s.gold, b.s.items, b.s.gold]);
+}
+// купленный урожай на склад фермы не попадает: иначе заказы соседей закрывались бы без единой грядки
+{
+  const { w, s } = make([['out', 1, 1, 0, 'corn', 0, '', 0, 2], store(2, 1), ['out', 1, 3, 0, '@hen', 0, '', 0, 2], store(2, 3)], {}, 5000); w.run(600); w.remove(w.units.slice());
+  ok('купленный урожай возвращается монетами', !s.items.corn && !s.items['@hen'] && near(s.gold, 5000 + 2 * (MACHINES.out.cost + MACHINES.in.cost), 80), [s.items, s.gold]);
+  const mine = make([own(1, 1, 0, 'corn'), store(2, 1)], { corn: 5 }); mine.w.run(60); ok('а свой возвращается урожаем', all(mine.w, 'corn') === 30 && mine.s.items.corn > 0, mine.s.items);
+  const mill = make([['out', 1, 1, 0, 'corn', 0, '', 0, 2], ['mill', 2, 1, 0, 'flour'], store(4, 1)], {}, 5000); mill.w.run(300); ok('купленное уходит в дело', (mill.s.items['%flour'] ?? 0) > 50 && (mill.w.p.bought.corn ?? 0) < 60, [mill.s.items, mill.w.p.bought]);
+  const old = cleanPlant({ ...newPlant(), bought: undefined }); ok('старое сохранение без этого счёта читается', J(old.bought) === '{}');
+}
+// чертёж работает, как его ни поверни
+for (const plan of READY) { let q = plan, best = 0; for (let k = 0; k < 4; k++, q = Works.spin(q)) { const { w } = make([], {}, 1e5, 4); w.stamp(q, 1, 1); w.run(900); const n = Object.values(w.p.made).reduce((x, y) => x + y, 0); best ||= n; ok(`«${plan.name}», поворот ${k}`, n > 500 && near(n, best, best * .05), [n, best]); } }
+// общая лента переполнена: каждому входу достаётся его доля
+{
+  const { w } = make([own(1, 1, 0, 'corn'), ...belt(2, 1, 0, 9), own(4, 2, 3, 'potato'), own(7, 2, 3, 'tomato'), store(11, 1)], { corn: 900, potato: 900, tomato: 900 }), n = count(w); w.run(600);
+  const got = Object.fromEntries(Object.entries(n).map(([k, v]) => [k.split(' ')[1], v])); ok('полная лента: никто не ждёт вечно', ['corn', 'potato', 'tomato'].every(k => got[k] > 400), got);
+}
+// начатую партию станок отдаёт обратно
+for (const act of ['снос', 'другой рецепт'] as const) { const need = MAKES.gift_box.need, { w, s } = make([['robot', 3, 3, 0, 'gift_box'], ...Object.keys(need).map((k, i) => own(1, 1 + i * 2, 0, k)), ...Object.keys(need).map((_, i) => ['belt', 2, 1 + i * 2, i === 1 ? 0 : i < 1 ? 1 : 3] as Row), ['belt', 2, 2, 1], ['belt', 2, 4, 3], ['belt', 2, 6, 3]], need); w.run(9); const u = w.at(3, 3)!, busy = (u.node as Maker).done(w.t) > 0; if (act === 'снос') w.remove(w.units.slice()); else { w.tune(u, { set: 'burger' }); w.remove(w.units.slice()); } ok(`начатая партия возвращается: ${act}`, busy && Object.entries(need).every(([k, q]) => s.items[k] === q), [busy, s.items]); }
+// мелочи: длинный чертёж, быстрая подача, те же станки после сна
+{
+  const long = Works.spin({ name: 'Длинный', w: 34, h: 1, rows: [...belt(0, 0, 0, 33), ['in', 33, 0]] }), kept = cleanPlant({ ...newPlant(), plans: [long] }).plans[0]; ok('длинный чертёж цел и повёрнутым', kept.rows.length === 34, kept.rows.length);
+  const flow = (lvl: number) => { const { w } = make([['out', 1, 1, 0, '%water', lvl, '', 0, 2], ['bunker', 2, 1], ...[0, 1, 2, 3].map(i => ['ship', 4, i * 2] as Row)]); w.run(120); const a = w.paid; w.run(600); return w.paid - a; }; ok('подача ×3 и покупает втрое быстрее', near(flow(3) / flow(0), 3, .35), [flow(0), flow(3)]);
+  const { w } = make(READY[0].rows.map(r => r.slice() as Row), {}, 1e5, 1), u = w.units[3]; w.away(8 * 3600); ok('после сна станки те же самые', w.units.includes(u) && w.move(u, u.x, u.y) === '');
 }
 // заказ уже оплачен и едет: разобрали подачу, сменили товар или отменили стройку, а груз всё равно попадёт на склад
 for (const act of ['снос', 'другой товар', 'отмена'] as const) {

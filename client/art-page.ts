@@ -6,7 +6,7 @@ interface Sheet { n: number; title: string; file: string; cells: number; state: 
 interface Status { sheets: Sheet[]; odd: string[]; blocks: { name: string; first: number; last: number }[]; total: number }
 const WORD = { ok: 'Принят', warn: 'Принят, но лучше перерисовать', bad: 'Не подошёл, видна временная картинка', none: 'Ещё не нарисован' };
 /** У одежды, птиц и новых растений временных картинок нет. Число - с какого листа они начинаются. */
-const BAD: [number, string][] = [[367, 'Не подошёл, растение пока размытое'], [342, 'Не подошёл, птица пока не прилетает'], [260, 'Не подошёл, вещи пока размытые'], [0, WORD.bad]];
+const BAD: [number, string][] = [[415, 'Не подошёл, пока нарисовано кодом'], [367, 'Не подошёл, растение пока размытое'], [342, 'Не подошёл, птица пока не прилетает'], [260, 'Не подошёл, вещи пока размытые'], [0, WORD.bad]];
 const word = (x: Sheet) => x.state === 'bad' ? BAD.find(([n]) => x.n >= n)![1] : WORD[x.state];
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 let shown = '';

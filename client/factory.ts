@@ -35,6 +35,8 @@ export class Factory {
   private key = ''; private slow = 0; private find = ''; private shelf = ''; private news: string[] = []; private newsT = 0; private keys = new Set<string>();
   /** Что обновлять в открытом окне каждую долю секунды. */
   private beats: (() => void)[] = [];
+  /** Завод вырос, но открыто другое окно: поздравление подождёт. */
+  private grew = 0;
 
   constructor(app: App) { this.app = app; this.build(); document.body.append(this.pad, this.el); this.pad.hidden = true; this.bind(); }
   private get w(): Works { return this.app.g.works!; }
@@ -44,6 +46,8 @@ export class Factory {
   /** Значок: нарисованный (ui_works_book) или свой. */
   private pic(k: keyof typeof PICS, n = 26) { return icon(this.art, 'ui_works_' + k, n); }
   private snd(id: string) { this.app.snd.play(id); }
+  /** Куда всплывают сообщения, пока открыт завод. */
+  get toasts() { return this.e.toasts; }
   private say(text: string, bad = false) { this.app.ui.toast(text, bad, '', this.e.toasts); if (bad) this.snd('error'); }
 
   // ------------------------------------------------------------ вход и выход
@@ -57,13 +61,13 @@ export class Factory {
     this.set('hand'); this.palette(); this.refresh(); this.fit();
     if (first || !g.s.seen.includes('works')) app.ui.open('works-help');
   }
-  leave() { if (!this.on) return; const { app } = this; this.set('hand'); this.on = false; this.el.hidden = this.pad.hidden = true; document.body.classList.remove('works'); app.ui.win.close(); app.fog(); this.snd('tab'); app.ui.refresh(); }
+  leave() { if (!this.on) return; const { app } = this; this.on = false; this.set('hand'); this.grew = 0; app.w.idle(); this.el.hidden = this.pad.hidden = true; document.body.classList.remove('works'); app.ui.win.close(); app.fog(); this.snd('tab'); app.ui.refresh(); }
   /** Весь цех между верхней плашкой и палитрой. */
   private fit(now = true) { const { top, dock } = this.e; this.hall.fit(now, top.getBoundingClientRect().bottom, innerHeight - dock.getBoundingClientRect().top); }
   /** Правила сменились (пришло свежее сохранение): слушаем новый завод. */
   hook() { const { g } = this.app; if (g.works) g.works.on = e => this.hear(e); if (this.on) { if (g.works) this.set('hand'); else this.leave(); } }
   private hear(e: WorkEv) {
-    if (e.t === 'level') { this.app.snd.play('level'); this.news = []; if (this.on) { this.e.toasts.replaceChildren(); this.say(`Завод вырос до ${e.lvl} уровня! Открылось новое`); this.palette(); this.app.ui.open('works-level', e.lvl); } else this.app.ui.toast(`Завод вырос до ${e.lvl} уровня`, false); }
+    if (e.t === 'level') { this.app.snd.play('level'); this.news = []; if (this.on) { this.e.toasts.replaceChildren(); this.say(`Завод вырос до ${e.lvl} уровня! Открылось новое`); this.palette(); this.grew = e.lvl; } else this.app.ui.toast(`Завод вырос до ${e.lvl} уровня`, false); }
     if (!this.on) return;
     if (e.t === 'order') this.hall.ordered(); else if (e.t === 'sold') this.hall.sold(e.u, e.gold);
     else if (e.t === 'new') { this.news.push(e.item); }
@@ -92,7 +96,7 @@ export class Factory {
     this.pressed();
   }
   private pressed() { for (const b of this.e.tools.querySelectorAll<HTMLElement>('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === this.tool)); for (const b of this.e.row.querySelectorAll<HTMLElement>('.wdev')) b.setAttribute('aria-pressed', String(this.tool === 'build' && b.dataset.id === this.what)); }
-  private set(t: Tool) { this.tool = t; this.lifted = null; if (t !== 'stamp') this.plan = null; this.from = this.at = null; if (this.hall) this.hall.build = t !== 'hand'; this.pressed(); this.held(); this.paint(); }
+  private set(t: Tool) { if (this.mode === 'lay' || this.mode === 'cut' || this.mode === 'frame') this.finish(true); this.tool = t; this.lifted = null; if (t !== 'stamp') this.plan = null; this.from = this.at = null; if (this.hall) this.hall.build = t !== 'hand'; this.pressed(); this.held(); this.paint(); }
   /** Взять станок в руки. */
   private take(id: string, set?: string, num = 0, rot = this.rot) { this.what = id; this.rot = rot; if (set !== undefined) this.last.set(id, { set, num }); this.group = MACHINES[id].group; this.set('build'); }
   private undo() { const no = this.w.undo(); if (no) this.say(no, true); else { this.snd('cancel'); if (this.lifted) { this.lifted = null; this.held(); } this.touch(); } this.paint(); }
@@ -124,7 +128,7 @@ export class Factory {
       if (this.mode === 'pinch' && this.pts.size > 1) { const s = this.pinch(); this.hall.pan(s.x - this.span.x, s.y - this.span.y); this.hall.zoom(s.d / this.span.d, s.x, s.y); this.span = s; return; }
       if (this.mode === 'maybe') { if (Math.hypot(p.x - p.sx, p.y - p.sy) < (this.touchy ? 9 : 4)) return; this.mode = this.choose(p); if (this.mode === 'pan') this.hall.pan(p.x - p.sx, p.y - p.sy); }
       else if (this.mode === 'pan') { this.hall.pan(dx, dy); this.track.push({ x: p.x, y: p.y, t: performance.now() }); if (this.track.length > 6) this.track.shift(); return; }
-      const c = this.hall.cell(p.x, p.y); if (this.mode === 'lay') this.lay(c); else if (this.mode === 'cut') this.cut(c); else if (this.mode === 'frame') { this.at = c; this.paint(); }
+      const c = this.hall.cell(p.x, p.y); if (this.mode === 'lay') this.lay(c); else if (this.mode === 'cut') this.cut(this.hall.cell(p.x - this.grab.x, p.y - this.grab.y)); else if (this.mode === 'frame') { this.at = c; this.paint(); }
     });
     const up = (e: PointerEvent, lost = false) => {
       const p = this.pts.get(e.pointerId), was = this.mode; this.pts.delete(e.pointerId); if (!p) return;
@@ -145,7 +149,10 @@ export class Factory {
   private choose(p: { sx: number; sy: number; b: number }) {
     const c = this.hall.cell(p.sx, p.sy); if (p.b) return 'pan';
     if (this.tool === 'build' && (this.what === 'belt' || this.what === 'fast') && this.inside(c)) { this.w.batch(true); this.fresh.clear(); this.from = null; this.lay(c); return 'lay'; }
-    if (this.tool === 'cut' && this.inside(c)) { this.w.batch(true); this.cut(c); return 'cut'; }
+    if (this.tool === 'cut') {          // начинаем с того станка, который подсвечен, и дальше ведём по его основанию
+      const u = this.hall.pick(p.sx, p.sy), s = u && u !== this.w.at(c.x, c.y) ? this.hall.screenOf(u.cx, u.cy) : null; this.grab = s ? { x: p.sx - s.x, y: p.sy - s.y } : { x: 0, y: 0 };
+      if (u || this.inside(c)) { this.w.batch(true); this.cut(u ?? c); return 'cut'; }
+    }
     if (this.tool === 'copy') { this.from = this.at = c; return 'frame'; }
     return 'pan';
   }
@@ -170,7 +177,7 @@ export class Factory {
       if (!w.at(b.x, b.y)) put(b.x, b.y, d);
     }
   }
-  private came = false; private warned = 0; private beatT = 0;
+  private grab = { x: 0, y: 0 }; private came = false; private warned = 0; private beatT = 0;
   private warn(t: string) { if (performance.now() - this.warned > 1500) { this.warned = performance.now(); this.say(t, true); } }
   private beat() { if (performance.now() - this.beatT > 60) { this.beatT = performance.now(); this.app.snd.play('place', .35); } }
   private cut(c: { x: number; y: number }) { const u = this.w.at(c.x, c.y); if (!u) return; const gold = this.w.remove([u]); this.hall.poof(u.cx, u.cy); this.hall.float(u.cx, u.cy, 20, `+${num(gold)}`); this.app.snd.play('remove', .6); }
@@ -200,7 +207,7 @@ export class Factory {
     if (!this.on || this.app.ui.win.isOpen || e.target instanceof HTMLInputElement) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); this.undo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (e.code === 'Escape') { if (this.tool !== 'hand') this.set('hand'); else this.leave(); } else if (e.code === 'KeyR') this.spin(); else if (e.code === 'KeyQ') { const u = this.mouse && this.hall.pick(this.mouse.x, this.mouse.y); if (u) this.copyOf(u); else this.set('hand'); }
+    if (/^(Arrow|Key[WASD]$)/.test(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (e.code === 'Escape') { e.stopImmediatePropagation(); if (this.tool !== 'hand') this.set('hand'); else this.leave(); } else if (e.code === 'KeyR') this.spin(); else if (e.code === 'KeyQ') { const u = this.mouse && this.hall.pick(this.mouse.x, this.mouse.y); if (u) this.copyOf(u); else this.set('hand'); }
     else if (e.code === 'KeyX' || e.code === 'Delete') this.set(this.tool === 'cut' ? 'hand' : 'cut'); else if (e.code === 'KeyC') this.set('copy'); else if (e.code === 'KeyM') this.set('move'); else if (e.code === 'KeyB') this.app.ui.open('works-book'); else if (e.key === '+' || e.key === '=') this.hall.zoom(1.2); else if (e.key === '-') this.hall.zoom(1 / 1.2);
   }
   /** Что подсветить на полу: тень станка, рамку, снос. */
@@ -230,8 +237,9 @@ export class Factory {
   tick(dt: number) {
     if (!this.on) return;
     if (this.keys.size && !this.app.ui.win.isOpen) { const k = (a: string, b: string) => this.keys.has(a) || this.keys.has(b) ? 1 : 0, v = 760 * dt; this.hall.pan((k('ArrowLeft', 'KeyA') - k('ArrowRight', 'KeyD')) * v, (k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS')) * v); this.paint(); }
+    if (this.grew && !this.app.ui.win.isOpen && !this.pts.size) { const n = this.grew; this.grew = 0; this.app.ui.open('works-level', n); }
     this.hall.tick(dt); this.app.snd.hum(this.hall.hum * (this.app.ui.win.isOpen ? .5 : 1));
-    if ((this.slow -= dt) < 0) { this.slow = .25; this.refresh(); this.newsT -= .25; if (this.news.length && this.newsT < 0 && !this.app.ui.win.isOpen) { this.newsT = 3; const k = this.news.shift()!, u = this.w.units.find(q => q.make && k in q.make.gives); this.say(`Впервые сделано: ${itemName(k).toLowerCase()}!`); this.snd('gift'); if (u) this.hall.hail(u); } }
+    if ((this.slow -= dt) < 0) { this.slow = .25; this.app.w.idle(); this.refresh(); this.newsT -= .25; if (this.news.length && this.newsT < 0 && !this.app.ui.win.isOpen) { this.newsT = 3; const k = this.news.shift()!, u = this.w.units.find(q => q.make && k in q.make.gives); this.say(`Впервые сделано: ${itemName(k).toLowerCase()}!`); this.snd('gift'); if (u) this.hall.hail(u); } }
   }
   private put(el: HTMLElement, v: string) { if (el.textContent !== v) el.textContent = v; }
   private refresh() {
@@ -246,9 +254,9 @@ export class Factory {
   // ------------------------------------------------------------ окна: их рисует windows.ts, а содержимое здесь
   title(name: string, arg: unknown) { return name === 'works-unit' ? (arg as Unit).kind.name : { 'works-book': typeof arg === 'string' ? itemName(arg) : 'Книга рецептов', 'works-deals': 'Заказы завода', 'works-plans': 'Чертежи', 'works-hall': 'Цех', 'works-help': 'Как работает завод', 'works-level': 'Завод вырос!' }[name] ?? 'Завод'; }
   /** По этой строке видно, что окно пора нарисовать заново. */
-  sig(name: string, arg: unknown) { const { w } = this, u = arg as Unit; return JSON.stringify([name, w.p.lvl, w.p.hall, name === 'works-unit' ? [w.units.includes(u), u.set, u.num, u.off, u.lvl, u.rot, this.shelf] : name === 'works-deals' ? [w.p.deals, w.p.deals.map(d => w.stock(d.item))] : name === 'works-plans' ? w.p.plans.map(q => q.name) : name === 'works-book' ? [arg, this.shelf] : 0]); }
+  sig(name: string, arg: unknown) { const { w } = this, u = arg as Unit; return JSON.stringify([name, w.p.lvl, w.p.hall, name === 'works-unit' ? [w.units.includes(u), w.turn, u.set, u.num, u.off, u.lvl, u.rot, this.shelf] : name === 'works-deals' ? [w.p.deals, w.p.deals.map(d => w.stock(d.item))] : name === 'works-plans' ? w.p.plans.map(q => q.name) : name === 'works-book' ? [arg, this.shelf] : 0]); }
   page(name: string, arg: unknown): [Kid, Kid?, Kid?, string?] {
-    this.beats = [];
+    this.beats = []; const at = name === 'works-unit' ? arg : name; if (at !== this.sought) { this.sought = at; this.find = ''; }
     switch (name) { case 'works-unit': return this.unit(arg as Unit); case 'works-book': return typeof arg === 'string' ? this.recipe(arg) : this.book(); case 'works-deals': return this.deals(); case 'works-plans': return this.plans(); case 'works-hall': return this.floor(); case 'works-level': return this.grown(arg as number); default: return this.help(); }
   }
   beatAll() { for (const f of this.beats) f(); }
@@ -257,7 +265,7 @@ export class Factory {
   private item(k: string, size = 30) { return icon(this.art, 'item_' + k, size); }
   private again() { const { win } = this.app.ui; if (win.isOpen) win.redraw(); }
   private act(text: Kid, fn: () => string | void, cls = '', off = false) { return h('button', { class: 'btn ' + cls, type: 'button', disabled: off, onclick: () => { const no = fn(); if (no) this.say2(no); else { this.snd('click'); this.touch(); } this.again(); } }, text); }
-  private say2(t: string) { this.app.ui.toast(t, true); this.snd('error'); }
+  private say2(t: string) { this.app.games.tell(t, true); this.snd('error'); }
   private chips<T>(list: [T, Kid][], now: T, fn: (v: T) => void) { return h('div', { class: 'pick' }, list.map(([v, t]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v === now), onclick: () => { fn(v); this.snd('click'); this.touch(); this.again(); } }, t))); }
   private link(k: string, kids: Kid, cls = '') { return h('button', { class: 'wlink ' + cls, type: 'button', title: itemName(k), onclick: () => { this.snd('click'); this.app.ui.open('works-book', k); } }, kids); }
 
@@ -280,16 +288,17 @@ export class Factory {
       if (u.id === 'out') body.push(h('h3', {}, 'Откуда брать'), this.chips(MODES.map(([v, t]) => [v, t]), u.num, v => set({ num: v })), h('p', { class: 'note left' }, MODES[u.num]?.[2] ?? '', u.set && u.num !== 1 && buyable(u.set) ? `. Покупная штука стоит ${coins(pieceCost(u.set))}` : ''));
       if (u.id === 'sorter') body.push(this.chips([[0, 'Выбранное прямо'], [1, 'Выбранное вбок']], u.num, v => set({ num: v })));
       if (u.id === 'ship') body.push(this.chips([[0, 'Продавать всё'], [1, 'Только пока берут по полной цене']], u.num, v => set({ num: v })), h('p', { class: 'note left' }, 'Каждый товар сначала берут по полной цене, потом оптом: немного дороже себестоимости. Спрос возвращается сам, поэтому выгодно делать разное.'), this.sales());
-      if (u.id === 'in') body.push(h('h3', {}, 'Сколько держать на складе'), this.chips([[0, 'Без предела'], [50, '50'], [200, '200'], [1000, '1000']], u.num, v => set({ num: v })));
+      if (u.id === 'in') body.push(h('h3', {}, 'Сколько держать на складе'), this.chips([[0, 'Без предела'], [50, '50'], [200, '200'], [1000, '1000']], u.num, v => set({ num: v })), h('p', { class: 'note left' }, 'Товары завода и твой урожай ложатся на склад. За купленный урожай вместо этого возвращаются монеты.'));
       if (u.id === 'bunker') { const b = n as unknown as { have: Map<string, number>; total: number }; body.push(h('p', { class: 'note left' }, this.live(() => `Внутри ${b.total} из ${BUNKER}: ${[...b.have].map(([k, q]) => `${itemName(k).toLowerCase()} ${q}`).join(', ') || 'пусто'}`)), h('h3', {}, 'Куда отдавать'), this.sides(u)); }
       body.push(h('h3', {}, u.id === 'out' ? 'Что подавать' : u.id === 'sorter' ? 'Какой товар выбрать' : 'Принимать только'), this.picker(u.set, u.id !== 'out', k => { set({ set: k }); this.snd('quest'); this.touch(); this.again(); }, u.id === 'out'));
     } else if (u.id === 'steam') body.push(h('h3', {}, 'Топливо'), h('div', { class: 'wflow' }, Object.entries(FUEL).map(([k, s]) => h('div', { class: 'wcell' }, this.item(k, 40), h('small', {}, itemName(k)), h('b', {}, `${s} с`)))), h('p', { class: 'note left' }, 'Поставь рядом «Подачу» с углём или подведи ленту. Одной штуки угля хватает на 40 секунд.'));
     else body.push(h('p', { class: 'note left' }, this.live(() => this.about(u).slice(1).join('. '))), u.belt || u.id === 'bridge' ? h('div', { class: 'pick' }, this.act('Повернуть', () => { w.turnTo(u, (u.rot + 1) & 3); }, 'blue small'), this.act('Убрать груз на склад', () => { w.empty(u); }, 'gray small')) : null);
-    const foot = [h('span', { class: 'grow' }), u.kind.group === 'make' || u.id === 'steam' || u.id === 'out' ? this.act(u.off ? 'Включить' : 'Выключить', () => { w.tune(u, { off: !u.off }); }, 'gray small') : null, up ? this.act([`Быстрее: ×${String(BOOST[u.lvl + 1]).replace('.', ',')} `, this.app.ui.win.price(up)], () => w.upgrade(u) || void this.snd('award'), 'small', this.app.g.s.gold < up) : null, h('button', { class: 'btn small', type: 'button', onclick: () => { this.app.ui.win.close(); this.copyOf(u); } }, 'Ещё такой'), h('button', { class: 'btn small red', type: 'button', onclick: () => { this.app.ui.win.close(); this.cut({ x: u.x, y: u.y }); this.touch(); } }, `Разобрать +${num(Works.worth(u))}`)];
+    const fast = up ? this.act([`Быстрее: ×${String(BOOST[u.lvl + 1]).replace('.', ',')} `, this.app.ui.win.price(up)], () => w.upgrade(u) || void this.snd('award'), 'small', this.app.g.s.gold < up) : null; if (fast) this.beats.push(() => { fast.disabled = this.app.g.s.gold < up; });
+    const foot = [h('span', { class: 'grow' }), u.kind.group === 'make' || u.id === 'steam' || u.id === 'out' ? this.act(u.off ? 'Включить' : 'Выключить', () => { w.tune(u, { off: !u.off }); }, 'gray small') : null, fast, h('button', { class: 'btn small', type: 'button', onclick: () => { this.app.ui.win.close(); this.copyOf(u); } }, 'Ещё такой'), h('button', { class: 'btn small red', type: 'button', onclick: () => { this.app.ui.win.close(); this.cut({ x: u.x, y: u.y }); this.touch(); } }, `Разобрать +${num(Works.worth(u))}`)];
     return [body, null, foot, 'wide'];
   }
   /** Чего ждёт станок и где это взять. */
-  private tip(u: Unit): Kid { const n = u.node; if (!(n instanceof Maker) || this.w.state(u) !== 'need') return null; const k = n.lacks[0]; if (!k) return null; const by = madeBy(k)[0]; return h('b', { class: 'woe' }, ` Не хватает: ${itemName(k).toLowerCase()}. `, buyable(k) ? 'Поставь «Подачу».' : by ? `Это делает «${MACHINES[by.by].name}».` : ''); }
+  private tip(u: Unit): Kid { return this.live(() => { const n = u.node, k = n instanceof Maker && this.w.state(u) === 'need' ? n.lacks[0] : ''; if (!k) return ''; const by = madeBy(k)[0]; return ` Не хватает: ${itemName(k).toLowerCase()}. ${buyable(k) ? 'Поставь «Подачу».' : by ? `Это делает «${MACHINES[by.by].name}».` : ''}`; }, 'woe'); }
   private sides(u: Unit) { const bits = u.num || 15; return h('div', { class: 'pick wsides' }, [2, 3, 1, 0].map(d => h('button', { class: 'chip', type: 'button', 'aria-label': SIDES[d], 'aria-pressed': String(!!(bits >> d & 1)), onclick: () => { let v = bits ^ 1 << d; if (!v) v = 15; this.w.tune(u, { num: v === 15 ? 0 : v }); this.snd('click'); this.touch(); this.again(); } }, h('i', { class: 'warrow', style: `rotate:${ARROW[d] - (d & 1 ? 0 : 0)}deg` })))); }
   private recipeCard(q: Make, on: boolean, fn: () => void) {
     const shut = q.lvl > this.w.p.lvl, [k, n] = Object.entries(q.gives)[0];
@@ -299,17 +308,19 @@ export class Factory {
   private picker(now: string, none: boolean, fn: (k: string) => void, feed: boolean) {
     const made = Object.keys(GOODS).filter(k => GOODS[k].lvl <= this.w.p.lvl), s = this.app.g.s, supply = Object.keys(SUPPLY), raw = [...Object.keys(D.CROPS), ...Object.keys(D.TREES).map(k => '#' + k), ...Object.keys(D.ANIMALS).map(k => '@' + k)].filter(k => usedIn(k).length || k in FUEL || !feed), goods = made.map(k => '%' + k).filter(k => !(k in SUPPLY));
     const here = [...new Set(this.w.units.flatMap(u => u.make ? Object.keys(u.make.gives) : u.id === 'out' && u.set ? [u.set] : []))];
-    const list = this.shelf === 'raw' ? raw : this.shelf === 'goods' ? goods : this.shelf === 'supply' ? supply : feed || !here.length ? [...supply, ...raw.filter(k => usedIn(k).some(m => m.lvl <= this.w.p.lvl))] : here, show = list.filter(k => !this.find || itemName(k).toLowerCase().includes(this.find)).sort((a, b) => Number(b === now) - Number(a === now) || (this.shelf ? itemName(a).localeCompare(itemName(b), 'ru') : 0));
+    const list = this.shelf === 'raw' ? raw : this.shelf === 'goods' ? goods : this.shelf === 'supply' ? supply : feed || !here.length ? [...supply, ...raw.filter(k => usedIn(k).some(m => m.lvl <= this.w.p.lvl))] : here, show = list.filter(k => itemName(k).toLowerCase().includes(this.want)).sort((a, b) => Number(b === now) - Number(a === now) || (this.shelf ? itemName(a).localeCompare(itemName(b), 'ru') : 0));
     const grid = h('div', { class: 'grid wgoods' }, none ? h('button', { class: 'item wgood', type: 'button', 'aria-pressed': String(!now), onclick: () => fn('') }, h('b', {}, 'Всё подряд')) : null, show.map(k => h('button', { class: 'item wgood', type: 'button', 'aria-pressed': String(k === now), title: itemName(k), onclick: () => fn(k) }, this.item(k, 36), h('small', {}, itemName(k)), feed ? h('em', {}, s.items[k] > 0 ? `${num(s.items[k])} на складе` : buyable(k) ? `${coins(pieceCost(k))} за шт` : 'нет') : null)));
     return [h('div', { class: 'wfind' }, h('div', { class: 'pick' }, ([['', feed ? 'Нужное сейчас' : 'Есть в цеху'], ['supply', 'Закупка'], ['raw', 'Урожай'], ['goods', 'Товары завода']] as const).map(([v, t]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(v === this.shelf), onclick: () => { this.shelf = v; this.snd('tab'); this.again(); } }, t))), this.search()), grid];
   }
-  private search() { const q = h('input', { type: 'search', placeholder: 'Найти…', 'aria-label': 'Найти', value: this.find, oninput: () => { this.find = q.value.trim().toLowerCase(); clearTimeout(this.typing); this.typing = window.setTimeout(() => { this.again(); const n = this.app.ui.win.el.querySelector<HTMLInputElement>('input[type=search]'); n?.focus(); n?.setSelectionRange(99, 99); }, 250); } }); return q; }
+  private search() { const q = h('input', { type: 'search', placeholder: 'Найти…', 'aria-label': 'Найти', value: this.find, oninput: () => { this.find = q.value; clearTimeout(this.typing); this.typing = window.setTimeout(() => { this.again(); const n = this.app.ui.win.el.querySelector<HTMLInputElement>('input[type=search]'); n?.focus(); n?.setSelectionRange(99, 99); }, 250); } }); return q; }
   private typing = 0;
+  /** Что ищут. Печатают как удобно, а в чужом окне прежние слова не мешают. */
+  private get want() { return this.find.trim().toLowerCase(); } private sought: unknown = null;
   private sales() { const { w } = this, list = Object.values(GOODS).filter(g => g.gain && w.p.made[g.id]).sort((a, b) => b.gain - a.gain).slice(0, 12); return list.length ? h('div', { class: 'wsales' }, list.map(g => h('div', {}, this.link('%' + g.id, this.item('%' + g.id, 26)), h('span', {}, g.name), this.live(() => `${coins(w.price('%' + g.id))} мон.`), this.live(() => `спрос ${Math.floor(w.demand('%' + g.id))}`)))) : null; }
 
   // ------------------------------------------------------------ книга
   private book(): [Kid, Kid?, Kid?, string?] {
-    const { p } = this.w, q = this.find, all = Object.values(GOODS).filter(g => g.cat !== 'supply' && (!q || g.name.toLowerCase().includes(q))), known = all.filter(g => g.lvl <= p.lvl).length;
+    const { p } = this.w, q = this.want, all = Object.values(GOODS).filter(g => g.cat !== 'supply' && (!q || g.name.toLowerCase().includes(q))), known = all.filter(g => g.lvl <= p.lvl).length;
     return [[h('div', { class: 'wfind' }, h('p', { class: 'note left' }, h('b', {}, `Открыто ${known} из ${all.length}. `), 'Нажми на товар: увидишь, из чего он, сколько каких станков нужно и куда идёт дальше.'), this.search()), CATS.map(([c, t]) => { const list = all.filter(g => g.cat === c).sort((a, b) => a.lvl - b.lvl); return list.length ? [h('h3', {}, t), h('div', { class: 'grid wgoods' }, list.map(g => h('button', { class: 'item wgood' + (g.lvl > p.lvl ? ' locked' : ''), type: 'button', onclick: () => { this.snd('click'); this.app.ui.open('works-book', '%' + g.id); } }, this.item('%' + g.id, 42), h('small', {}, g.name), h('em', {}, g.lvl > p.lvl ? `уровень ${g.lvl}` : p.made[g.id] ? `сделано ${num(p.made[g.id])}` : coins(g.cost + g.gain)))))] : null; })], null, null, 'wide'];
   }
   /** Вся цепочка: на один станок в конце сколько нужно остальных. */

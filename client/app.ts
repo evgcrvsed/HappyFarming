@@ -96,14 +96,14 @@ export class App {
     const { g, sim } = this;
     g.on = e => this.event(e); g.echo = e => this.guests.echo(e); this.factory.hook();
     sim.on = e => {
-      if (e.t === 'step') { if (g.visit && e.who === sim.ivan) return; const [x, y] = iso(e.x, e.y), [v, p] = this.hear(x, y); this.snd.play('step', v * (e.who === sim.me ? .55 : .3), p); }
+      if (e.t === 'step') { if (this.factory.on || g.visit && e.who === sim.ivan) return; const [x, y] = iso(e.x, e.y), [v, p] = this.hear(x, y); this.snd.play('step', v * (e.who === sim.me ? .55 : .3), p); }
       else if (e.t === 'queue') this.ui.refresh();
     };
   }
   event(e: Ev) {
     this.w.event(e); this.ui.event(e);
     if (e.t === 'help') this.guests.help(e.act, e.x, e.y);
-    if (e.t === 'sound') { if (e.x === undefined) this.snd.play(e.id); else { const [x, y] = iso(e.x, e.y!), [v, p] = this.hear(x, y); this.snd.play(e.id, v, p, /^(crow|toad|sparrow|bee)$/.test(e.id) ? 'nature' : 'sound'); } }
+    if (e.t === 'sound') { if (e.x === undefined) this.snd.play(e.id); else if (!this.factory.on) { const [x, y] = iso(e.x, e.y!), [v, p] = this.hear(x, y); this.snd.play(e.id, v, p, /^(crow|toad|sparrow|bee)$/.test(e.id) ? 'nature' : 'sound'); } }
   }
   /** Насколько громко и с какой стороны слышно точку мира. */
   private hear(x: number, y: number): [number, number] {

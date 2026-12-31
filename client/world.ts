@@ -16,7 +16,7 @@ import { Tree, TreeView } from './trees.ts';
 import { Flocks, type Birdie } from './birds.ts';
 import { Wild } from './life.ts';
 import { BeastView, House, PathView, Person, PetView, Plant, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
-import { Weather } from './weather.ts';
+import { skyAt, Weather } from './weather.ts';
 import { Seasons, Year } from './year.ts';
 import type { Season } from '../shared/season.ts';
 
@@ -281,7 +281,7 @@ export class World {
       else if (e.kind === 'pollen') { s.pollen(x, y - (v?.top() ?? 20) * .7, 9); s.fly('fx_pollen', { x, y: y - (v?.top() ?? 20) * .7, vy: -7, life: 1, size: 20, grow: .7, alpha: .85 }); v?.spring.kick(1); }
       else if (e.kind === 'scare') { if (v instanceof ThingView) v.startle(); s.dust(x, y, 3); }
     } else if (e.t === 'float') this.float(e.x, e.y, e.text, e.kind);
-    else if (e.t === 'size') { this.size(); for (const o of this.g.farm.objs) this.trim(o, true); this.lawn.touch(); this.hideMeadow(); }
+    else if (e.t === 'size') { this.size(); this.plant.destroy(); this.plant = new Plant(this); for (const o of this.g.farm.objs) this.trim(o, true); this.lawn.touch(); this.hideMeadow(); }
     else if (e.t === 'level') { if (!this.g.visit) this.house.set(e.level); const [x, y] = iso(this.sim.me.x, this.sim.me.y); s.party(x, y - 50); s.twinkle(x, y - 30, 10, 60); }
   }
 
@@ -589,6 +589,12 @@ export class World {
   now = Date.now() / 1000; clock = () => Date.now() / 1000;
   /** Чья это ферма: по имени у неё свои птицы и бабочки. */
   place = () => this.g.visit?.name ?? '';
+  /** Открыт завод, фермы не видно, а дела на ней идут. Погоду правилам говорим по-прежнему, а надписи, брызги и толчки не копим: иначе всё это разом выскочит, когда игрок вернётся. */
+  idle() {
+    const { rain } = this.g; rain.here = rain.home = skyAt(this.year.season(), this.clock()) === 'rain';
+    for (const v of this.views.values()) v.spring.x = v.spring.v = 0;
+    for (const f of this.anims.splice(0)) for (let i = 0; i < 40 && f(.25); i++); this.sparks.clear();
+  }
   tick(dt: number) {
     this.t += dt; this.now += dt;
     const lag = this.clock() - this.now; this.now += Math.abs(lag) > 1.5 ? lag : lag * Math.min(1, dt * .7);

@@ -604,6 +604,7 @@ body:has(.tut:not([hidden])) .heard { bottom: calc(246px + var(--b)); }
 .cloud.under::after { bottom: auto; top: -7px; transform: rotate(225deg); }
 
 /* ---------------------------------------------------------------- тесное окно: кнопки в углу одна над другой */
+@media (max-width: 1355px) { body:not(.phone, .tight) .corner { gap: 4px; } body:not(.phone, .tight) .corner .round { width: 46px; height: 46px; } }
 .tight .corner { flex-direction: column-reverse; align-items: center; gap: 7px; }
 .tight .chat, .tight .heard { left: calc(74px + var(--l)); bottom: calc(80px + var(--b)); }
 .tight .tut { left: calc(74px + var(--l)); }
@@ -1349,7 +1350,9 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 #works { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 #works .panel, #works button { pointer-events: auto; }
 .wpad { position: absolute; inset: 0; z-index: 4; touch-action: none; }
-.works #hud > :not(.top), .works .sky, .works .finger { display: none !important; }
+.works #hud > :not(.top, .levelup, .bottom), .works .bottom > :not(.net), .works .sky, .works .finger { display: none !important; }
+.works #hud .bottom { bottom: auto; top: calc(84px + var(--t)); }
+.tall.works #hud :is(.bottom, .levelup) { top: calc(180px + var(--t)); }
 .wtop { position: absolute; top: calc(10px + var(--t)); left: calc(366px + var(--l)); display: flex; align-items: center; gap: 14px; padding: 7px 18px 8px 10px; border-radius: 20px; }
 .wlvl { position: relative; width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(#dfe8f6, #f4e6cf); box-shadow: inset 0 0 0 1.5px var(--line); display: grid; place-items: center; }
 .wlvl > b { position: absolute; right: -6px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--orange2); color: #fff; font: 900 13px/22px 'Nunito Variable', sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--cream); }
@@ -1397,7 +1400,8 @@ body:not(.phone) .win.games.play:not(.mines) { width: min(1240px, 100%, calc(100
 .warrow { align-self: center; flex: none; width: 24px; height: 16px; background: var(--orange2); clip-path: polygon(0 32%, 55% 32%, 55% 0, 100% 50%, 55% 100%, 55% 68%, 0 68%); }
 .wlink { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; border-radius: 10px; }
 .wlink:hover { filter: brightness(1.08); }
-.woe { color: var(--red); }
+.woe { color: var(--red); font-weight: 800; }
+@media (pointer: fine) { .wtools .wbtn { position: static; } .wstat { position: relative; } .wstat[data-tip]::after { bottom: auto; top: calc(100% + 15px); white-space: normal; } }
 .wrec { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .wcard { min-height: 116px; padding: 9px 7px; border: 2px solid transparent; }
 .wcard b { line-height: 1.12; font-size: 14.5px; }

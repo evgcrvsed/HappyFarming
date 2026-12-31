@@ -185,7 +185,7 @@ export class Ui implements Face {
   busy() { return this.win.isOpen || this.app.factory.on; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
-    if (name === { sell: 'store', bird: 'bird', season: 'shop' }[this.advice]) this.heeded();
+    if (name === { sell: 'store', bird: 'bird', season: 'shop', works: 'works-help' }[this.advice]) this.heeded();
     this.win.open(name, arg);
   }
   toolChanged() {
@@ -288,8 +288,8 @@ export class Ui implements Face {
   }
 
   // ------------------------------------------------------------ сообщения
-  /** box - где всплыть, если не там, где обычно. */
-  toast(msg: string, bad = false, face = '', box = this.e.toasts) {
+  /** box - где всплыть, если не там, где обычно. На заводе свой уголок: привычный там спрятан. */
+  toast(msg: string, bad = false, face = '', box = this.app.factory?.on ? this.app.factory.toasts : this.e.toasts) {
     const same = [...box.children].find(c => (c as HTMLElement).dataset.msg === msg) as HTMLElement | undefined;
     if (same) { same.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 200); return; }
     const el = h('div', { class: 'toast panel' + (bad ? ' bad' : ''), 'data-msg': msg }, face && icon(this.art, face, 34, 34), h('span', {}, msg));

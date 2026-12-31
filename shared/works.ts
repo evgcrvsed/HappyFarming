@@ -32,6 +32,8 @@ export interface Plant {
   name: string; hall: number; lvl: number; xp: number; t: number; rows: Row[]; purse: number; keep: number;
   /** Неполные ящики: сколько штук урожая не хватило до целого. */
   loose: Record<string, number>;
+  /** Сколько на заводе купленного урожая, в штуках. На склад фермы он не попадает, вместо него возвращаются монеты: иначе заказы соседей можно было бы закрывать, ничего не выращивая. */
+  bought: Record<string, number>;
   /** Спрос: сколько ещё возьмут по полной цене и когда это посчитали. */
   want: Record<string, [number, number]>;
   made: Record<string, number>; deals: Deal[]; plans: Plan[];
@@ -69,8 +71,9 @@ abstract class Node {
   take(_item: string, _dir: number, _t: number): boolean { return false; }
   /** Сейчас не взял: позовёт того, кто ждёт, когда появится место. */
   wait(n: Node, _t: number) { if (!this.queue.includes(n)) this.queue.push(n); }
-  wake(t: number) { if (t < this.due - EPS) { this.due = t; this.w.push(t, this); } }
-  freed(t: number) { if (this.queue.length) { const q = this.queue; this.queue = []; for (const n of q) n.wake(t); } }
+  /** first - при равном времени раньше остальных: кто уже ждал, тот и проходит, иначе на полной ленте боковой вход не дождался бы никогда. */
+  wake(t: number, first = false) { if (t < this.due - EPS) { this.due = t; this.w.push(t, this, first); } }
+  freed(t: number) { if (this.queue.length) { const q = this.queue; this.queue = []; for (const n of q) n.wake(t, true); } }
   /** Что внутри, строкой для сохранения. */
   abstract bag(t: number): string;
 }
@@ -95,7 +98,7 @@ export class Line extends Node {
   }
   /** Когда первый в очереди доедет до края. */
   private ripe() { return Math.max(this.t0[0] + this.len / this.v, this.last + GAP / this.v); }
-  override wait(n: Node, t: number) { if (this.items.length < this.room) n.wake(Math.max(t, this.came + GAP / this.v)); else super.wait(n, t); }
+  override wait(n: Node, t: number) { if (this.items.length < this.room) n.wake(Math.max(t, this.came + GAP / this.v), true); else super.wait(n, t); }
   act(t: number) {
     if (!this.items.length) return;
     const r = this.ripe();
@@ -198,7 +201,7 @@ export class Maker extends Giver {
   act(t: number) {
     const m = this.u.make;
     if (m && t >= this.end - EPS) {
-      this.end = Infinity;
+      this.end = Infinity; for (const [k, n] of Object.entries(m.need)) this.w.gone(k, n);
       for (const [k, n] of Object.entries(m.gives)) { this.out.set(k, (this.out.get(k) ?? 0) + n); this.w.produced(this.u, k, n, t); }
       this.w.learn(m); this.begin(t);
     }
@@ -233,7 +236,7 @@ export class Out extends Giver {
     if (this.due2 && t >= this.due2 - EPS) { this.have += BATCH; this.due2 = 0; }
     if (this.have < BATCH / 2 && !this.due2) {
       if (u.num !== 2 && w.grab(item)) { this.have += pieces(item); this.mine += pieces(item); }
-      else if (u.num !== 1 && buyable(item)) { this.poor = !w.order(u, item, t); if (!this.poor) this.wake(this.due2 = t + TRIP); else if (!this.have) this.wake(t + 5); }
+      else if (u.num !== 1 && buyable(item)) { this.poor = !w.order(u, item, t); if (!this.poor) this.wake(this.due2 = t + TRIP / BOOST[u.lvl]); else if (!this.have) this.wake(t + 5); }
       else if (!this.have) { w.hungry.add(this); return; }
     }
     if (!this.have) { if (this.due2) this.wake(this.due2); return; }
@@ -283,7 +286,7 @@ export class Steam extends Node {
   override take(item: string, _dir: number, t: number) { let n = 0; for (const v of this.fuel.values()) n += v; if (!FUEL[item] || this.u.off || n >= 6) return false; this.fuel.set(item, (this.fuel.get(item) ?? 0) + 1); this.light(t); return true; }
   private light(t: number) {
     if (this.burning(t) || this.u.off) return;
-    for (const [k, n] of this.fuel) { if (n > 1) this.fuel.set(k, n - 1); else this.fuel.delete(k); this.wake(this.till = t + FUEL[k]); this.w.meter('used', k).add(t); this.w.repower(t); this.freed(t); return; }
+    for (const [k, n] of this.fuel) { if (n > 1) this.fuel.set(k, n - 1); else this.fuel.delete(k); this.wake(this.till = t + FUEL[k]); this.w.meter('used', k).add(t); this.w.gone(k, 1); this.w.repower(t); this.freed(t); return; }
   }
   act(t: number) { if (!this.burning(t)) { this.light(t); this.w.repower(t); } else this.wake(this.till); }
   bag(t: number) { const left = Math.ceil(this.till - t); return left > 0 || this.fuel.size ? `${count(this.fuel)}|${Math.max(0, left)}` : ''; }
@@ -293,7 +296,7 @@ export class Steam extends Node {
 export const STATES = { work: 'Работает', slow: 'Мало энергии', need: 'Ждёт сырьё', full: 'Ждёт, пока заберут готовое', set: 'Не настроен', off: 'Выключен', money: 'Мало монет', idle: 'Пусто', end: 'Никуда не ведёт' } as const;
 export type State = keyof typeof STATES;
 
-export function newPlant(): Plant { return { name: '', hall: 0, lvl: 1, xp: 0, t: 0, rows: starter(), purse: 0, keep: 200, loose: {}, want: {}, made: {}, deals: [], plans: [] }; }
+export function newPlant(): Plant { return { name: '', hall: 0, lvl: 1, xp: 0, t: 0, rows: starter(), purse: 0, keep: 200, loose: {}, bought: {}, want: {}, made: {}, deals: [], plans: [] }; }
 /** Линия, которая работает с первой минуты: из кукурузы и морской воды получаются лепёшки. */
 export function starter(): Row[] {
   const belt = (x: number, y: number, rot: number, n: number): Row[] => Array.from({ length: n }, (_, i) => ['belt', x + DX[rot] * i, y + DY[rot] * i, rot] as Row);
@@ -311,9 +314,9 @@ export function cleanPlant(p: any): Plant {
   const nums = (v: any, ok: (k: string) => boolean) => Object.fromEntries(Object.entries(obj(v)).filter(([k, q]) => ok(k) && whole(q)).map(([k, q]) => [k, whole(q)])), hall = Math.min(HALLS.length - 1, whole(p.hall));
   return {
     name: typeof p.name === 'string' ? p.name.slice(0, 30) : '', hall, lvl: Math.max(1, Math.min(TOP, whole(p.lvl))), xp: whole(p.xp), t: typeof p.t === 'number' && p.t > 0 ? p.t : 0, rows: cleanRows(p.rows, HALLS[hall][0], HALLS[hall][1]), purse: typeof p.purse === 'number' && p.purse > 0 && p.purse < 10 ? p.purse : 0, keep: typeof p.keep === 'number' ? whole(p.keep) : n.keep,
-    loose: nums(p.loose, known), made: nums(p.made, k => Object.hasOwn(GOODS, k)), want: Object.fromEntries(Object.entries(obj(p.want)).filter(([k, v]) => Object.hasOwn(GOODS, k) && Array.isArray(v) && v.every((q: unknown) => typeof q === 'number' && Number.isFinite(q)))) as Plant['want'],
+    loose: nums(p.loose, known), bought: nums(p.bought, known), made: nums(p.made, k => Object.hasOwn(GOODS, k)), want: Object.fromEntries(Object.entries(obj(p.want)).filter(([k, v]) => Object.hasOwn(GOODS, k) && Array.isArray(v) && v.every((q: unknown) => typeof q === 'number' && Number.isFinite(q)))) as Plant['want'],
     deals: list(p.deals).filter(d => d && known(d.item) && whole(d.n) && whole(d.gold)).slice(0, 3).map(d => ({ who: String(d.who).slice(0, 40), item: d.item, n: whole(d.n), gold: whole(d.gold), xp: whole(d.xp) })),
-    plans: list(p.plans).filter(q => q && Array.isArray(q.rows)).slice(0, PLANS).map(q => ({ name: String(q.name ?? '').slice(0, 24), w: Math.min(44, whole(q.w)) || 1, h: Math.min(26, whole(q.h)) || 1, rows: cleanRows(q.rows, 44, 26) })),
+    plans: list(p.plans).filter(q => q && Array.isArray(q.rows)).slice(0, PLANS).map(q => ({ name: String(q.name ?? '').slice(0, 24), w: Math.min(44, whole(q.w)) || 1, h: Math.min(44, whole(q.h)) || 1, rows: cleanRows(q.rows, 44, 44) })),          // чертёж могли сохранить повёрнутым
   };
 }
 export const PLANS = 12;
@@ -354,7 +357,7 @@ export class Works {
   rate(kind: 'made' | 'used' | 'sold' | 'stored', item: string) { return this.meters.get(kind + item)?.at(this.t) ?? 0; }
 
   // ------------------------------------------------------------ ход времени
-  push(t: number, n: Node) { const { heap } = this; let i = heap.push([t, this.seq++, n]) - 1; const v = heap[i]; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] < v[0] || heap[p][0] === v[0] && heap[p][1] < v[1]) break; heap[i] = heap[p]; i = p; } heap[i] = v; }
+  push(t: number, n: Node, first = false) { const { heap } = this; let i = heap.push([t, first ? this.seq++ - 1e15 : this.seq++, n]) - 1; const v = heap[i]; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] < v[0] || heap[p][0] === v[0] && heap[p][1] < v[1]) break; heap[i] = heap[p]; i = p; } heap[i] = v; }
   private pop() {
     const { heap } = this, top = heap[0], v = heap.pop()!, less = (a: [number, number, Node], b: [number, number, Node]) => a[0] < b[0] || a[0] === b[0] && a[1] < b[1];
     if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && less(heap[c + 1], heap[c])) c++; if (!less(heap[c], v)) break; heap[i] = heap[c]; i = c; } heap[i] = v; }
@@ -392,10 +395,11 @@ export class Works {
       const sales = [...this.tally].map(([k, n]) => [k, (n - (sold.get(k) ?? 0)) / ran] as const).filter(q => q[1] > 0), bulk = sales.reduce((n, [k, v]) => n + v * (k[0] === '%' && GOODS[k.slice(1)].gain ? GOODS[k.slice(1)].cost + GOODS[k.slice(1)].gain * BULK : this.price(k)), 0);
       let T = left;
       for (const [k, v] of flow) if (v < 0) T = Math.min(T, (now.get(k) ?? 0) / -v);
+      for (const u of this.units) if (u.id === 'in' && u.num) for (const [k, v] of flow) { const room = (u.num * pieces(k) - (now.get(k) ?? 0)) / v; if ((!u.set || u.set === k) && room >= 0) T = Math.min(T, room); }          // «держать не больше» действует и ночью
       if (cost > bulk) T = Math.min(T, Math.max(0, s.gold - p.keep) / (cost - bulk));
       T = Math.floor(T);
       if (T < 60) continue;                                                                       // вот-вот что-то кончится: считаем дальше честно
-      this.pack(); const rows = this.units.map(u => u.row());
+      this.pack();
       for (const [k, v] of flow) { const all = Math.max(0, Math.round((now.get(k) ?? 0) + v * T)), n = pieces(k); s.items[k] = Math.floor(all / n); if (all % n) p.loose[k] = all % n; else delete p.loose[k]; }
       for (const k of Object.keys(p.made)) p.made[k] += Math.round((p.made[k] - (made[k] ?? 0)) / ran * T);
       let gold = -cost * T;
@@ -406,7 +410,7 @@ export class Works {
         gold += n * (g.cost + g.gain * BULK) + best * g.gain * (1 - BULK); p.want[g.id] = [Math.min(most(g.hour), pool - best), this.t + T];
       }
       s.gold = Math.max(0, s.gold + Math.floor(gold)); this.study((this.learnt - xp) / ran * T);
-      this.t += T; left -= T; this.load(rows);
+      this.t += T; left -= T; this.build();          // станки те же самые: на них смотрят открытые окна
     }
     this.lazy = false;
   }
@@ -416,7 +420,12 @@ export class Works {
   // ------------------------------------------------------------ склад, деньги, спрос
   stock(item: string) { return this.s.items[item] || 0; }
   grab(item: string) { if (this.stock(item) < 1) return false; this.s.items[item]--; for (const u of this.units) if (u.id === 'in' && u.num) u.node!.freed(this.t); return true; }
+  private cash(gold: number) { this.p.purse += gold; const all = Math.floor(this.p.purse); this.p.purse -= all; this.s.gold += all; }
+  /** Столько купленного ушло в дело. */
+  gone(item: string, n: number) { const { bought } = this.p; if (bought[item] > n) bought[item] -= n; else delete bought[item]; }
   put(item: string, n: number) {
+    const back = Math.min(n, this.p.bought[item] ?? 0);
+    if (back) { const gold = pieceCost(item) * back; this.gone(item, back); this.paid -= gold; this.cash(gold); n -= back; if (!n) return; }
     const { loose } = this.p, k = pieces(item), all = (loose[item] || 0) + n, box = Math.floor(all / k);
     if (all % k) loose[item] = all % k; else delete loose[item];
     if (!box) return;
@@ -426,7 +435,8 @@ export class Works {
   order(u: Unit, item: string, t: number): boolean {
     const gold = Math.ceil(pieceCost(item) * BATCH);
     if (this.s.gold - gold < this.p.keep) return false;
-    this.s.gold -= gold; this.on({ t: 'order', u, item, gold });
+    this.s.gold -= gold; if (item[0] !== '%') this.p.bought[item] = (this.p.bought[item] ?? 0) + BATCH;
+    this.on({ t: 'order', u, item, gold });
     return true;
   }
   /** Сколько штук ещё возьмут по полной цене. Спрос возвращается сам. */
@@ -438,7 +448,7 @@ export class Works {
     const gold = this.price(item, t), d = this.demand(item, t);
     this.tally.set(item, (this.tally.get(item) ?? 0) + 1);
     if (d >= 1) this.p.want[item.slice(1)] = [d - 1, t];
-    this.p.purse += gold; const all = Math.floor(this.p.purse); this.p.purse -= all; this.s.gold += all;
+    this.cash(gold); this.gone(item, 1);
     this.income.add(t, gold); this.meter('sold', item).add(t); this.on({ t: 'sold', u, item, gold });
   }
   produced(u: Unit, item: string, n: number, t: number) {
@@ -564,7 +574,7 @@ export class Works {
   /** Груз из снесённого станка уходит на склад. */
   private spill(u: Unit) {
     if (u.belt || u.id === 'bridge' || u.id === 'cross' || u.kind.group === 'move') { for (const q of u.bag.split(' ')) { const [k] = q.split(':'); if (known(k)) this.put(k, 1); } } else if (u.id === 'out') { const [a, b] = u.bag.split('|'), n = (+a || 0) + (+b > 0 ? BATCH : 0); if (n > 0 && known(u.set)) this.put(u.set, n); }          // то, что ещё в пути, уже оплачено: грузовик довезёт до склада
-    else for (const part of u.bag.split('|')) for (const [k, n] of parse(part)) this.put(k, n);
+    else { const part = u.bag.split('|'); for (const q of part) for (const [k, n] of parse(q)) this.put(k, n); if (u.make && +part[2] > 0) for (const [k, n] of Object.entries(u.make.need)) this.put(k, n); }          // и то, что станок уже начал
     u.bag = '';
   }
   remove(list: Unit[]): number { const all = list.filter(u => this.units.includes(u)), gold = all.reduce((n, u) => n + Works.worth(u), 0); if (all.length) this.edit(() => { for (const u of all) { this.spill(u); this.units.splice(this.units.indexOf(u), 1); } this.s.gold += gold; }, !this.group); return gold; }
@@ -601,7 +611,7 @@ export class Works {
   }
   static planCost(p: Plan) { return p.rows.reduce((n, r) => n + MACHINES[r[0]].cost, 0); }
   /** Поворачивает чертёж на четверть. */
-  static spin(p: Plan): Plan { return { ...p, w: p.h, h: p.w, rows: p.rows.map(r => { const u = new Unit(r); const x = p.h - u.y - u.h; return bare([u.id, x, u.x, (u.rot + 1) & 3, u.set, 0, '', +u.off, u.num]); }) }; }
+  static spin(p: Plan): Plan { return { ...p, w: p.h, h: p.w, rows: p.rows.map(r => { const u = new Unit(r), x = p.h - u.y - u.h, sides = u.kind.group === 'make' || u.id === 'bunker'; return bare([u.id, x, u.x, (u.rot + 1) & 3, u.set, 0, '', +u.off, sides ? (u.num << 1 | u.num >> 3) & 15 : u.num]); }) }; }
   planFails(p: Plan, x: number, y: number): string {
     const late = Math.max(...p.rows.map(r => MACHINES[r[0]].lvl), ...p.rows.map(r => MAKES[r[4] ?? '']?.lvl ?? 1));
     if (late > this.p.lvl) return `Откроется на ${late} уровне завода`;

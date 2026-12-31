@@ -102,7 +102,8 @@ class Stand {
   tick(dt: number, seen: boolean) {
     const { u, h } = this, w = h.works, busy = u.id === 'ship' ? (this.load -= dt) > 0 : this.state === 'work' || this.state === 'slow';
     this.t += dt;
-    if ((this.check -= dt) < 0) { this.check = .3; const s = w.state(u); if (s !== this.state) { this.state = s; this.mood(); if (!this.seen && u.kind.group === 'make') this.draw(); } if (this.icon && !this.icon.visible && this.seen) this.draw(); }
+    if ((this.check -= dt) < 0) { this.check = .3; const s = w.state(u); if (s !== this.state) { this.state = s; this.mood(); if (!this.seen && u.kind.group === 'make') this.draw(); } }
+    if (this.icon && this.seen) { const q = h.pic(this.seen); if (q ? q !== this.icon.texture || !this.icon.visible : this.icon.visible) this.draw(); }          // пока игрок был на ферме, видеопамять от этого атласа могли освободить
     for (const s of this.lamp) s.alpha += ((busy ? .34 + .3 * h.dark + .06 * Math.sin(this.t * 13) : 0) - s.alpha) * Math.min(1, dt * 4);
     if (this.gold && (this.pay -= dt) < 0) { const n = Math.floor(this.gold); if (n) { h.float(u.cx, u.cy, 74, `+${n}`); this.gold -= n; this.pay = 1.6; } }
     if (!seen) return;
@@ -151,7 +152,7 @@ export class Hall {
   pic(item: string): Texture | null {
     const { art } = this.app, name = 'item_' + item;
     if (item[0] === '%' && !art.has(name)) return this.goods.texture(item.slice(1));
-    const r = art.rec(name); return r ? art.real(name, r) : null;
+    const r = art.rec(name); if (!r) return null; const t = art.real(name, r), s = t ? undefined : art.spare(r); return t ?? (s ? art.real(name, r, true, s) : null);          // крупная ещё едет: показываем лёгкую
   }
 
   // ------------------------------------------------------------ камера
@@ -335,13 +336,21 @@ export class Hall {
   /** Станок под точкой экрана: сначала смотрим, не задели ли высокий рисунок. */
   pick(px: number, py: number): Unit | undefined {
     const { x, y } = this.toWorld(px, py), w = this.works; let best: Unit | undefined, deep = -1; const c = this.cell(px, py), on = w.at(c.x, c.y);
-    for (const [u, s] of this.stands) if (u.w > 1 && u.cx + u.cy > deep) { const p = bulk(this.app.art, u.id), dx = x - s.box.x, dy = y - s.box.y; if (Math.abs(dx) < p.wide / 2 && dy > (u.w + u.h) * CY / 2 - p.top && dy < CY * 3 - Math.abs(dx) * .3) { best = u; deep = u.cx + u.cy; } }
+    for (const [u, s] of this.stands) if ((u.w > 1 || u.kind.group === 'store') && u.cx + u.cy > deep) { const p = bulk(this.app.art, u.id), dx = x - s.box.x, dy = y - s.box.y; if (Math.abs(dx) < p.wide / 2 && dy > (u.w + u.h) * CY / 2 - p.top && dy < (u.w + u.h) * CY * .75 - Math.abs(dx) * .3) { best = u; deep = u.cx + u.cy; } }
     return on && on.cx + on.cy > deep ? on : best ?? on;
+  }
+
+  private farT = 0; private matchT = 0;
+  /** Вблизи на обычном экране берём крупные картинки, как и на ферме, но только для того, что в цеху. */
+  private focus(dt: number) {
+    const { art, w } = this.app; if (art.own === 'hi' || weak && w.quality !== 'high') return;
+    if (this.cam.z * w.r.resolution > 1.25) { this.farT = 0; if (art.q !== 'hi') { art.q = 'hi'; this.matchT = 0; } } else if (art.q === 'hi' && (this.farT += dt) > 20) { art.q = 'lo'; this.matchT = 0; }
+    if ((this.matchT -= dt) < 0) { this.matchT = .35; art.match(p => { let q: Container = p; for (; ; q = q.parent) { if (!q.visible) return false; if (!q.parent) return q === this.stage; } }); }
   }
 
   // ------------------------------------------------------------ кадр
   tick(dt: number) {
-    const { app, works: w, cam: c } = this; this.t += dt;
+    const { app, works: w, cam: c } = this; this.t += dt; this.focus(dt);
     const s = app.w.year.season(); if (this.size !== w.p.hall || this.dress && !this.dress.startsWith(s)) { this.size = w.p.hall; this.scene(); this.turn = -1; }
     if (this.look !== app.art.man.v) { if (this.look) { for (const v of this.stands.values()) v.destroy(); this.stands.clear(); for (const q of this.trucks) q.s.destroy(); this.trucks = []; this.scene(); this.turn = -1; } this.look = app.art.man.v; }          // художник прислал новое
     if (this.of !== w) { this.of = w; this.turn = -1; }          // пришло сохранение с другого устройства: станки уже другие
