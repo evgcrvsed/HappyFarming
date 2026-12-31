@@ -31,6 +31,26 @@ class Stream {
 /** Что сейчас за окном, всё 0..1: от этого зависит фон. */
 export interface Mood { zoom: number; eve: number; night: number; rain: number; snow: number; warm: number }
 
+/** Гул цеха: низкий мотор, шорох лент и мерный стук. Тоже играем сами. */
+class Hum {
+  private out: GainNode; private lfo: OscillatorNode; private beat = 0; private ctx: AudioContext; private hiss: AudioBuffer;
+  constructor(ctx: AudioContext, to: AudioNode) {
+    this.ctx = ctx; this.out = ctx.createGain(); this.out.gain.value = 0; this.out.connect(to);
+    const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 210; low.Q.value = .6; low.connect(this.out);
+    for (const [f, v, type] of [[49, .2, 'triangle'], [73.6, .11, 'triangle'], [98.4, .07, 'sawtooth']] as [number, number, OscillatorType][]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g).connect(low); o.start(); }
+    const len = ctx.sampleRate * 2, b = this.hiss = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); let q = 0; for (let i = 0; i < len; i++) { q = q * .97 + (Math.random() * 2 - 1) * .03; d[i] = q * 6 * Math.min(1, i / 4000, (len - i) / 4000); }
+    const s = ctx.createBufferSource(), n = ctx.createGain(), p = ctx.createBiquadFilter(); s.buffer = b; s.loop = true; p.type = 'bandpass'; p.frequency.value = 520; p.Q.value = .5; n.gain.value = .22; s.connect(p).connect(n).connect(this.out); s.start();
+    this.lfo = ctx.createOscillator(); const w = ctx.createGain(); this.lfo.frequency.value = 2.1; w.gain.value = .07; this.lfo.connect(w).connect(n.gain); this.lfo.start();
+  }
+  tick(v: number) {
+    const { ctx, out } = this, t = ctx.currentTime; out.gain.setTargetAtTime(v * .34, t, .6);
+    if (v < .15 || t < this.beat) return;
+    this.beat = t + (1.35 - v * .55) * (Math.random() < .25 ? .5 : 1);                   // мягкий удар пресса, а иногда выдох пара
+    if (Math.random() < .2) { const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = this.hiss; f.type = 'highpass'; f.frequency.value = 2600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .7); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + .8); return; }
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(52, t + .1); g.gain.setValueAtTime(.42, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(out); o.start(t); o.stop(t + .22);
+  }
+}
+
 /** Дождь, зимний ветер и ночные сверчки: их проще и легче сыграть самим, чем качать файлами. */
 class Air {
   private rain: GainNode; private wind: GainNode; private song: GainNode; private next = 2; private t = 0;
@@ -69,7 +89,7 @@ export class Sound {
   private last = new Map<string, number>();
   private before = new Map<string, string>();
   private voices = 0;
-  private amb: Stream | null = null; private air: Air | null = null;
+  private amb: Stream | null = null; private air: Air | null = null; private shop: Hum | null = null; private noisy = 0;
   private music: Stream | null = null;
   private track = 0; private rest = 6; private order: string[] = [];
   opts: SoundOpts = { sound: true, music: true, nature: true };
@@ -130,6 +150,8 @@ export class Sound {
     src.onended = () => { this.voices--; };
     src.start();
   }
+  /** Какой гул слышно в цеху, 0..1. Пока его не просят, он молчит. */
+  hum(v: number) { this.noisy = v; }
   /** Каждый кадр: фон и музыка. */
   tick(dt: number, mood: Mood) {
     const ctx = this.ctx;
@@ -137,6 +159,8 @@ export class Sound {
     const a = this.amb, m = this.music, v = this.list.get('amb_day')?.vol ?? 1;
     if (this.opts.nature && a.el.paused && ctx.state === 'running') a.el.play().catch(() => {});
     this.air?.tick(dt, mood, this.opts.nature, ctx);
+    if (this.noisy > .01 && !this.shop && this.bus) this.shop = new Hum(ctx, this.bus.sound);
+    this.shop?.tick(this.opts.sound ? this.noisy : 0);
     // птицы поют днём и в тепле: в дождь, зимой и ночью почти замолкают
     a.to(this.opts.nature ? Math.round(v * (.34 + .1 * mood.zoom) * (1 - mood.eve * .35) * (1 - mood.night * .8) * (1 - mood.rain * .7) * (1 - mood.snow * .75) * 20) / 20 : 0, 1.5, ctx);
     if (!this.opts.nature && a.gain.gain.value < .01 && !a.el.paused) a.el.pause();

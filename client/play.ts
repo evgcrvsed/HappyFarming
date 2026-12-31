@@ -2,7 +2,7 @@
 import { BIRDS, RARE } from '../shared/birds.ts';
 import { D, info, num, plural, realTime, type Thing } from '../shared/data.ts';
 import { turned, type Obj } from '../shared/farm.ts';
-import { scares, type Act, type Game } from '../shared/game.ts';
+import { PLANT_LEVEL, scares, type Act, type Game } from '../shared/game.ts';
 import { cost } from '../shared/path.ts';
 import type { Birdie } from './birds.ts';
 import type { Guests } from './guests.ts';
@@ -30,6 +30,7 @@ export interface Face {
   readonly popped: boolean;
   shut(): void;
   petted(): void;
+  plant(): void;
   chat: { isOpen: boolean; open(): void; close(): void; rest(): void };
 }
 interface Touch { x: number; y: number; sx: number; sy: number; t: number; button: number; type: string }
@@ -183,6 +184,7 @@ export class Play {
       if (hit.folk) return this.guests.greet(hit.folk);
       if (hit.ivan) { this.ui.petted(); const v = sim.ivan; g.petIvan(v.x, v.y); sim.hug(); w.sparks.love(...iso(v.x, v.y), 5); return; }
       if (hit.house && !g.visit) return this.ui.open('stylist');
+      if (hit.plant && !g.visit) return this.ui.plant();
     }
     if (o && sim.drop(o.x, o.y)) return this.sound('cancel');
     const x = o ? o.x : Math.floor(c.x / 2) * 2, y = o ? o.y : Math.floor(c.y / 2) * 2;
@@ -352,7 +354,7 @@ export class Play {
     const f = this.tool === 'move' || this.tool === 'remove' ? null : this.w.birdAt(px, py), n = f ? this.g.s.birds[f.id] : 0;
     if (f) return n ? [BIRDS[f.id].name, `Встреч: ${n}`] : ['Новая птица!', RARE[BIRDS[f.id].rare], 'Нажми, и она появится в альбоме'];
     const q = this.w.pick(px, py);
-    return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : null;
+    return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : q.plant && this.tool === 'hand' && !this.g.visit ? ['Завод', this.g.canWork ? 'Нажми, чтобы войти' : `Откроется на ${PLANT_LEVEL} уровне`] : null;
   }
 
   // ------------------------------------------------------------ круг пугала

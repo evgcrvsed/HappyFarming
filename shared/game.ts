@@ -7,6 +7,7 @@ import { cleanLook } from './live.ts';
 import { BOARDS, type Size } from './mines.ts';
 import { CLASSIC, cleanRules, HUES, type Rules } from './snake.ts';
 import { daysLeft, SAY, seasonOf } from './season.ts';
+import { cleanPlant, newPlant, Works, type Deal, type Plant } from './works.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
@@ -34,6 +35,8 @@ export interface Save {
   wardrobe: string[]; dyes: Record<string, string>; outfits: Doll[];
   /** Мини-игры: сколько побед, лучшее время на каждом поле в секундах, сколько побед было в день day и за какую игру уже заплачено. */
   games: { won: number; best: Partial<Record<Size, number>>; snake: Crawls; chess: Score; checkers: Score; xo: Score; day: string; paid: number[]; keys: string[] };
+  /** Завод. Его нет, пока игрок туда не зашёл. */
+  plant?: Plant;
 }
 export const SCHEMA = 2;
 
@@ -47,7 +50,7 @@ export type Ev =
   | { t: 'obj'; o: Obj; how: 'add' | 'change' | 'remove' }
   | { t: 'level'; level: number }
   | { t: 'tut'; done: number }
-  | { t: 'advice'; id: 'pest' | 'sell' | 'bird' | 'season' }           // случилось впервые: Иван подскажет, что делать
+  | { t: 'advice'; id: 'pest' | 'sell' | 'bird' | 'season' | 'works' }           // случилось впервые: Иван подскажет, что делать
   | { t: 'award'; id: string; tier: number }
   | { t: 'size' }
   | { t: 'help'; act: Act; x: number; y: number }            // помог на ферме настоящего игрока: хозяину надо об этом сказать
@@ -90,6 +93,8 @@ export const PEST_LEVEL = 5;
 export const REAL_LEVEL = 10;
 const QUICK = 60;
 export const speedAt = (level: number) => level < REAL_LEVEL ? QUICK : 1;
+/** С этого уровня открыт завод, и столько монет Иван даёт на раскрутку. */
+export const PLANT_LEVEL = 3, PLANT_GIFT = 1500;
 /** На сколько полуклеток вокруг себя пугало прогоняет ворон и жаб: три грядки. */
 export const SCARE = 6;
 type Spot = { cx: number; cy: number };
@@ -135,6 +140,7 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']> & { key?: string }, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '', score = (q?: Partial<Score>): Score => ({ won: whole(q?.won), drawn: whole(q?.drawn), lost: whole(q?.lost) });
   const z = (m.snake && typeof m.snake === 'object' ? m.snake : {}) as Partial<Crawls>;
   out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), snake: { games: whole(z.games), ate: whole(z.ate), best: Object.fromEntries(Object.entries(z.best ?? {}).filter(([k, v]) => /^[sml][123][135][sto][0-9a-z]{1,6}$/.test(k) && whole(v)).map(([k, v]) => [k, whole(v)]).slice(-BESTS)), rules: cleanRules(z.rules), skin: whole(z.skin) % HUES }, chess: score(m.chess), checkers: score(m.checkers), xo: score(m.xo), day: text(m.day), paid: list(m.paid).map(whole).filter(Boolean).slice(0, WINS), keys: list(m.keys ?? [m.key]).map(text).filter(Boolean).slice(-RECALL) };
+  if (d.plant) out.plant = cleanPlant(d.plant); else delete out.plant;
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
   Farm.load(out.farm);                         // проверка, что ферма читается
@@ -156,6 +162,8 @@ function aid(f: Farm, o: Obj, act: Aid) { if (act === 'shoo') o.pest = ''; else 
 export class Game {
   s: Save;
   home: Farm;
+  /** Завод работает всё время, даже когда игрок на ферме или в гостях. */
+  works: Works | null = null;
   visit: Visit | null = null;
   dirty = 0;                                   // растёт при каждом изменении, по нему сохраняем
   on: (e: Ev) => void = () => {};
@@ -175,6 +183,7 @@ export class Game {
   constructor(s: Save, day = () => new Date()) {
     this.s = s; this.day = day; this.turn = this.season;
     this.home = Farm.load(s.farm);
+    if (s.plant) this.works = new Works(s.plant, s);
     this.freshen();
     while (s.orders.length < 3) s.orders.push(this.makeOrder());
   }
@@ -183,7 +192,7 @@ export class Game {
   timely(crop: string) { const c = D.CROPS[crop]; return !!c && (!c.season || c.season === this.season); }
   /** Сезонные растения, которые игрок может посадить прямо сейчас. */
   get seasonal() { return Object.keys(D.CROPS).filter(k => D.CROPS[k].season && D.CROPS[k].lvl <= this.s.level && this.timely(k)); }
-  dump(): Save { return { ...this.s, farm: this.home.dump() }; }
+  dump(): Save { return { ...this.s, farm: this.home.dump(), ...(this.works ? { plant: this.works.dump() } : {}) }; }
   get farm() { return this.visit ? this.visit.farm : this.home; }
 
   // ------------------------------------------------------------ сообщения
@@ -290,8 +299,14 @@ export class Game {
     if (this.visit || s.tut < D.TUTORIAL.length || s.seen.includes(key) || !this.seasonal.length) return;
     s.seen = [...s.seen.filter(k => !k.startsWith('season/')), key]; this.touch(); this.emit({ t: 'advice', id: 'season' });
   }
+  /** Завод уже можно открыть, а игрок о нём не знает: Иван один раз расскажет. */
+  plantNews() {
+    const s = this.s;
+    if (this.visit || this.works || !this.canWork || s.tut < D.TUTORIAL.length || s.seen.includes('works') || s.seen.includes('plant')) return;
+    s.seen.push('plant'); this.touch(); this.emit({ t: 'advice', id: 'works' });
+  }
   /** Совет не успели показать: расскажем в другой раз. */
-  unsaid(id: string) { this.s.seen = this.s.seen.filter(k => id === 'season' ? !k.startsWith('season/') : k !== id); this.touch(); }
+  unsaid(id: string) { this.s.seen = this.s.seen.filter(k => id === 'season' ? !k.startsWith('season/') : k !== (id === 'works' ? 'plant' : id)); this.touch(); }
   makeOrder(): Order {
     const s = this.s, lvl = s.level, pool = Object.keys(D.CROPS).filter(k => D.CROPS[k].lvl <= lvl && !D.CROPS[k].season).sort((a, b) => D.CROPS[a].lvl - D.CROPS[b].lvl);      // чаще просят то, что открылось недавно
     const now = s.tut < D.TUTORIAL.length || daysLeft(this.day()) < 4 ? [] : this.seasonal;                            // сезонное просят, пока его ещё успеют посадить
@@ -545,9 +560,28 @@ export class Game {
   /** Иван сказал, что обучение позади: больше ему об этом говорить не нужно, и задания новичка закрыты. */
   graduate() { this.s.seen.push('real'); this.s.tut = Math.max(this.s.tut, D.TUTORIAL.length); this.touch(); }
 
+  // ------------------------------------------------------------ завод
+  get canWork() { return !!this.works || this.s.level >= PLANT_LEVEL; }
+  /** Первый раз на заводе: там уже стоит работающая линия, а Иван даёт монет на сырьё. */
+  openPlant(): Works | null {
+    if (this.works || !this.canWork) return this.works;
+    this.s.plant = newPlant(); this.works = new Works(this.s.plant, this.s);
+    this.s.gold += PLANT_GIFT; this.touch(); this.emit({ t: 'money' });
+    return this.works;
+  }
+  /** Отдать заказ со склада. */
+  deliverDeal(n: number): Deal | null {
+    const d = this.works?.deliver(n);
+    if (!d) return null;
+    this.sound('sell'); this.earn(d.gold); this.addXp(d.xp);
+    return d;
+  }
+  private second = 1;
+
   // ------------------------------------------------------------ время
   /** Прошло dt настоящих секунд при открытой игре. */
   update(dt: number) {
+    if (this.works) { this.works.run(dt); if ((this.second -= dt) < 0) { this.second = 1; this.works.nudge(); } }
     const v = this.visit;
     if (v?.real) v.farm.advance(dt / 3600 * v.real.speed, !v.real.live);
     this.pour.here = v && this.rain.here ? this.pour.here + dt : 0;
@@ -656,6 +690,7 @@ export class Game {
   skip(sec: number) {
     const s = this.s, t = s.fuel_t + sec;
     this.athome(() => { for (const o of passed(s, this.home, sec)) this.changed(o); });
+    this.works?.away(sec);
     s.fuel = Math.min(D.FUEL_MAX, s.fuel + Math.floor(t / D.FUEL_REGEN_SEC)); s.fuel_t = t % D.FUEL_REGEN_SEC;
     this.touch(); this.emit({ t: 'money' });
   }
@@ -984,6 +1019,7 @@ export function catchUp(s: Save, now: number): number {
   passed(s, f, away);
   s.fuel = Math.min(D.FUEL_MAX, s.fuel + Math.floor(away / D.FUEL_REGEN_SEC));
   s.farm = f.dump();
+  if (s.plant) { const w = new Works(s.plant, s); w.away(away); s.plant = w.dump(); }
   s.time = now;
   return away;
 }

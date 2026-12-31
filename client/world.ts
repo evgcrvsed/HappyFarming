@@ -4,7 +4,7 @@ import type { Obj } from '../shared/farm.ts';
 import { SCARE, type Ev, type Game } from '../shared/game.ts';
 import { D } from '../shared/data.ts';
 import { seeded } from '../shared/farm.ts';
-import { MARGIN } from '../shared/path.ts';
+import { atPlant, MARGIN } from '../shared/path.ts';
 import { Pic, type Art } from './assets.ts';
 import { Bees } from './bees.ts';
 import type { Folk } from './guests.ts';
@@ -15,7 +15,7 @@ import { Sparks } from './sparks.ts';
 import { Tree, TreeView } from './trees.ts';
 import { Flocks, type Birdie } from './birds.ts';
 import { Wild } from './life.ts';
-import { BeastView, House, PathView, Person, PetView, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
+import { BeastView, House, PathView, Person, PetView, Plant, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
 import { Weather } from './weather.ts';
 import { Seasons, Year } from './year.ts';
 import type { Season } from '../shared/season.ts';
@@ -74,7 +74,7 @@ export class World {
   dome = new Sky(); far = new Container(); sky = new Container(); soil = new Container(); soilTop = new Container(); flat = new Container(); things = new Container(); air = new Container(); glows = new Container(); signs = new Container(); floats = new Container();
   private line = new Graphics(); private marks = new Graphics(); private areaMarks = new Graphics(); private frameG = new Graphics(); private ring = new Graphics();
   views = new Map<number, View>();
-  me!: Person; ivan!: Person; pet!: PetView; private rig!: RigView; house!: House; birds!: Flocks; private wild!: Wild; private bees!: Bees;
+  me!: Person; ivan!: Person; pet!: PetView; private rig!: RigView; house!: House; plant!: Plant; birds!: Flocks; private wild!: Wild; private bees!: Bees;
   /** Другие игроки на этой ферме. После смены фермы их заново расставляет crew. */
   folk = new Map<string, Folk>(); crew: () => void = () => {};
   private meadow: Pic[] = []; private grove: Tree[] = [];
@@ -153,13 +153,13 @@ export class World {
     this.views.clear(); this.spots.clear();
     for (const s of this.signs.children.slice()) s.destroy({ children: true });
     this.bubbles.clear(); this.badges = [];
-    this.me?.destroy(); this.ivan?.destroy(); this.pet?.destroy(); this.rig?.destroy(); this.house?.destroy(); this.wild?.destroy(); this.birds?.destroy(); this.bees?.destroy();
+    this.me?.destroy(); this.ivan?.destroy(); this.pet?.destroy(); this.rig?.destroy(); this.house?.destroy(); this.plant?.destroy(); this.wild?.destroy(); this.birds?.destroy(); this.bees?.destroy();
     for (const q of this.folk.values()) q.destroy();
     this.folk.clear(); this.sparks.clear();
     const f = this.g.farm, home = !this.g.visit;
     this.now = this.clock(); this.year.update(this.g.day()); this.dress(true);
     this.size();
-    this.house = new House(this); this.house.set(home ? this.g.s.level : this.g.visit!.level);
+    this.house = new House(this); this.house.set(home ? this.g.s.level : this.g.visit!.level); this.plant = new Plant(this);
     for (const o of f.objs) this.show(o, 'add');
     for (const v of this.views.values()) v.sync('add');                            // заборам нужны соседи, поэтому второй проход
     this.lawn.touch();
@@ -196,6 +196,7 @@ export class World {
     const n = this.g.farm.n, l = this.lawn;
     l.resize(n);
     for (let x = -6; x < 0; x++) for (let y = -6; y < 0; y++) if (x + y > -9 && x + y < -1) l.set(x, y, .45);      // у домика вытоптано
+    for (let x = 0; x < n; x++) for (let y = -6; y < -2; y++) if (atPlant(n, x, y)) l.set(x, y, .4);                 // и у завода тоже
     this.line.clear();
     this.line.poly([0, -3, n * 24 + 6, n * 12, 0, n * 24 + 3, -n * 24 - 6, n * 12]).stroke({ width: 3, color: 0x5d7f35, alpha: .3 });
     this.scatter(n);
@@ -215,7 +216,7 @@ export class World {
     const small = ['deco_tuft1', 'deco_tuft2', 'deco_tuft3', 'deco_daisy', 'deco_yellow', 'deco_clover', 'deco_pebbles', 'deco_mushroom', 'deco_tuft1', 'deco_daisy', 'deco_tuft2'];
     for (let i = 0; i < 46 + n * 3; i++) {
       const x = -MARGIN - 5 + r() * (n + MARGIN * 2 + 10), y = -MARGIN - 5 + r() * (n + MARGIN * 2 + 10);
-      if (x < 0 && y < 0 && x > -8 && y > -8) continue;
+      if (x < 0 && y < 0 && x > -8 && y > -8 || atPlant(n, x, y)) continue;
       put(small[Math.floor(r() * small.length)], x, y);
     }
     // крупное ставим только за пределами прогулок: по лугу у фермы никто ни на что не наткнётся
@@ -233,7 +234,7 @@ export class World {
     const q = seeded('пчёлы' + n);
     for (let i = 0; i < FLORA;) {
       const x = -MARGIN - 2 + q() * (n + MARGIN * 2 + 4), y = -MARGIN - 2 + q() * (n + MARGIN * 2 + 4);
-      if (x < 1 && y < 1 && x > -8 && y > -8) continue;                          // у домика вытоптано
+      if (x < 1 && y < 1 && x > -8 && y > -8 || atPlant(n, x, y)) continue;      // у домика вытоптано
       (put(['deco_daisy', 'deco_yellow', 'deco_clover'][Math.floor(q() * 3)], x, y) as Bloom).wait = i++;
     }
     this.bloomed = 0; this.bloom(true); this.hideMeadow();
@@ -418,7 +419,7 @@ export class World {
   }
 
   /** Кто или что под точкой экрана. */
-  pick(px: number, py: number): { o?: Obj; pet?: boolean; ivan?: boolean; house?: boolean; folk?: string } {
+  pick(px: number, py: number): { o?: Obj; pet?: boolean; ivan?: boolean; house?: boolean; plant?: boolean; folk?: string } {
     const { x, y } = this.toWorld(px, py), v = [...this.views.values()].filter(q => q.o.kind !== 'plot' && q.o.id !== 'path').sort((a, b) => b.depth - a.depth);
     // пузырь над головой: сердечко просит ласки, готовый подарок просит его забрать
     for (const [id, { box: b }] of this.bubbles) if (Math.hypot(x - b.x, y - b.y + 29 * b.scale.x) < 21 * b.scale.x) return id === -1 ? { pet: true } : id === -2 ? { ivan: true } : { o: this.views.get(id)?.o };
@@ -430,7 +431,7 @@ export class World {
     const c = cellAt(x, y), o = this.g.farm.at(c.x, c.y);
     if (his && !(o && o.cx + o.cy > near)) return { ivan: true };
     if (o) return { o };
-    return this.house.hit(x, y) ? { house: true } : {};
+    return this.house.hit(x, y) ? { house: true } : this.plant.hit(x, y) ? { plant: true } : {};
   }
 
   /** Птица под пальцем. miss - на сколько точек экрана можно промахнуться. */
@@ -614,7 +615,7 @@ export class World {
     for (const z of this.zones) { z.box.alpha += (z.want - z.box.alpha) * Math.min(1, dt * 11); z.box.visible = z.box.alpha > .01; z.pic.rotation += dt * .09; }
     for (const v of this.views.values()) { v.cull(!this.seen(v.bx, v.by - 50, 170)); v.tick(dt, t); }
     for (const q of this.folk.values()) q.tick(dt);
-    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.wild.tick(dt, t, this.now); this.birds.tick(dt, this.now); this.bees.tick(dt, this.now);
+    this.me.tick(dt); this.ivan.tick(dt); this.pet.tick(dt); this.rig.tick(dt, this.sim.rig); this.house.tick(dt); this.plant.tick(dt); this.wild.tick(dt, t, this.now); this.birds.tick(dt, this.now); this.bees.tick(dt, this.now);
     if (!(this.beat % 40)) this.bloom();
     for (const q of this.grove) { q.hide(!this.seen(q.box.x, q.box.y - 50, 170)); q.tick(dt, t, 0, false); }
     if ((this.sweep -= dt) < 0) { this.sweep = 9; const live = new Set<Texture>(); for (const q of this.trees) { live.add(q.texture); if (q.past) live.add(q.past); } this.seasons.gc(live); }

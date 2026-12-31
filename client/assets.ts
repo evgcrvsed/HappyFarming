@@ -2,6 +2,7 @@
 import { Assets, Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
 import { Closet } from './closet.ts';
 import { h, wait, weak } from './dom.ts';
+import { Goods } from './forge.ts';
 import { heavy, LOADS } from './net.ts';
 
 type Rect = [number, number, number, number];
@@ -22,6 +23,9 @@ export class Art {
   q = this.own;
   /** Одежда, причёски и лица: у них своё описание и свои файлы. */
   readonly closet = new Closet();
+  private wares: Goods | null = null;
+  /** Товары завода: пока художник их не нарисовал, картинки делает кузница. */
+  get goods() { return this.wares ??= new Goods(this); }
   private pages = new Map<string, Page>();        // по имени файла
   private line: Page[] = [];
   private running = 0;
@@ -96,7 +100,7 @@ export class Art {
     let r = this.recs.get(name);
     if (r) return r;
     const m = this.man.sprites[name];
-    if (!m) { if (!this.missing.has(name)) { this.missing.add(name); if (!(name in DRAWN)) console.warn('нет картинки', name); } return undefined; }
+    if (!m) { if (!this.missing.has(name)) { this.missing.add(name); if (!(name in DRAWN) && !name.startsWith('item_%')) console.warn('нет картинки', name); } return undefined; }
     r = { page: m[0], s: [m[1], m[2]], o: [m[3], m[4]], f: [m[5], m[6], m[7], m[8]], p: this.man.preview[3][m[9]], ...m[10] };
     this.recs.set(name, r);
     return r;
@@ -206,6 +210,7 @@ export class Pic extends Sprite {
   fade = 1;           // проявление после загрузки
   base = 1;           // своя прозрачность
   steady = false;     // герой: пока новое движение грузится, держит прежний кадр и не мерцает
+  mid = false;        // опора посередине, а не в «ногах»: так вертятся лопасти. Ставить до show()
   private page: Page | null = null;          // откуда картинка
   private due: Page | null = null;           // откуда придёт она же в нужном размере
   constructor(art: Art, id = '') { super(Texture.EMPTY); this.art = art; if (id) this.show(id); }
@@ -228,7 +233,7 @@ export class Pic extends Sprite {
   private put(t: Texture) {
     this.texture = t;
     const r = this.rec!;
-    this.anchor.set(r.o[0] / r.s[0], r.o[1] / r.s[1]);
+    if (this.mid) this.anchor.set(.5); else this.anchor.set(r.o[0] / r.s[0], r.o[1] / r.s[1]);
     this.fit();
   }
   /** Пересчитывает масштаб после смены dir, kx или ky. */
@@ -283,7 +288,7 @@ function back(el: HTMLElement, url: string, W: number, H: number, f: Rect, k: nu
   el.className = cls;
 }
 /** Значки, которых нет ни на одном листе: нарисованы здесь. Появится такой же в атласе, возьмём его. */
-const DRAWN: Record<string, string> = {
+export const DRAWN: Record<string, string> = {
   ui_sickle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 1 52 52"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8f8"/><stop offset=".5" stop-color="#c3d2d6"/><stop offset="1" stop-color="#8fa6ad"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d79a5c"/><stop offset="1" stop-color="#a5642f"/></linearGradient></defs>
     <path d="M27.5 35.5C40.6 33.7 49 24.9 47.2 14.9 45.6 6.2 35.4 1.9 25.2 5.3 16.6 8.2 10.4 15.6 8.6 24.6 13 15.9 20.8 11 28.4 11.5 35.9 12 40.6 17.3 38.9 23.4 37.5 28.3 32.4 31.3 25.6 31.4Z" fill="url(#b)" stroke="#5f7177" stroke-width="1.9" stroke-linejoin="round"/>
     <path d="M17.6 14.4C22.4 9.6 28.2 7.7 33.6 8.6 39.4 9.6 43.4 13.4 43.6 18.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
@@ -293,6 +298,7 @@ const DRAWN: Record<string, string> = {
 function paint(art: Art, el: HTMLElement) {
   const r = art.rec(el.dataset.ic!), size = +el.dataset.size!, inner = el.firstElementChild as HTMLElement;
   if (!r) {
+    if (el.dataset.ic!.startsWith('item_%')) { art.goods.paint(el); return; }
     const own = DRAWN[el.dataset.ic!];
     if (own) { inner.className = 'real'; Object.assign(inner.style, { width: size + 'px', height: size + 'px', backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(own)}")`, backgroundSize: 'contain', backgroundPosition: '0 0' }); }
     return;

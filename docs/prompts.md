@@ -1,6 +1,6 @@
 # Картинки для «Любимой фермы»
 
-Всего листов: 414, рисунков на них: 5992. Каждый лист рисуется одним промптом.
+Всего листов: 432, рисунков на них: 6256. Каждый лист рисуется одним промптом.
 
 ## Инструкция художнику (ChatGPT или Codex)
 
@@ -14,9 +14,10 @@
    **Листы одежды (260–341) рисуются иначе.** Это правка готовой картинки: `art/sheets/mannequin.png` или `art/sheets/head.png`. Приложи её первой, как исходную, и попроси генератор изменить именно её: все манекены остаются на своих местах, того же размера, цвета и в той же позе, меняется только то, что на них надето. Второй приложи `art/sheets/09.png` для стиля, а `01.png` к ним не нужна. Если манекены сдвинулись, стали крупнее или у них появились лица, лист надо перерисовать.
    **Листы птиц (342–366).** Один лист это одна птица и четыре её движения по рядам. Она одного размера во всех шестнадцати клетках, а узнать её должно быть легко: форма, хохолок, хвост и пятна как у настоящей.
    **Листы новых растений (367–414).** Это такие же растения, как на листах 25–61: рост в 16 шагов, та же мягкость и тот же размер в клетке, но листья, цветы и урожай у каждого свои. Последний лист каждого этапа другой: сверху урожай крупно, снизу те же растения, но засохшие.
+   **Листы завода (415–432).** На листах станков каждый ряд это один станок в четырёх кадрах: сначала он стоит, потом работает. Двигается только то, что названо в промпте, всё остальное в ряду совпадает точь-в-точь, а подставка у всех станков одинаковая. Ко всем следующим листам станков прикладывай самый первый из них. Товары это крупные простые значки: ни букв, ни этикеток с надписями.
 6. **Кадры движения.** На листах с движением 16 кадров, сетка 4 на 4. Они читаются как текст: слева направо, потом следующий ряд. Соседние кадры отличаются совсем чуть-чуть, как в мультфильме, а рост, голова, цвета и одежда одинаковы во всех шестнадцати.
 7. **Проверяй себя.** Посмотри на готовый лист: рисунков ровно столько, сколько в сетке; фон везде ровный розовый #FF00FF без теней, травы и рамок (игра его вырежет); рисунки не касаются друг друга и краёв; там, где написано «со спины», лица не видно; персонаж нигде не стал крупнее или мельче. Если что-то не так, перерисуй этот лист, но не больше двух раз.
-8. На «лист 17» рисуй лист с этим номером. На «повтори» перерисуй последний лист и учти замечание. На «сделай зиму», «сделай осень», «сделай весну», «сделай одежду», «сделай птиц», «сделай зимние растения», «сделай весенние растения», «сделай летние растения», «сделай осенние растения», «сделай травы и овощи», «сделай новые цветы», «сделай сезонные цветы» рисуй листы только этого этапа.
+8. На «лист 17» рисуй лист с этим номером. На «повтори» перерисуй последний лист и учти замечание. На «сделай зиму», «сделай осень», «сделай весну», «сделай одежду», «сделай птиц», «сделай зимние растения», «сделай весенние растения», «сделай летние растения», «сделай осенние растения», «сделай травы и овощи», «сделай новые цветы», «сделай сезонные цветы», «сделай завод» рисуй листы только этого этапа.
 9. Что должно получиться по цвету, свету, форме и движению, подробно описано в `docs/style-guide.md`. Прочитай его один раз перед началом, если он у тебя есть.
 
 ## Для человека
@@ -51,6 +52,7 @@
 | Травы и овощи | 388–396 | 9 | мята, базилик, укроп, цветная капуста, артишок, физалис, хлопок, ананас |
 | Новые цветы | 397–405 | 9 | одуванчик, пион, ирис, лилия, гортензия, кактус, стрелиция, аленький цветочек |
 | Сезонные цветы | 406–414 | 9 | пуансеттия, цикламен, крокус, незабудка, львиный зев, мальва, астра, георгин |
+| Завод | 415–432 | 18 | двадцать станков за работой, склад, грузовики, утварь цеха, здание на ферме, значки всех товаров и кнопок |
 
 После любого этапа можно остановиться: игра уже будет работать с тем, что есть.
 
@@ -87,6 +89,9 @@
 | `docs/prompts/27-sheets-388-396.md` (травы и овощи) | 388–396 | 01, 28, 37, 45, 50, 54, 56, 62, 165 |
 | `docs/prompts/28-sheets-397-405.md` (новые цветы) | 397–405 | 01, 31, 43, 57, 60, 62, 165 |
 | `docs/prompts/29-sheets-406-414.md` (сезонные цветы) | 406–414 | 01, 29, 43, 46, 56, 57, 60, 61, 62, 165 |
+| `docs/prompts/30-sheets-415-419.md` (завод станки) | 415–419 | 01, 102, 103, потом ещё 415 |
+| `docs/prompts/31-sheets-420-422.md` (завод склад и здание) | 420–422 | 01, 103, 101, 415 |
+| `docs/prompts/32-sheets-423-432.md` (завод товары) | 423–432 | 01, 165, 169 |
 
 ## Лист 01. Заставка и образец стиля, день
 
@@ -16447,6 +16452,702 @@ Row 1, left to right: 1) one big red poinsettia star with a green leaf; 2) one c
 Row 2, left to right: 1) one spike of yellow and peach snapdragon flowers; 2) one big round peach-pink mallow flower; 3) one big lilac-blue aster flower with a golden heart; 4) one huge orange-red dahlia flower with golden petal tips.
 Row 3, left to right: 1) a poinsettia with bare stems and a few curled brown leaves; 2) a cyclamen with limp yellow leaves and brown hanging flowers; 3) crocuses, thin straw-coloured leaves and collapsed brown flowers; 4) forget-me-nots, a flat brown cushion with grey stems.
 Row 4, left to right: 1) snapdragons, brown spikes with dry round seed cases; 2) a hollyhock, one tall bent brown stem with dry leaves; 3) an aster bush with brown shaggy flowers; 4) a dahlia bush with dark brown leaves and hanging brown flowers.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 415. Станки: жернова, пресс, выпарка, плита
+
+Файл `415.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Каждый ряд это один станок: сначала он стоит, потом три кадра работы. Двигается только то, что названо, остальное совпадает точь-в-точь.
+
+Образцы: приложи `01.png`, `102.png`, `103.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | жернова: стоит | жернова: работает, кадр 1 | жернова: работает, кадр 2 | жернова: работает, кадр 3 |
+| ряд 2 | пресс: стоит | пресс: работает, кадр 1 | пресс: работает, кадр 2 | пресс: работает, кадр 3 |
+| ряд 3 | выпарка: стоит | выпарка: работает, кадр 1 | выпарка: работает, кадр 2 | выпарка: работает, кадр 3 |
+| ряд 4 | плита: стоит | плита: работает, кадр 1 | плита: работает, кадр 2 | плита: работает, кадр 3 |
+
+Промпт:
+
+```text
+Game sprite sheet: four machines of a cozy storybook food factory, every one in four frames of its work.
+
+MACHINES: friendly storybook factory machines, sturdy and a little toy-like: rounded enamel bodies, copper pipes, brass bands, rivets and dials, a little warm wood. Real mechanisms, not characters: no faces, no eyes, no people, no animals. Every machine stands on one and the same low square dark-grey metal base plate with a thin yellow-and-brown safety stripe along its two visible front edges. The plate is seen as a flat 2:1 diamond, it has the same size in every cell and it is the widest part of the picture: nothing sticks out sideways over the plate. The whole machine is about as tall as the plate is wide. The front side with doors, dials and controls looks to the lower-left corner. No floor around the plate, no smoke and no steam clouds: the game adds them.
+
+FRAMES:
+Row 1: 1) a flour mill: a big round grey millstone in a round wooden tub on a cream enamel body, above it a square wooden hopper full of yellow corn on a brass bracket, a brass gear on the right side, a small spout with a cloth sack of flour; at rest; 2) the same flour mill, the millstone and the gear have turned by 20 degrees, the hopper leans slightly to the left; 3) the same flour mill, turned by 40 degrees, the hopper is straight; 4) the same flour mill, turned by 60 degrees, the hopper leans slightly to the right.
+Row 2: 5) an oil and juice press: a strong dark-red frame of two posts and a beam, a thick brass screw with a hand wheel on top, a round steel press plate above a glass tub with golden oil and a small tap; the press plate is up; 6) the same oil and juice press, the plate is halfway down, the wheel has turned; 7) the same oil and juice press, the plate is fully down, the oil splashes a little in the tub; 8) the same oil and juice press, the plate is halfway up, the wheel has turned further.
+Row 3: 9) a sea water evaporator: a wide shallow copper pan with light-blue water on a low brick firebox with a small arched fire door, a crust of white salt on the rim of the pan, a bent copper pipe with a brass valve behind it; calm water, a low fire; 10) the same sea water evaporator, a few bubbles, the flames lean to the left; 11) the same sea water evaporator, many bubbles, high flames; 12) the same sea water evaporator, bubbles in other places, the flames lean to the right.
+Row 4: 13) a factory stove: a square cream and orange body with a wide glowing fire window, two round hot plates, a black frying pan with a golden pancake on the front one, a copper pot with a lid on the back one, a short chimney pipe; everything lies still; 14) the same factory stove, the lid of the pot is lifted a little, the pancake slides; 15) the same factory stove, the pancake is in the air right above the pan, the lid is down; 16) the same factory stove, the pancake lands on its other side, the lid is lifted a little.
+
+ANIMATION: every row is ONE machine in four frames, left to right. Frame 1 is the machine at rest, frames 2, 3 and 4 show it at work; after the fourth frame comes the first one again, so the four frames repeat forever without a jump. Only the moving parts named for this machine change, by one small clear step from frame to frame. Everything else is exactly the same picture in all four frames: the same plate, body, pipes, dials, colours, size and place in the cell, as if a camera on a tripod had filmed it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 416. Станки: миксер, печь, варочный котёл, паровая машина
+
+Файл `416.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Каждый ряд это один станок: сначала он стоит, потом три кадра работы. Двигается только то, что названо, остальное совпадает точь-в-точь.
+
+Образцы: приложи `01.png`, `102.png`, `103.png`, `415.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | миксер: стоит | миксер: работает, кадр 1 | миксер: работает, кадр 2 | миксер: работает, кадр 3 |
+| ряд 2 | печь: стоит | печь: работает, кадр 1 | печь: работает, кадр 2 | печь: работает, кадр 3 |
+| ряд 3 | варочный котёл: стоит | варочный котёл: работает, кадр 1 | варочный котёл: работает, кадр 2 | варочный котёл: работает, кадр 3 |
+| ряд 4 | паровая машина: стоит | паровая машина: работает, кадр 1 | паровая машина: работает, кадр 2 | паровая машина: работает, кадр 3 |
+
+Промпт:
+
+```text
+Game sprite sheet: four machines of a cozy storybook food factory, every one in four frames of its work.
+
+MACHINES: friendly storybook factory machines, sturdy and a little toy-like: rounded enamel bodies, copper pipes, brass bands, rivets and dials, a little warm wood. Real mechanisms, not characters: no faces, no eyes, no people, no animals. Every machine stands on one and the same low square dark-grey metal base plate with a thin yellow-and-brown safety stripe along its two visible front edges. The plate is seen as a flat 2:1 diamond, it has the same size in every cell and it is the widest part of the picture: nothing sticks out sideways over the plate. The whole machine is about as tall as the plate is wide. The front side with doors, dials and controls looks to the lower-left corner. No floor around the plate, no smoke and no steam clouds: the game adds them.
+
+REFERENCE: the attached picture 415.png shows the first four machines of the same factory. Take its brushwork, softness, base plate, sizes, metals and colours.
+
+FRAMES:
+Row 1: 1) a giant kitchen mixer: a mint-green enamel column with a strong arm, a big steel bowl full of thick cream, one big wire whisk in it, a row of three round brass buttons; the whisk stands in the middle of the bowl; 2) the same kitchen mixer, the whisk is at the left side of the bowl, the cream makes a wave; 3) the same kitchen mixer, the whisk is at the front of the bowl; 4) the same kitchen mixer, the whisk is at the right side of the bowl.
+Row 2: 5) a big domed brick bakery oven with a wide arched mouth that glows warm orange, a steel tray with four golden loaves in the mouth, an iron door slid up above it, a round brick chimney at the back; the tray is deep inside, the fire glows calmly; 6) the same domed brick bakery oven, the tray has come out by a quarter; 7) the same domed brick bakery oven, the tray is halfway out, the flames are high; 8) the same domed brick bakery oven, the tray has gone back by a quarter.
+Row 3: 9) a big round turquoise boiling kettle with brass bands and a domed lid on a low firebox, a pressure gauge with a red needle, a safety valve and a copper pipe; the lid is closed, the needle points to the left; 10) the same round turquoise boiling kettle, the lid is lifted a little on its left side, the needle goes up; 11) the same round turquoise boiling kettle, the lid is lifted evenly, white foam looks out, the needle points up; 12) the same round turquoise boiling kettle, the lid is lifted a little on its right side, the needle goes down.
+Row 4: 13) a small steam engine: a lying dark-red boiler with three brass bands, a round front with a fire door full of glowing coals, a short black chimney, a big spoked flywheel on the right side and a steel piston rod; the piston rod is at the back; 14) the same steam engine, the flywheel has turned by 20 degrees, the rod is in the middle; 15) the same steam engine, turned by 40 degrees, the rod is at the front; 16) the same steam engine, turned by 60 degrees, the rod is in the middle again.
+
+ANIMATION: every row is ONE machine in four frames, left to right. Frame 1 is the machine at rest, frames 2, 3 and 4 show it at work; after the fourth frame comes the first one again, so the four frames repeat forever without a jump. Only the moving parts named for this machine change, by one small clear step from frame to frame. Everything else is exactly the same picture in all four frames: the same plate, body, pipes, dials, colours, size and place in the cell, as if a camera on a tripod had filmed it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 417. Станки: сепаратор, бродильня, резка, стекловарня
+
+Файл `417.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Каждый ряд это один станок: сначала он стоит, потом три кадра работы. Двигается только то, что названо, остальное совпадает точь-в-точь.
+
+Образцы: приложи `01.png`, `102.png`, `103.png`, `415.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | сепаратор: стоит | сепаратор: работает, кадр 1 | сепаратор: работает, кадр 2 | сепаратор: работает, кадр 3 |
+| ряд 2 | бродильня: стоит | бродильня: работает, кадр 1 | бродильня: работает, кадр 2 | бродильня: работает, кадр 3 |
+| ряд 3 | резка: стоит | резка: работает, кадр 1 | резка: работает, кадр 2 | резка: работает, кадр 3 |
+| ряд 4 | стекловарня: стоит | стекловарня: работает, кадр 1 | стекловарня: работает, кадр 2 | стекловарня: работает, кадр 3 |
+
+Промпт:
+
+```text
+Game sprite sheet: four machines of a cozy storybook food factory, every one in four frames of its work.
+
+MACHINES: friendly storybook factory machines, sturdy and a little toy-like: rounded enamel bodies, copper pipes, brass bands, rivets and dials, a little warm wood. Real mechanisms, not characters: no faces, no eyes, no people, no animals. Every machine stands on one and the same low square dark-grey metal base plate with a thin yellow-and-brown safety stripe along its two visible front edges. The plate is seen as a flat 2:1 diamond, it has the same size in every cell and it is the widest part of the picture: nothing sticks out sideways over the plate. The whole machine is about as tall as the plate is wide. The front side with doors, dials and controls looks to the lower-left corner. No floor around the plate, no smoke and no steam clouds: the game adds them.
+
+REFERENCE: the attached picture 415.png shows the first four machines of the same factory. Take its brushwork, softness, base plate, sizes, metals and colours.
+
+FRAMES:
+Row 1: 1) a cream separator: a tall round steel drum with blue slanting stripes and a brass funnel on top, two curved spouts over two small milk cans, a hand wheel on the side; at rest; 2) the same cream separator, the stripes have moved around the drum by a quarter of a step, a thin white stream runs from the left spout; 3) the same cream separator, by a half of a step, thin streams run from both spouts; 4) the same cream separator, by three quarters of a step, a thin stream runs from the right spout.
+Row 2: 5) a fermentation unit: two round oak barrels with steel hoops, an upright glass tube with golden liquid and round bubbles between them, copper pipes that join them; the bubbles are at the bottom of the tube; 6) the same fermentation unit, the bubbles are a third of the way up, the lid of the left barrel is lifted a little; 7) the same fermentation unit, the bubbles are two thirds of the way up, both lids are closed; 8) the same fermentation unit, the bubbles are at the top, the lid of the right barrel is lifted a little.
+Row 3: 9) a vegetable cutter: a solid green steel table with a round toothed steel blade that stands upright and is half sunk in the table, a wooden pusher with three potatoes behind it, a small chute with slices at the front; at rest; 10) the same vegetable cutter, the blade has turned by 15 degrees, the pusher is a little nearer to the blade; 11) the same vegetable cutter, the blade has turned by 30 degrees, the pusher touches the blade; 12) the same vegetable cutter, the blade has turned by 45 degrees, the pusher goes back.
+Row 4: 13) a glass furnace: a round orange brick dome with steel bands and a round glowing mouth, in front of it a steel stand with a blowpipe and a glowing bubble of molten glass at its end; a small round bubble; 14) the same glass furnace, the bubble is bigger, the mouth is brighter; 15) the same glass furnace, the bubble is big and pear-shaped, the mouth is very bright; 16) the same glass furnace, the bubble is middle-sized again.
+
+ANIMATION: every row is ONE machine in four frames, left to right. Frame 1 is the machine at rest, frames 2, 3 and 4 show it at work; after the fourth frame comes the first one again, so the four frames repeat forever without a jump. Only the moving parts named for this machine change, by one small clear step from frame to frame. Everything else is exactly the same picture in all four frames: the same plate, body, pipes, dials, colours, size and place in the cell, as if a camera on a tripod had filmed it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 418. Станки: картонажный станок, фасовка, сушилка, морозильник
+
+Файл `418.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Каждый ряд это один станок: сначала он стоит, потом три кадра работы. Двигается только то, что названо, остальное совпадает точь-в-точь.
+
+Образцы: приложи `01.png`, `102.png`, `103.png`, `415.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | картонажный станок: стоит | картонажный станок: работает, кадр 1 | картонажный станок: работает, кадр 2 | картонажный станок: работает, кадр 3 |
+| ряд 2 | фасовка: стоит | фасовка: работает, кадр 1 | фасовка: работает, кадр 2 | фасовка: работает, кадр 3 |
+| ряд 3 | сушилка: стоит | сушилка: работает, кадр 1 | сушилка: работает, кадр 2 | сушилка: работает, кадр 3 |
+| ряд 4 | морозильник: стоит | морозильник: работает, кадр 1 | морозильник: работает, кадр 2 | морозильник: работает, кадр 3 |
+
+Промпт:
+
+```text
+Game sprite sheet: four machines of a cozy storybook food factory, every one in four frames of its work.
+
+MACHINES: friendly storybook factory machines, sturdy and a little toy-like: rounded enamel bodies, copper pipes, brass bands, rivets and dials, a little warm wood. Real mechanisms, not characters: no faces, no eyes, no people, no animals. Every machine stands on one and the same low square dark-grey metal base plate with a thin yellow-and-brown safety stripe along its two visible front edges. The plate is seen as a flat 2:1 diamond, it has the same size in every cell and it is the widest part of the picture: nothing sticks out sideways over the plate. The whole machine is about as tall as the plate is wide. The front side with doors, dials and controls looks to the lower-left corner. No floor around the plate, no smoke and no steam clouds: the game adds them.
+
+REFERENCE: the attached picture 415.png shows the first four machines of the same factory. Take its brushwork, softness, base plate, sizes, metals and colours.
+
+FRAMES:
+Row 1: 1) a cardboard machine: three big rollers with cream paper between two blue steel side walls, a flat table in front of them with a sheet of cardboard, a brass gear on the right side; the sheet of cardboard lies flat; 2) the same cardboard machine, the rollers and the gear have turned, the edges of the sheet rise; 3) the same cardboard machine, turned further, the sheet has become an open box; 4) the same cardboard machine, turned further, the walls of the box are half down again.
+Row 2: 5) a filling machine: a round steel turntable with three glass bottles, a column in the middle that carries three brass nozzles, a red tank on top; the nozzles are up; 6) the same filling machine, the turntable has turned by a third of a step, the nozzles are up; 7) the same filling machine, turned by two thirds of a step, the nozzles go down; 8) the same filling machine, the bottles stand right under the nozzles, the nozzles are inside the bottles.
+Row 3: 9) a tall drying cabinet of light wood and cream enamel with a big round fan behind a brass grille on the front, four mesh trays with pasta and tea leaves on the right side, a bent pipe on the roof; at rest; 10) the same tall drying cabinet of light wood and cream enamel, the fan has turned by 25 degrees; 11) the same tall drying cabinet of light wood and cream enamel, the fan has turned by 50 degrees, the trays are pulled out a little; 12) the same tall drying cabinet of light wood and cream enamel, the fan has turned by 75 degrees.
+Row 4: 13) a freezing cabinet: a light-blue enamel cupboard with rounded corners, white hoarfrost on its edges and small icicles, a big round window with ice cream cones behind it, a cooling fan on the roof; at rest; 14) the same freezing cabinet, the fan has turned by 25 degrees, the window is a little brighter; 15) the same freezing cabinet, the fan has turned by 50 degrees, the cones behind the window have moved; 16) the same freezing cabinet, the fan has turned by 75 degrees.
+
+ANIMATION: every row is ONE machine in four frames, left to right. Frame 1 is the machine at rest, frames 2, 3 and 4 show it at work; after the fourth frame comes the first one again, so the four frames repeat forever without a jump. Only the moving parts named for this machine change, by one small clear step from frame to frame. Everything else is exactly the same picture in all four frames: the same plate, body, pipes, dials, colours, size and place in the cell, as if a camera on a tripod had filmed it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 419. Станки: робот-сборщик, перегонка, ткацкий станок, отгрузка
+
+Файл `419.png`, формат 1:1, сетка: 4 в ряд, рядов 4. Каждый ряд это один станок: сначала он стоит, потом три кадра работы. Двигается только то, что названо, остальное совпадает точь-в-точь.
+
+Образцы: приложи `01.png`, `102.png`, `103.png`, `415.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | робот-сборщик: стоит | робот-сборщик: работает, кадр 1 | робот-сборщик: работает, кадр 2 | робот-сборщик: работает, кадр 3 |
+| ряд 2 | перегонка: стоит | перегонка: работает, кадр 1 | перегонка: работает, кадр 2 | перегонка: работает, кадр 3 |
+| ряд 3 | ткацкий станок: стоит | ткацкий станок: работает, кадр 1 | ткацкий станок: работает, кадр 2 | ткацкий станок: работает, кадр 3 |
+| ряд 4 | отгрузка: стоит | отгрузка: работает, кадр 1 | отгрузка: работает, кадр 2 | отгрузка: работает, кадр 3 |
+
+Промпт:
+
+```text
+Game sprite sheet: four machines of a cozy storybook food factory, every one in four frames of its work.
+
+MACHINES: friendly storybook factory machines, sturdy and a little toy-like: rounded enamel bodies, copper pipes, brass bands, rivets and dials, a little warm wood. Real mechanisms, not characters: no faces, no eyes, no people, no animals. Every machine stands on one and the same low square dark-grey metal base plate with a thin yellow-and-brown safety stripe along its two visible front edges. The plate is seen as a flat 2:1 diamond, it has the same size in every cell and it is the widest part of the picture: nothing sticks out sideways over the plate. The whole machine is about as tall as the plate is wide. The front side with doors, dials and controls looks to the lower-left corner. No floor around the plate, no smoke and no steam clouds: the game adds them.
+
+REFERENCE: the attached picture 415.png shows the first four machines of the same factory. Take its brushwork, softness, base plate, sizes, metals and colours.
+
+FRAMES:
+Row 1: 1) an assembly table: a steel table with an open cardboard box at its left end and a row of jars at its right end, behind it one strong yellow robot arm with brown joints and a soft two-finger gripper; it is a machine without a face; the arm stands upright above the middle of the table; 2) the same assembly table, the arm bends to the right, over the jars; 3) the same assembly table, the arm holds one jar high above the middle; 4) the same assembly table, the arm lowers the jar into the box on the left.
+Row 2: 5) a distillery: an onion-shaped copper still on a small brick firebox, a long swan-neck pipe that leads to a tall glass cylinder with a lilac spiral tube inside, a small round bottle below its tap; at rest; 6) the same distillery, the lilac liquid is a third of the way down the spiral; 7) the same distillery, the liquid is two thirds of the way down, a drop hangs from the tap; 8) the same distillery, the liquid is at the bottom, the drop falls into the bottle.
+Row 3: 9) a weaving loom: a strong wooden frame with cream threads stretched over it, a roll of finished light-blue cloth at the front, a wooden shuttle on the threads and a brass gear on the side; the shuttle is at the left edge; 10) the same weaving loom, the shuttle flies through the middle, the wooden bar is pushed back; 11) the same weaving loom, the shuttle is at the right edge, the bar is in front; 12) the same weaving loom, the shuttle flies back through the middle, the bar is pushed back.
+Row 4: 13) a loading dock: a red open booth with a cream roof edge and a grey roller shutter, a short roller conveyor that leads into it with one cardboard box on it, a small round signal lamp on the side; the shutter is closed, the box lies at the beginning of the rollers; 14) the same loading dock, the shutter is half open, the box has moved a little; 15) the same loading dock, the shutter is open, the box is halfway inside, the lamp is green; 16) the same loading dock, the box is gone, the shutter is half closed.
+
+ANIMATION: every row is ONE machine in four frames, left to right. Frame 1 is the machine at rest, frames 2, 3 and 4 show it at work; after the fourth frame comes the first one again, so the four frames repeat forever without a jump. Only the moving parts named for this machine change, by one small clear step from frame to frame. Everything else is exactly the same picture in all four frames: the same plate, body, pipes, dials, colours, size and place in the cell, as if a camera on a tripod had filmed it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 420. Завод: склад, грузовики и утварь
+
+Файл `420.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `103.png`, `415.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | подача: кладёт сырьё на ленту | склад: принимает с ленты | бункер | труба завода |
+| ряд 2 | грузовик привёз сырьё | грузовик за товаром | стальной бак | медный котёл |
+| ряд 3 | бочки | ящики | щит управления | мешки |
+| ряд 4 | бидоны | катушка | тележка с инструментом | поддон с коробками |
+
+Промпт:
+
+```text
+Game sprite sheet: things that stand inside and around a cozy storybook food factory.
+
+Every thing stands on its own, drawn large in its cell; the game sets the final size. Sturdy, rounded, a little toy-like: enamel, copper, brass, warm wood. No people, no letters. No smoke.
+
+REFERENCE: the attached picture 415.png shows the machines of the same factory. Take its brushwork, softness, metals and colours.
+
+CONTENTS:
+Row 1, left to right: 1) a slim feeding tower on a small square blue metal base with a yellow-and-brown safety stripe: one upright round light-blue pipe with three brass rings and a round brass funnel at the bottom that opens to the front; 2) a small low square green metal box with a yellow-and-brown safety stripe and a wide round steel funnel sunk into its top; 3) a big round cream silo with brass bands and a cone-shaped bottom on four short dark legs, on a low square dark-grey metal plate with a yellow-and-brown safety stripe, a small ladder on its side; 4) a very tall round red-brick factory chimney, a little thinner at the top, with two cream bands and a cream crown.
+Row 2, left to right: 1) a small round-cornered blue delivery truck with a cream box body, it drives to the lower-right corner: the cab is at the lower right, the long left side of the truck faces the viewer, three visible wheels; 2) the same truck with a dark-red cab and an open cream body loaded with neat cardboard boxes, it also drives to the lower-right corner; 3) a tall round steel tank with a domed top, two brass bands, a pressure gauge and a short copper pipe on top; 4) a round copper boiler on a low brick base, a domed lid and a bent copper pipe.
+Row 3, left to right: 1) three wooden barrels with steel hoops standing close together; 2) three wooden crates, two on the floor and one on top; 3) a grey-green metal control cabinet with two dials, a row of round red, yellow and green lamps and a brass handle; 4) a neat pile of four full cream cloth sacks tied with string.
+Row 4, left to right: 1) three shiny steel milk cans with round lids; 2) a big wooden cable reel with blue cable, standing on its edge, and a coil of copper wire beside it; 3) a small red tool cabinet on wheels, a wrench, an oil can and a rag on its top; 4) a wooden pallet with neatly stacked cardboard boxes tied with a strap.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 421. Завод на ферме: лето и осень, днём и с горящими окнами
+
+Файл `421.png`, формат 1:1, сетка: 2 в ряд, рядов 2.
+
+Образцы: приложи `01.png`, `101.png`, `102.png`.
+
+| | 1 | 2 |
+|---|---|---|
+| ряд 1 | лето | осень |
+| ряд 2 | лето, в окнах свет | осень, в окнах свет |
+
+Промпт:
+
+```text
+Game sprite sheet: one small food factory building in two seasons.
+
+BUILDING: a cozy storybook food factory that belongs to a little farm: a long low red-brick building with a saw-tooth roof of three skylights, two round brick chimneys with cream bands at the back, one a little taller than the other, a big wooden gate in a cream frame in the middle of the lower-left wall, a big paned window on each side of it, a few wooden crates at the right corner. It stands on a rectangular 2:1 isometric footprint, the long side with the gate faces the lower-left corner. No sign, no letters, no smoke. It is one and the same building in all four cells: the same shape, size and view, only the decoration of the season and the light in the windows change. The building is painted in ordinary daylight colours, only the glass is bright in the second row. No light rays and no glow around it.
+
+CONTENTS:
+Row 1, left to right: 1) summer: small flower boxes under the windows; 2) autumn: red ivy on the wall, a few yellow leaves on the roof, two pumpkins beside the gate.
+Row 2, left to right: 1) summer, exactly the same picture as the one above it, only all windows glow warm yellow, as if the lamps inside are on; 2) autumn, exactly the same picture as the one above it, only all windows glow warm yellow, as if the lamps inside are on.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 4 separate sprites in a strict grid of 2 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 422. Завод на ферме: зима и весна, днём и с горящими окнами
+
+Файл `422.png`, формат 1:1, сетка: 2 в ряд, рядов 2.
+
+Образцы: приложи `01.png`, `101.png`, `102.png`, `421.png`.
+
+| | 1 | 2 |
+|---|---|---|
+| ряд 1 | зима | весна |
+| ряд 2 | зима, в окнах свет | весна, в окнах свет |
+
+Промпт:
+
+```text
+Game sprite sheet: one small food factory building in two seasons.
+
+BUILDING: a cozy storybook food factory that belongs to a little farm: a long low red-brick building with a saw-tooth roof of three skylights, two round brick chimneys with cream bands at the back, one a little taller than the other, a big wooden gate in a cream frame in the middle of the lower-left wall, a big paned window on each side of it, a few wooden crates at the right corner. It stands on a rectangular 2:1 isometric footprint, the long side with the gate faces the lower-left corner. No sign, no letters, no smoke. It is one and the same building in all four cells: the same shape, size and view, only the decoration of the season and the light in the windows change. The building is painted in ordinary daylight colours, only the glass is bright in the second row. No light rays and no glow around it.
+
+REFERENCE: the attached picture 421.png shows exactly this building in other seasons. Repeat its shape, size, view and colours.
+
+CONTENTS:
+Row 1, left to right: 1) winter: thick rounded clean snow on the roof, the chimneys and the window sills, small icicles, a fir garland above the gate; 2) spring: young light-green ivy on the wall, tulips beside the gate.
+Row 2, left to right: 1) winter, exactly the same picture as the one above it, only all windows glow warm yellow, as if the lamps inside are on; 2) spring, exactly the same picture as the one above it, only all windows glow warm yellow, as if the lamps inside are on.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+CAMERA: classic 2:1 isometric game view, the camera looks down at about 30 degrees, parallel projection, no perspective distortion.
+
+SHEET: exactly 4 separate sprites in a strict grid of 2 columns x 2 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 423. Товары завода, часть 1
+
+Файл `423.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Вода | Морская вода | Песок | Дрова |
+| ряд 2 | Уголь | Сода | Какао-бобы | Кофейные зёрна |
+| ряд 3 | Соль | Мука | Крахмал | Сахар |
+| ряд 4 | Растительное масло | Уксус | Дрожжи | Приправа |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a big round glass jug of clear blue water; 2) a wooden bucket of blue-green sea water with a small white shell on its rim; 3) a heap of pale golden sand with a small wooden scoop; 4) three short birch logs.
+Row 2, left to right: 1) a heap of coal pieces, dark charcoal with soft blue-grey highlights; 2) a small open white paper packet of white soda powder; 3) a handful of brown cocoa beans in front of half a cocoa pod; 4) a handful of dark roasted coffee beans.
+Row 3, left to right: 1) a small wooden bowl with a high heap of white salt; 2) a small open cloth sack of cream-white flour with a corn cob; 3) a small open paper bag of snow-white powder with half a potato; 4) a heap of white sugar with two sugar cubes.
+Row 4, left to right: 1) a slim glass bottle of golden vegetable oil with a cork; 2) a round-bellied glass bottle of pale apple vinegar with a cork and a slice of apple; 3) a cube of beige fresh yeast with one crumbled corner; 4) a small clay bowl of orange-red ground spice with a bay leaf.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 424. Товары завода, часть 2
+
+Файл `424.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Сироп | Карамель | Томатная паста | Желток |
+| ряд 2 | Белок | Тесто | Дрожжевое тесто | Слоёное тесто |
+| ряд 3 | Жидкое тесто | Сухари | Сырая лапша | Макароны |
+| ряд 4 | Ломтики картошки | Шинкованная капуста | Яблочное пюре | Ореховая паста |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a glass jug of thick amber syrup, a drop runs down its side; 2) two soft shiny golden-brown caramel cubes; 3) a small white bowl of thick dark-red tomato paste; 4) a small bowl with two round bright yellow egg yolks.
+Row 2, left to right: 1) a glass bowl of clear egg white with a little white foam; 2) a smooth round ball of cream-coloured dough; 3) a big puffy risen ball of dough that looks out of a wooden bowl; 4) a folded sheet of puff pastry dough, its many thin layers can be seen at the edge.
+Row 3, left to right: 1) a bowl of smooth liquid cream-yellow batter with a small whisk; 2) a heap of golden bread crumbs with one rusk; 3) a round nest of raw cream-yellow noodles; 4) a heap of dry golden pasta shells.
+Row 4, left to right: 1) a fan of thin raw pale-yellow potato slices; 2) a heap of shredded pale-green cabbage with a few orange carrot strips; 3) a small bowl of pale golden apple puree with a slice of apple; 4) a small bowl of smooth light-brown nut paste with two hazelnuts.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 425. Товары завода, часть 3
+
+Файл `425.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Какао-порошок | Молотый кофе | Шоколад | Газ для шипучки |
+| ряд 2 | Сушёный чай | Овощная котлета | Заготовка пиццы | Сырые вареники |
+| ряд 3 | Бисквит | Сливки | Обрат | Сливочное масло |
+| ряд 4 | Творог | Сыр | Сметана | Клубничный йогурт |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a heap of dark brown cocoa powder on a small wooden scoop; 2) a round tin lid full of dark ground coffee with two coffee beans on top; 3) a thick block of dark chocolate with one broken corner; 4) a small light-blue steel gas bottle with a red valve wheel.
+Row 2, left to right: 1) a heap of dried curled dark-green tea leaves; 2) a round golden-brown vegetable patty with orange carrot bits; 3) an unbaked pizza: pale dough, red sauce, white cheese; 4) three raw half-moon dumplings with pinched edges, white with flour.
+Row 3, left to right: 1) one thick round golden sponge cake layer; 2) a small white ceramic jug of thick cream; 3) a glass of thin bluish-white milk; 4) a yellow block of butter with one curl, on a small wooden board.
+Row 4, left to right: 1) a bowl of white cottage cheese; 2) a big yellow wedge of cheese with round holes; 3) a clay pot of white sour cream with a wooden spoon; 4) a small glass of pink yogurt with a strawberry on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 426. Товары завода, часть 4
+
+Файл `426.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Сгущёнка | Томатный соус | Кетчуп | Майонез |
+| ряд 2 | Столовый хрен | Соус тартар | Хлеб | Булочки |
+| ряд 3 | Крекеры | Пирожки с капустой | Безе | Вафли |
+| ряд 4 | Круассаны | Печенье с изюмом | Яблочный пирог | Пицца |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a small open blue-and-white tin of thick cream-coloured condensed milk; 2) a gravy boat of bright red tomato sauce with a sprig of dill; 3) a small round bowl of glossy red ketchup with a tomato slice; 4) a small round bowl of pale-yellow mayonnaise with a soft swirl.
+Row 2, left to right: 1) a small bowl of grated cream-white horseradish with a white root; 2) a small bowl of pale-green sauce with tiny cucumber pieces; 3) a round-topped golden loaf of bread with three cuts; 4) two round shiny golden buns.
+Row 3, left to right: 1) a heap of square golden crackers with tiny holes; 2) two long golden baked pies, one is broken and shows a green cabbage filling; 3) a white swirled meringue with a pointed tip; 4) a stack of three golden waffles.
+Row 4, left to right: 1) one big golden croissant; 2) three round cookies with dark raisins; 3) a round golden pie with a lattice top, apple slices look out; 4) a whole baked pizza with melted cheese, tomato slices and basil.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 427. Товары завода, часть 5
+
+Файл `427.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Кукурузные лепёшки | Картофельное пюре | Овощной суп | Гороховый суп |
+| ряд 2 | Борщ | Омлет | Блины | Сырники |
+| ряд 3 | Макароны с сыром | Вареники со сметаной | Бургер | Попкорн |
+| ряд 4 | Картошка фри | Чипсы | Квашеная капуста | Солёные огурцы |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a stack of thick round yellow corn flatbreads; 2) a bowl of creamy mashed potatoes with a piece of melting butter; 3) a clay bowl of golden soup with carrot and potato pieces; 4) a clay bowl of thick green pea soup with whole peas.
+Row 2, left to right: 1) a bowl of deep red beetroot soup with a spoon of white sour cream and dill; 2) a plate with a folded yellow omelette; 3) a high stack of thin golden pancakes with a piece of butter; 4) three thick round golden cheese pancakes with a drop of sour cream.
+Row 3, left to right: 1) a bowl of pasta shells in melted yellow cheese; 2) a bowl of boiled half-moon dumplings with a spoon of sour cream; 3) a tall burger: a sesame bun, a patty, a tomato slice, a green leaf; 4) a red-and-white striped paper cup full of popcorn.
+Row 4, left to right: 1) a yellow paper cup of golden french fries; 2) a heap of wavy golden potato chips; 3) a wooden bowl of pale sauerkraut with a few cranberries; 4) a plate with two green pickled cucumbers and dill.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 428. Товары завода, часть 6
+
+Файл `428.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Винегрет | Салат оливье | Греческий салат | Сэндвич |
+| ряд 2 | Леденцы | Клубничное варенье | Вишнёвое варенье | Изюм |
+| ряд 3 | Мармелад | Зефир | Пломбир | Фруктовый лёд |
+| ряд 4 | Эскимо | Шоколадная паста | Конфеты | Клубничный торт |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a bowl of purple-red beetroot salad with green peas; 2) a bowl of cream-white potato salad with green peas and orange carrot cubes; 3) a bowl of salad: tomato, cucumber, white cheese cubes, olives; 4) a thick triangular sandwich with cheese and cucumber.
+Row 2, left to right: 1) two round red lollipops on sticks; 2) a small glass bowl of bright red strawberry jam with a strawberry; 3) a small glass bowl of dark-red cherry jam with two cherries; 4) a heap of dark raisins.
+Row 3, left to right: 1) three orange jelly sweets covered with sugar; 2) two pale-pink swirled marshmallow halves; 3) a waffle cone with a big ball of creamy white ice cream; 4) a pink-red fruit ice on a stick.
+Row 4, left to right: 1) a chocolate-covered ice cream on a stick with one bite taken, white inside; 2) a small bowl of glossy chocolate spread with a hazelnut; 3) three round chocolate sweets, one is cut open and shows a golden filling; 4) a round white cream cake with strawberries on top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 429. Товары завода, часть 7
+
+Файл `429.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Шоколадный торт | Томатный сок | Яблочный сок | Компот |
+| ряд 2 | Мятный чай | Горячее какао | Кофе | Молочный коктейль |
+| ряд 3 | Лимонад | Кола | Квас | Стекло |
+| ряд 4 | Пустая банка | Пустая бутылка | Бумага | Пакет |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a round chocolate cake with cherries on top; 2) a tall glass of tomato juice with a green celery stick; 3) a tall glass of golden apple juice with an apple slice on the rim; 4) a glass jug of ruby-red compote with cherries and apple pieces.
+Row 2, left to right: 1) a white tea cup of green tea with a mint leaf; 2) a big round cream mug of hot cocoa with three small marshmallows; 3) a small white cup of black coffee on a saucer; 4) a tall glass of pink milkshake with whipped cream and a straw.
+Row 3, left to right: 1) a glass of pale-yellow lemonade with a lemon slice and ice cubes; 2) a glass of dark brown cola with bubbles, ice cubes and a straw; 3) a wooden mug of amber-brown kvass with foam; 4) a thick square sheet of light blue-green glass.
+Row 4, left to right: 1) an empty clear glass jar with an open metal lid beside it; 2) an empty light-green glass bottle; 3) a big roll of cream paper; 4) an empty brown paper bag, open at the top.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 430. Товары завода, часть 8
+
+Файл `430.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Коробка | Банка майонеза | Бутылка кетчупа | Пачка соли |
+| ряд 2 | Пачка чипсов | Пачка попкорна | Бутылка томатного сока | Бутылка яблочного сока |
+| ряд 3 | Банка варенья | Банка огурцов | Банка мёда | Пачка макарон |
+| ряд 4 | Пачка чая | Банка кофе | Плитка шоколада | Банка шоколадной пасты |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) an open empty cardboard box; 2) a closed glass jar of pale-yellow mayonnaise with a white lid and a blank cream label; 3) a closed red ketchup bottle with a green cap and a blank label with a painted tomato; 4) a small light-blue cardboard box with a painted white crystal, no letters.
+Row 2, left to right: 1) a shiny puffy yellow bag with a painted potato, no letters; 2) a shiny puffy red-and-white striped bag with painted popcorn, no letters; 3) a closed glass bottle of tomato juice with a blank label with a painted tomato; 4) a closed glass bottle of golden apple juice with a blank label with a painted apple.
+Row 3, left to right: 1) a closed glass jar of red strawberry jam with a checked cloth on the lid; 2) a closed glass jar with whole green cucumbers and dill inside; 3) a closed round glass jar of golden honey with a wooden honey dipper beside it; 4) an orange cardboard box with a round window, pasta shells can be seen in it, no letters.
+Row 4, left to right: 1) a small green box with a painted tea leaf, no letters; 2) a closed dark-brown glass jar of ground coffee with a golden lid; 3) a chocolate bar in a violet wrapper, half open, the brown squares can be seen; 4) a closed glass jar of chocolate spread with a white lid and a painted hazelnut on the label.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 431. Товары завода, часть 9
+
+Файл `431.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Бутылка лимонада | Бутылка колы | Бутылка кваса | Замороженная пицца |
+| ряд 2 | Коробка печенья | Коробка конфет | Эфирное масло | Мыло |
+| ряд 3 | Воск | Свечи | Нитки | Ткань |
+| ряд 4 | Фартук | Плюшевый Кукусик | Духи | Завтрак в коробке |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a closed clear bottle of yellow lemonade with a painted lemon on the label; 2) a closed bottle of dark brown cola with a red blank label; 3) a closed amber-brown bottle with a painted ear of wheat on the label; 4) a flat light-blue square box with a painted pizza and frost on its corners, no letters.
+Row 2, left to right: 1) an open brown cardboard box with three cookies in it; 2) an open heart-shaped pink-red box of chocolate sweets; 3) a tiny round glass vial of lilac oil with a cork and a rose petal; 4) a pale-green bar of soap with a few white bubbles.
+Row 3, left to right: 1) a yellow block of beeswax with a honeycomb pattern; 2) three cream candles of different height with small flames; 3) a wooden spool of pink thread with a needle; 4) a roll of light-blue cloth.
+Row 4, left to right: 1) a folded terracotta kitchen apron with a pocket; 2) a plush toy of a small fluffy ginger pet with very big round ears and a cream muzzle, with a seam on its belly; 3) a round pink perfume bottle with a golden cap and a small bow; 4) an open cardboard box with a croissant, a small yogurt and a cup of coffee in it.
+
+STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
+
+LIGHT: the same neutral soft daylight from the upper left on every sprite. No sunset tint, no orange or blue light, no darkness: the game adds evening, rain and snowfall by itself.
+
+SHEET: exactly 16 separate sprites in a strict grid of 4 columns x 4 rows with equal cells, one sprite in the middle of each cell, wide empty space around every sprite. Sprites never touch each other or the picture edges.
+
+BACKGROUND: perfectly flat solid magenta #FF00FF everywhere between the sprites. No ground, no grass, no cast shadows, no glow, no gradient, no grid lines, no frames, no text, no numbers, no watermark. Never use magenta inside the sprites. Every sprite is fully opaque and has a clean sharp silhouette edge: softness stays inside the shape, nothing glows or fades out over the background.
+
+Square picture, aspect ratio 1:1, the largest size you can make.
+```
+
+## Лист 432. Товары завода, часть 10
+
+Файл `432.png`, формат 1:1, сетка: 4 в ряд, рядов 4.
+
+Образцы: приложи `01.png`, `165.png`, `169.png`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| ряд 1 | Корзина для пикника | Чайный набор | Набор красоты | Новогодний подарок |
+| ряд 2 | Праздничный стол | завод | рецепты | заказы |
+| ряд 3 | чертежи | цех | энергия | передвинуть |
+| ряд 4 | копировать | разобрать | отменить | повернуть |
+
+Промпт:
+
+```text
+Game sprite sheet: icons of products for a cozy food factory game.
+
+Every icon is one appetizing product seen from the front and slightly from above, big, simple and clearly readable at 24 pixels: one clear silhouette, few details, strong soft colours. All icons have the same visual size. Labels and boxes are blank or carry only the small painted picture that is named: no letters, no logos.
+
+CONTENTS:
+Row 1, left to right: 1) a wicker picnic basket with a white cloth, a bottle and a sandwich look out; 2) a flat basket with a green tea box, cookies and a jar of jam, tied with a ribbon; 3) a round pink gift box with a perfume bottle, a soap and a candle in it; 4) a red New Year gift box with a golden ribbon and a fir twig.
+Row 2, left to right: 1) a round festive table with a white cloth, a pizza, a cake, a bowl of salad and a bottle on it; 2) a small red-brick factory with a saw-tooth roof and one chimney; 3) an open recipe book with a painted jar on its page, no letters; 4) a clipboard with a sheet of paper and three green ticks, no letters.
+Row 3, left to right: 1) a half-unrolled blue blueprint with a white drawing of a gear; 2) a wide factory gate with a round roof, seen from the front; 3) a bold golden lightning bolt; 4) four bold brown arrows that point up, down, left and right from one centre.
+Row 4, left to right: 1) two overlapping cream sheets of paper with a small gear on the front one; 2) a crossed wrench and hammer; 3) one bold brown arrow that curves back to the left; 4) one bold brown arrow bent into an almost closed circle, clockwise.
 
 STYLE: soft hand-painted game art that looks like gentle gouache. No outlines and no dark contour lines: shapes are separated only by soft light and colour. Tender pastel palette: spring and sage greens, cream, peach, powder pink, light sky blue; nothing neon, no pure black. Warm diffused sunlight from the upper left, light lilac shading instead of dark shadows, softly glowing sunlit edges. Smooth rounded friendly shapes, large clear forms, few tiny details. Not flat vector, not 3D render, not pixel art, not photo. If a reference picture is attached, match its brushwork, softness, colours and proportions exactly.
 

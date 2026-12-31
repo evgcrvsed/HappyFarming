@@ -5,6 +5,7 @@ import { SAY } from '../shared/season.ts';
 import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
 import { icon, setIcon } from './assets.ts';
+import { plantIcon } from './factory.ts';
 import { Chat, CHAT } from './chat.ts';
 import { face } from './doll.ts';
 import { PAD } from './games.ts';
@@ -96,6 +97,7 @@ export class Ui implements Face {
     e.menu = h('nav', { class: 'menu' }, MENU.map(([w, label, pic]) => { const b = this.round(pic || svg(PAD, 40, 40), label, go(w), 'big', 38); this.badge(w, b); return h('div', { class: 'mi' }, h('span', {}, label), b); }));
     e.people = this.badge('people', this.round('ui_people', 'Соседи и друзья', go('people'), 'big people', 38));
     e.chat = this.badge('chat', this.round(svg(CHAT, 38, 40), 'Чат', () => this.chat.isOpen ? this.chat.close() : this.chat.open(), 'big talk'));
+    e.plant = this.badge('plant', this.round(plantIcon(this.app.art, 42), 'Завод', () => this.app.factory.enter(), 'big plant'));
     e.play = this.round(svg(PAD, 40, 40), 'Вернуться в игру', go('games'), 'big playing'); e.play.append(h('b', { class: 'badge' }, '!'));
     e.menuV = this.badge('all', this.round(svg(BARS, 34, 40), 'Меню', () => this.flip(this.more), 'big menu-v'));             // в гостях нижней панели нет, а окна нужны и там
     e.nav = h('div', { class: 'nav' }, e.zoom = h('div', { class: 'zoom' }, this.round('ui_gear', 'Настройки', go('settings'), 'small', 24), this.round('ui_plus', 'Ближе', () => this.app.w.zoom(1.25), 'small', 24), this.round('ui_minus', 'Дальше', () => this.app.w.zoom(.8), 'small', 24), e.eye = this.round('ui_eye', 'Спрятать кнопки', () => this.hide(), 'small hider', 24)));
@@ -143,7 +145,7 @@ export class Ui implements Face {
     }, { passive: false });
     add(this.root, [
       e.top, e.menu, e.guest, e.tut, e.level,
-      h('div', { class: 'corner' }, e.people, e.chat, e.play, e.menuV, e.sprout), e.nav,
+      h('div', { class: 'corner' }, e.people, e.chat, e.plant, e.play, e.menuV, e.sprout), e.nav,
       e.bottom = h('div', { class: 'bottom' }, e.toasts, e.net, this.more, this.seedBox, e.hold, e.queue, e.visit, e.dock)]);
   }
   /** Ручка на краю панели: прячет её за край экрана и достаёт обратно. Что спрятано, помнит само устройство. */
@@ -180,7 +182,7 @@ export class Ui implements Face {
   private hide() { this.hidden = !this.hidden; document.body.classList.toggle('bare', this.hidden); this.shut(); this.e.eye.setAttribute('aria-label', this.hidden ? 'Показать кнопки' : 'Спрятать кнопки'); this.e.eye.dataset.tip = this.hidden ? 'Показать кнопки' : 'Спрятать кнопки'; }
 
   // ------------------------------------------------------------ Face: то, что зовёт управление
-  busy() { return this.win.isOpen; }
+  busy() { return this.win.isOpen || this.app.factory.on; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
     if (name === { sell: 'store', bird: 'bird', season: 'shop' }[this.advice]) this.heeded();
@@ -330,7 +332,7 @@ export class Ui implements Face {
   }
   private levelT = 0;
   /** Случилось впервые: Иван один раз объясняет, что с этим делать. Пока он говорит, обучение ждёт. */
-  private advise(id: 'pest' | 'sell' | 'bird' | 'season') {
+  private advise(id: 'pest' | 'sell' | 'bird' | 'season' | 'works') {
     const { helper } = this.g.s, now = SAY[this.g.season], fresh = this.g.seasonal.map(k => D.CROPS[k].name.toLowerCase());
     if (id === 'pest' && helper.on && helper.shoo) { this.toast('Прилетела ворона! Не волнуйся, я её прогоню', false, 'ivan_face_happy'); return; }
     if (id === 'bird' && (this.advice || this.win.isOpen)) { this.g.unsaid(id); return; }      // расскажет следующая птица
@@ -339,6 +341,7 @@ export class Ui implements Face {
       pest: { text: 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.', yes: 'Позвать Ивана', go: () => this.toggleIvan(true), no: 'Прогоню сам' },
       sell: { text: 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.', yes: 'Открыть склад', go: () => this.open('store'), no: 'Понятно' },
       bird: { text: 'Смотри, птичка прилетела! Нажми на неё, и она появится в альбоме. В каждое время года птицы разные, а редкие прилетают совсем нечасто.', yes: 'Открыть альбом', go: () => this.open('birds'), no: 'Понятно' },
+      works: { text: 'За полем стоит старый завод, и я его запустил! Ленты, станки, пар: из урожая там делают муку, чипсы, майонез и ещё сто с лишним вещей. Первая линия уже крутится, загляни.', yes: 'Пойти на завод', go: () => this.app.factory.enter(), no: 'Потом' },
       season: { text: `Сейчас ${now.now.toLowerCase()}, и в магазине появились новые семена: ${and(fresh.length > 4 ? [...fresh.slice(0, 3), `ещё ${fresh.length - 3}`] : fresh)}. Сажать их можно только ${now.till}, а дозреют они и потом.`, yes: 'Посмотреть семена', go: () => { this.win.tab.shop = 'crop'; this.open('shop'); }, no: 'Понятно' },
     }[id];
     const btn = (t: string, cls: string, fn: () => void) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.heeded(); fn(); } }, t);
@@ -438,6 +441,7 @@ export class Ui implements Face {
     const ready = s.orders.filter(o => (s.items[o.item] || 0) >= o.n).length, set = (key: string, n: number | '!') => { for (const b of this.badges.get(key) ?? []) { b.hidden = !n; this.put(b, n !== '!' && n > 9 ? '9+' : n); } };
     const bonus = s.bonus_day !== this.app.today() ? 1 : 0;
     set('gift', s.inbox.length); set('quests', ready); set('bank', bonus); set('people', v ? 0 : guests.home); set('all', s.inbox.length + ready + bonus);
+    e.plant.hidden = !g.canWork || !!v; set('plant', g.works ? g.works.p.deals.filter(d => g.works!.stock(d.item) >= d.n).length : g.canWork ? '!' : 0);
     set('chat', this.chat.unread); set('store', s.gold < 30 && Object.values(s.items).some(q => q > 0) ? '!' : 0);
     e.fuelBox.classList.toggle('idle', !s.tractors.length);
     // Иван
@@ -475,6 +479,8 @@ export class Ui implements Face {
     if (this.g.visit) this.toast('Иван остановился. ' + text, false, 'ivan_face_think');
     else this.chat.say(IVAN, text, () => this.g.visit ? undefined : this.app.sim.ivan, 104);
   }
+  /** Нажали на здание завода. */
+  plant() { this.app.factory.enter(); }
   /** Ивана погладили. Если он стоит без дела, заодно напомнит почему. */
   petted() { const woe = this.ivanWoe; if (woe) this.moan(woe); }
   tick(dt: number) {
@@ -489,7 +495,7 @@ export class Ui implements Face {
     // десятый уровень: обучение позади, время становится настоящим. Пока игрок не закрыл это окно, оно вернётся и после перезагрузки
     if (s.level >= REAL_LEVEL && !s.seen.includes('real') && this.t > this.calm && !this.win.isOpen && !this.app.play.held) this.open('real');
     // новый сезон: Иван рассказывает о новых семенах, когда на экране ничего другого нет
-    if (this.t > Math.max(4, this.calm) && !this.advice && this.e.tut.hidden && !this.win.isOpen && this.seedBox.hidden && !this.app.play.held) this.g.seasonNews();
+    if (this.t > Math.max(4, this.calm) && !this.advice && this.e.tut.hidden && !this.win.isOpen && this.seedBox.hidden && !this.app.play.held && !this.app.factory.on) { this.g.plantNews(); if (!this.advice) this.g.seasonNews(); }
     // стрелка обучения появляется, если игрок задумался
     this.idle = this.app.sim.jobs.length || this.win.isOpen ? 0 : this.idle + dt;
     const to = this.idle > 1.6 && s.tut < D.TUTORIAL.length ? this.target() : null, shy = to instanceof HTMLElement && to.closest('.away');

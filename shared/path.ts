@@ -4,11 +4,15 @@ import type { Farm, Obj } from './farm.ts';
 export interface Pt { x: number; y: number }
 export const MARGIN = 9;                       // сколько полуклеток вокруг участка доступно для прогулок
 
+/** Где за верхним краем участка стоит завод: левая клетка. */
+export const plantX = (n: number) => Math.round(n * .3) - 1;
+export const atPlant = (n: number, x: number, y: number) => { const a = plantX(n); return y >= -7 && y < -3 && x >= a && x < a + 5; };
 /** Цена шага по клетке; 0 - пройти нельзя. */
 export function cost(f: Farm, x: number, y: number): number {
   const n = f.n;
   if (x < -MARGIN || y < -MARGIN || x >= n + MARGIN || y >= n + MARGIN) return 0;
   if (x < 0 && y < 0) return 0;                // здесь стоит домик
+  if (y < 0 && atPlant(n, x, y)) return 0;
   const o = f.at(x, y);
   if (!o) return 1;
   if (o.kind === 'plot') return 1.9;

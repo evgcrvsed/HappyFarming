@@ -94,6 +94,7 @@ export async function visit(who: Who, b: { lease?: unknown; to?: unknown }) {
   if (h?.res && !h.away) await ask(h, 700);
   else if (!present(h)) db.note(host.id, who.login, 0).catch(e => console.error('записка хозяину:', e.message));
   const t = now(), s = upgrade((await db.farm(host.id))!.state, t);
+  delete s.plant;                                                            // завод гостю не показываем, и считать его незачем
   catchUp(s, t);
   const objs = s.farm.objs.map(r => cleanRow(r, s.farm.size * 2)).filter(r => r !== null);
   return { login: host.login, level: s.level, speed: pace(s), farm: { ...s.farm, objs }, n: h?.n ?? 0, ...people(who.id, l) };

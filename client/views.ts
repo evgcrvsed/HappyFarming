@@ -8,6 +8,8 @@ import { Figure, SCALE, SOLE } from './doll.ts';
 import type { Rig, Sim, Walker } from './sim.ts';
 import { Routine } from './life.ts';
 import { Water, type Wind } from './shaders.ts';
+import { plantX } from '../shared/path.ts';
+import { plantHouse } from './forge.ts';
 import { keysOf } from './suit.ts';
 import type { World } from './world.ts';
 import { Leaves, lookOf } from './year.ts';
@@ -222,6 +224,10 @@ export class PestView {
   destroy() { this.p.destroy(); this.shade.destroy(); }
 }
 
+/** Где на рисунке ось лопастей: у мельницы ступица под крышей, у вертушки шарик на столбике. Сдвиг от опоры рисунка и его размер: перерисуют иначе, вернёмся к общему правилу. */
+const AXLE: Record<string, [x: number, y: number, w: number]> = {
+  mill_f: [-6, -131.3, 125.3], 'mill_f!work': [-5.9, -126.7, 128.5], 'mill_f!autumn': [-8.1, -125.5, 129.9], 'mill_f!winter': [-4.2, -132.7, 123.7], 'mill_f!spring': [-3.9, -124.3, 132.9], decor_pinwheel: [0, -46, 8.7], 'decor_pinwheel!winter': [-.5, -43.4, 19],
+};
 // ------------------------------------------------------------ украшение или здание: одна картинка на месте
 export class ThingView extends View {
   main: Pic; shade: Shade; private dy = 6; private sway = 0; private breeze: Breeze | null = null; private check = rnd(0, 1); private water: Water | null = null; private waterOf: Texture | null = null; private hum = rnd(0, 3);
@@ -233,8 +239,7 @@ export class ThingView extends View {
     const id = o.id;
     this.sway = ({ balloons: 1.5, bush: .5, flowers: .55, cart: .16 } as Record<string, number>)[id] ?? 0;
     if (this.sway) this.breeze = this.keep(new Breeze(this.main, 5));
-    if (id === 'mill') { this.wings = this.keep(new Pic(w.art, 'mill_wings')); w.things.addChild(this.wings); }
-    if (id === 'pinwheel') { this.wings = this.keep(new Pic(w.art, 'decor_pinwheel_wings')); w.things.addChild(this.wings); }
+    if (id === 'mill' || id === 'pinwheel') { this.wings = this.keep(new Pic(w.art)); this.wings.mid = true; this.rot = rnd(0, 6); w.things.addChild(this.wings); }
     if (id === 'campfire' || id === 'lamp') { this.glow = this.keep(w.glow(id === 'lamp' ? 130 : 110, 0xffc46a)); }
   }
   get back() { const r = this.o.rot; return r === 1 || r === 2; }
@@ -265,12 +270,16 @@ export class ThingView extends View {
     if (how === 'change') this.spring.kick(1.6);
     if (o.id === 'fence') this.fence();
     if (this.wings) {
-      const mill = o.id === 'mill', r = m.rec;
-      this.wings.zIndex = m.zIndex + .01;
-      if (r) this.wings.position.set(this.bx, this.by - r.s[1] * (mill ? .75 : 1) + (mill ? 0 : (this.wings.rec?.s[1] ?? 34) * .4));
-      this.wings.visible = !(mill && this.back);
+      const mill = o.id === 'mill';
+      this.wings.show(this.season(mill ? 'mill_wings' : 'decor_pinwheel_wings')); this.wings.zIndex = m.zIndex + .01; this.wings.visible = !(mill && this.back); this.hang();
     }
     if (this.glow) { this.glow.position.set(this.bx, this.by - (o.id === 'lamp' ? (m.rec?.s[1] ?? 88) * .84 : 12)); }
+  }
+  /** Держит лопасти на оси: рисунок бывает отражён и пружинит, когда его ставят. */
+  private hang() {
+    const { main: m, wings } = this, r = m.rec; if (!wings || !r) return;
+    const q = AXLE[m.id], [x, y] = q && Math.abs(q[2] - r.s[0]) < 1.5 ? q : [0, -r.s[1] * (this.o.id === 'mill' ? .75 : .92)];
+    wings.position.set(this.bx + x * m.dir * m.kx, this.by + y * m.ky);
   }
   /** Забор сам соединяется с соседними секциями. */
   fence() {
@@ -303,7 +312,7 @@ export class ThingView extends View {
     if (this.wings) {
       const mill = o.id === 'mill';
       this.rot += dt * (mill ? busy ? 2.6 : .55 : .8 + w.wind.gust(this.bx, this.by) * 7);
-      this.wings.rotation = this.rot; this.wings.skew.y = 0;
+      this.wings.rotation = this.rot; this.hang();
       if (busy && this.hum < 0) { this.hum = 4.2; w.noise('mill', this.bx, this.by, .5); }
     } else if (busy && this.hum < 0) {
       this.hum = o.id === 'kitchen' ? .55 : .4;
@@ -524,4 +533,35 @@ export class House {
   /** Высота крыши над этим местом. */
   crest(x: number) { return this.w.art.crest(this.p, x); }
   destroy() { this.p.destroy(); this.lit.destroy(); this.ember.destroy(); this.halo.destroy(); this.shade.destroy(); }
+}
+
+/** Завод за верхним краем участка. Дымит, пока там кто-то работает. */
+export class Plant {
+  private s = new Sprite(); private lamp = new Sprite(); private p: Pic; private lit: Pic; private halo: Sprite; private shade: Shade; private w: World; private puff = 1; private snow = false; private check = 0; private stacks: [number, number][] = []; private x: number; private y: number;
+  /** Во сколько раз он меньше, чем нарисован. */
+  private static readonly K = .8;
+  constructor(w: World) {
+    this.w = w; const n = w.g.farm.n, at = plantX(n); [this.x, this.y] = iso(at + .3, -6.6);
+    for (const s of [this.s, this.lamp]) { s.position.set(this.x, this.y); s.scale.set(Plant.K); s.zIndex = at - 2.5; w.things.addChild(s); } this.lamp.zIndex += .001; this.lamp.alpha = 0;
+    this.p = new Pic(w.art); this.lit = new Pic(w.art); for (const p of [this.p, this.lit]) { p.position.set(this.x + 21, this.y + 77); p.zIndex = this.s.zIndex; w.things.addChild(p); } this.lit.zIndex += .001; this.lit.visible = false;
+    this.halo = w.glow(230, 0xffc77a); this.halo.position.set(this.x + 24, this.y + 40); this.halo.alpha = 0; this.shade = w.shadow(240, 96, .32); this.shade.position.set(this.x + 26, this.y + 66); this.look();
+  }
+  private static made = new Map<string, ReturnType<typeof plantHouse>>();
+  private pic(snow: boolean, lit: boolean) { const k = `${snow}${lit}`; let p = Plant.made.get(k); if (!p) Plant.made.set(k, p = plantHouse(snow, lit)); return p; }
+  /** Настоящий рисунок, если художник его уже прислал. */
+  private get own() { return this.w.art.has('works_house'); }
+  private look() {
+    const snow = this.snow = this.w.year.snow > .5, { own } = this; this.p.visible = own; this.s.visible = !own;
+    if (own) { const n = this.w.year.pick(this.w.art, 'works_house'), r = this.w.art.rec(n)!, t = r.tip ?? [0, -r.s[1]]; if (this.p.id && this.p.id !== n) this.w.ghostOf(this.p, 1.2); this.p.show(n); this.stacks = [[(21 + t[0]) / Plant.K, (74 + t[1]) / Plant.K]]; return; }
+    const p = this.pic(snow, false), q = this.pic(snow, true); this.s.texture = p.tex; this.lamp.texture = q.tex; for (const s of [this.s, this.lamp]) s.anchor.set(p.ax / p.w, p.ay / p.h); this.stacks = p.stacks;
+  }
+  tick(dt: number) {
+    const { w } = this, on = Math.max(0, Math.min(1, (w.light.eve - .25) / .4));
+    if ((this.check -= dt) < 0) { this.check = 2; if (this.own || this.p.visible || w.year.snow > .5 !== this.snow) this.look(); }
+    this.lamp.alpha = on; this.lamp.visible = on > 0 && !this.p.visible; this.halo.alpha = on * .3;
+    const n = w.art.has(this.p.id + '!glow') ? this.p.id + '!glow' : 'works_house!glow'; this.lit.visible = this.p.visible && on > 0 && w.art.has(n); if (this.lit.visible) { this.lit.show(n); this.lit.base = on; if (this.lit.isReal) this.lit.alpha = on; }
+    if (w.g.works && !w.g.visit && (this.puff -= dt) < 0) { this.puff = rnd(.25, .5); const [a, b] = this.stacks[Math.floor(Math.random() * this.stacks.length)]; w.sparks.smoke(this.x + a * Plant.K, this.y + b * Plant.K, Math.random() < .4); }
+  }
+  hit(x: number, y: number) { if (this.p.visible) return this.w.art.solid(this.p, x - this.p.x, y - this.p.y); const a = (x - this.x) / Plant.K, b = (y - this.y) / Plant.K; return a > -78 && a < 128 && b > -46 + Math.abs(a - 24) * .1 && b < 100 - Math.abs(a - 22) * .52; }
+  destroy() { this.s.destroy(); this.lamp.destroy(); this.p.destroy(); this.lit.destroy(); this.halo.destroy(); this.shade.destroy(); }
 }

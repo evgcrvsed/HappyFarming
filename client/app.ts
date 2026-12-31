@@ -4,6 +4,7 @@ import { catchUpArt } from './boot-data.ts';
 import { Art } from './assets.ts';
 import type { Closet } from './closet.ts';
 import { $, h, wait, weak } from './dom.ts';
+import { Factory } from './factory.ts';
 import { Games } from './games.ts';
 import { Guests } from './guests.ts';
 import { D } from '../shared/data.ts';
@@ -18,7 +19,7 @@ import { World, type Quality } from './world.ts';
 import { Game, type Ev, type Player } from '../shared/game.ts';
 
 export class App {
-  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests; games!: Games;
+  keeper: Keeper; art: Art; g: Game; sim: Sim; w: World; play!: Play; ui!: Ui; guests!: Guests; games!: Games; factory!: Factory;
   snd = new Sound();
   login: string;
   local: { quality: Quality; risky?: boolean; away: string[]; vol: Levels } = { quality: 'auto', away: [], vol: { sound: 1, music: 1, nature: 1 } };
@@ -48,10 +49,10 @@ export class App {
     this.play = new Play(w, this.g, this.sim, null as never);                 // управление и окна знают друг о друге
     this.guests = this.play.guests = new Guests(this);
     this.games = new Games(this);
-    this.ui = this.play.ui = new Ui(this);
+    this.factory = new Factory(this); this.ui = this.play.ui = new Ui(this);
     this.play.sound = id => this.snd.play(id);
     this.link(); keeper.attach(this.g);
-    this.art.skip = f => /-(winter|autumn|spring|summer)\d?-|_(winter|autumn|spring|summer)\d?-/.test(f) && !f.includes(w.year.season()) || f.startsWith(this.g.s.look.girl ? 'farmer_' : 'girl_') || f.startsWith('shop');
+    this.art.skip = f => /-(winter|autumn|spring|summer)\d?-|_(winter|autumn|spring|summer)\d?-/.test(f) && !f.includes(w.year.season()) || f.startsWith(this.g.s.look.girl ? 'farmer_' : 'girl_') || f.startsWith('shop') || f.startsWith('works') && !this.g.canWork;
     w.clock = () => keeper.time; w.place = () => this.g.visit?.name ?? this.login;
     this.scene(); w.load(); w.resize(); w.fit();                                  // пока игра качалась, телефон могли повернуть
     if (this.g.s.tut < D.TUTORIAL.length && document.body.matches('.phone:not(.tall)')) w.pan(Math.min(165, innerWidth * .22), 0);      // на лежащем телефоне грядки не должны прятаться под словами Ивана
@@ -93,7 +94,7 @@ export class App {
   /** Правила и движение сообщают о событиях, а мы раздаём их картинке, окнам и звуку. */
   private link() {
     const { g, sim } = this;
-    g.on = e => this.event(e); g.echo = e => this.guests.echo(e);
+    g.on = e => this.event(e); g.echo = e => this.guests.echo(e); this.factory.hook();
     sim.on = e => {
       if (e.t === 'step') { if (g.visit && e.who === sim.ivan) return; const [x, y] = iso(e.x, e.y), [v, p] = this.hear(x, y); this.snd.play('step', v * (e.who === sim.me ? .55 : .3), p); }
       else if (e.t === 'queue') this.ui.refresh();
@@ -116,7 +117,8 @@ export class App {
     this.last = now;
     if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(dt); this.guests.tick(dt); }
     this.w.veiled = this.ui.win.full || weak && this.games.crawling;                  // слабому компьютеру хватит и змейки: ферма за окном почти замирает
-    this.w.tick(dt); this.w.draw(); this.ui.tick(dt); this.snd.tick(dt, this.w.mood);
+    if (this.factory.on) { this.factory.tick(dt); this.factory.hall.draw(); } else { this.snd.hum(0); this.w.tick(dt); this.w.draw(); }      // видно что-то одно: ферму или завод
+    this.ui.tick(dt); this.snd.tick(dt, this.factory.on ? { ...this.w.mood, zoom: .2, rain: 0 } : this.w.mood);
   };
 
   // ------------------------------------------------------------ ферма сменилась: гости, сервер, другое устройство
@@ -169,6 +171,7 @@ export class App {
     catch { this.ui.taken(() => this.back()); }
   }
   /** Белая дымка прячет смену фермы. */
+  fog() { this.mist(); }
   private mist() { this.veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-in' }); }
   visit(name: string) {
     if (this.g.visit) this.goHome();
@@ -186,7 +189,7 @@ export class App {
     this.g.goHome(); this.sim.leaveVisit(); this.play.set('hand'); this.guests.leave();
     this.change();
   }
-  private change() { this.mist(); this.ui.shut(); if (!this.games.alive) this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
+  private change() { this.factory.leave(); this.mist(); this.ui.shut(); if (!this.games.alive) this.ui.win.close(); this.play.frameOn = false; this.ui.toolChanged(); this.w.load(); this.w.fit(); this.ui.refresh(); this.snd.play('tab'); }
 
   // ------------------------------------------------------------ мелочи для окон
   /** Какое сейчас число: часы сервера, потому что на устройстве они могут врать. По нему идут времена года и ежедневный бонус. */

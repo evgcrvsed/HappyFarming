@@ -2,7 +2,7 @@
 import { BIRDS, FLOCKS, RARE, whenSeen } from '../shared/birds.ts';
 import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Crop, type Thing } from '../shared/data.ts';
 import { neighbourLevel, type Obj } from '../shared/farm.ts';
-import { PEST_LEVEL, REAL_LEVEL, prizeOf, type Look } from '../shared/game.ts';
+import { PEST_LEVEL, PLANT_LEVEL, REAL_LEVEL, prizeOf, type Look } from '../shared/game.ts';
 import { SAY, SEASONS, type Season } from '../shared/season.ts';
 import { LEVEL } from '../shared/wear.ts';
 import { cleanNick, NICK } from '../shared/nick.ts';
@@ -62,21 +62,25 @@ export class Windows {
   open(name: string, arg: unknown = null) { const was = this.isOpen ? this.name : ''; this.app.snd.play(was ? 'tab' : 'open'); if (name === 'people') this.look(); this.name = name; this.arg = arg; this.kept.clear(); this.robe.close(); if (was === 'games' && name !== was) this.app.games.shut(); this.el.hidden = false; this.draw(true); this.el.querySelector<HTMLElement>('.win')?.focus({ preventScroll: true }); }
   close() { if (!this.isOpen) return; if (this.name === 'real') this.g.graduate(); this.el.hidden = true; if (this.name === 'games') this.app.games.shut(); this.robe.close(); this.el.replaceChildren(); this.timers = []; this.app.snd.play('close'); this.app.ui.refresh(); }
 
+  /** Рисует открытое окно заново. */
+  redraw() { if (this.isOpen) this.draw(); }
+  private get plant() { return this.name.startsWith('works'); }
   /** В окне name что-то изменилось: рисуем его заново, если оно открыто. */
   again(name: string) { if (this.isOpen && this.name === name) this.draw(); }
   /** Ферму подменили свежей (вкладка проснулась): открытое окно работает уже с ней, здание ищем на том же месте. */
   renew() {
     if (!this.isOpen) return;
+    if (this.name === 'works-unit') { this.close(); return; }
     if (this.name === 'build') { const old = this.arg as Obj, o = this.g.home.at(old.x, old.y); if (!o || o.kind !== 'build' || o.id !== old.id) { this.close(); return; } this.arg = o; }
     this.draw();
   }
   /** Что изменилось в игре с прошлой отрисовки. Монеты сюда не входят: из-за них меняется только цвет цен. Магазину склад не нужен: иначе он перерисовывался бы под пальцем, пока Иван носит урожай. */
-  private state() { if (this.name === 'account') return this.name; if (this.name === 'games') return JSON.stringify([this.name, this.app.games.sig]); const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], this.g.season, this.name === 'helper' ? this.app.ui.ivanWoe : 0, s.level, s.gems, this.name === 'helper' || this.name === 'shop' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
+  private state() { if (this.plant) return this.app.factory.sig(this.name, this.arg); if (this.name === 'account') return this.name; if (this.name === 'games') return JSON.stringify([this.name, this.app.games.sig]); const s = this.g.s, o = this.arg as Obj | null; return JSON.stringify([this.name, this.tab[this.name], this.g.season, this.name === 'helper' ? this.app.ui.ivanWoe : 0, s.level, s.gems, this.name === 'helper' || this.name === 'shop' ? 0 : s.items, s.things, s.recipes, s.tractors, s.orders, s.inbox, s.wish, s.awards, s.birds, s.bonus_day, s.fuel >= D.FUEL_MAX, { ...s.helper, love: 0 }, s.opts, s.look, s.wardrobe, s.outfits.length, this.g.home.size, this.name === 'build' && o ? [o.state, o.ready] : 0, this.name === 'people' ? [D.NEIGHBOURS.map(n => this.g.nbDone(n) > 0), this.players, this.app.guests.home] : 0]); }
   tick() {
     if (!this.isOpen) return;
     for (const f of this.timers) f();
     if (this.robe.alive) this.robe.offer();
-    if (this.name === 'games') this.app.games.tick();
+    if (this.name === 'games') this.app.games.tick(); if (this.plant) this.app.factory.beatAll();
     if (this.name === 'people' && performance.now() - this.asked > 8000) this.look();
     this.afford();
     const a = document.activeElement;                                        // пока игрок печатает или выбирает из списка, окно под рукой не перерисовываем
@@ -89,7 +93,7 @@ export class Windows {
     const body = this.el.querySelector('.body'), top = fresh ? 0 : body?.scrollTop ?? 0, side = this.el.querySelector('.tabs')?.scrollLeft ?? 0;
     this.timers = []; this.sig = this.state();
     const [kids, head, foot, cls] = this.content();
-    const title = this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : this.name === 'games' ? this.app.games.title : TITLES[this.name];
+    const title = this.plant ? this.app.factory.title(this.name, this.arg) : this.name === 'build' ? info('build', (this.arg as Obj).id).name : this.name === 'bird' ? BIRDS[this.arg as string].name : this.name === 'games' ? this.app.games.title : TITLES[this.name];
     const win = h('section', { class: `win ${this.name} ${cls ?? ''}`, tabindex: -1, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button', { class: 'x', type: 'button', 'aria-label': 'Закрыть', onclick: () => this.close() })), head, h('div', { class: 'body' }, kids), foot && h('footer', {}, foot));
     this.el.replaceChildren(win);
     win.querySelector('.body')!.scrollTop = top;
@@ -117,7 +121,7 @@ export class Windows {
       case 'help': return this.help();
       case 'level': return this.level(this.arg as number);
       case 'real': return this.real();
-      default: return this.helper();
+      default: return this.plant ? this.app.factory.page(this.name, this.arg) : this.helper();
     }
   }
 
@@ -397,6 +401,7 @@ export class Windows {
     const things = (kind: 'tree' | 'animal' | 'build' | 'decor') => { for (const [k, i] of Object.entries(table(kind))) if (i.lvl === lvl && i.cost) out.push([thingPic(this.art, kind, k), i.name]); };
     things('tree'); things('animal'); things('build');
     for (const [k, t] of Object.entries(D.TRACTORS)) if (t.lvl === lvl) out.push([`pic_tractor_${k}`, t.name]);
+    if (lvl === PLANT_LEVEL) out.push(['item_%popcorn', 'Завод']);
     if (lvl > 1 && LEVEL.includes(lvl)) out.push(['ui_stylist', 'Новая одежда']);
     things('decor');                                                          // украшения последними: на плашке уровня помещается не всё
     return out;

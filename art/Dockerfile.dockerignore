@@ -2,6 +2,7 @@
 !shared/balance.json
 !shared/doll.json
 !shared/plants.json
+!shared/works.json
 !art/pictures.py
 !art/slicer.py
 !art/atlas.py
@@ -12,6 +13,8 @@
 !art/flock.py
 !art/plants.py
 !art/garden.py
+!art/works.py
+!art/smith.py
 !art/wear.txt
 !art/doll
 !art/placeholders

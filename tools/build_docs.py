@@ -1,4 +1,4 @@
-"""Собирает docs/prompts.md, docs/style-guide.md, папку docs/prompts и AGENTS.md из art/pictures.py, art/clothes.py, art/birds.py и art/plants.py, а для игры список вещей.
+"""Собирает docs/prompts.md, docs/style-guide.md, папку docs/prompts и AGENTS.md из art/pictures.py, art/clothes.py, art/birds.py, art/plants.py и art/works.py, а для игры список вещей.
 
 Запуск из корня проекта:  python tools/build_docs.py
 """
@@ -13,14 +13,16 @@ import birds  # noqa: E402
 import clothes  # noqa: E402
 import pictures  # noqa: E402
 import plants  # noqa: E402
+import works  # noqa: E402
 from guide import GUIDE  # noqa: E402
 
 TRY = pictures.TRY
-BLOCKS, SHEETS, STAGES = (sum((getattr(m, k) for m in (pictures, clothes, birds, plants)), []) for k in ("BLOCKS", "SHEETS", "STAGES"))
+BLOCKS, SHEETS, STAGES = (sum((getattr(m, k) for m in (pictures, clothes, birds, plants, works)), []) for k in ("BLOCKS", "SHEETS", "STAGES"))
 BIRDS = f"{birds.SHEETS[0]['n']}–{birds.SHEETS[-1]['n']}"
 WEAR = f"{clothes.SHEETS[0]['n']}–{clothes.SHEETS[-1]['n']}"
 PLANTS = f"{plants.SHEETS[0]['n']}–{plants.SHEETS[-1]['n']}"
-GROUPS = ", ".join(f"«сделай {a.lower()}»" for a, *_ in plants.STAGES)
+WORKS = f"{works.STAGES[0][1]}–{works.STAGES[0][2]}"
+GROUPS = ", ".join(f"«сделай {a.lower()}»" for a, *_ in plants.STAGES + works.STAGES)
 
 DIR = "art/sheets"
 HAVE = {s["n"] for s in SHEETS if any(os.path.exists(os.path.join(ROOT, DIR, f"{s['n']:02d}.{e}")) for e in ("png", "webp", "jpg", "jpeg"))}      # эти листы уже нарисованы
@@ -50,6 +52,7 @@ BOT = """## Инструкция художнику (ChatGPT или Codex)
    **Листы одежды ({wear}) рисуются иначе.** Это правка готовой картинки: `{dir}/mannequin.png` или `{dir}/head.png`. Приложи её первой, как исходную, и попроси генератор изменить именно её: все манекены остаются на своих местах, того же размера, цвета и в той же позе, меняется только то, что на них надето. Второй приложи `{dir}/09.png` для стиля, а `01.png` к ним не нужна. Если манекены сдвинулись, стали крупнее или у них появились лица, лист надо перерисовать.
    **Листы птиц ({birds}).** Один лист это одна птица и четыре её движения по рядам. Она одного размера во всех шестнадцати клетках, а узнать её должно быть легко: форма, хохолок, хвост и пятна как у настоящей.
    **Листы новых растений ({plants}).** Это такие же растения, как на листах 25–61: рост в 16 шагов, та же мягкость и тот же размер в клетке, но листья, цветы и урожай у каждого свои. Последний лист каждого этапа другой: сверху урожай крупно, снизу те же растения, но засохшие.
+   **Листы завода ({works}).** На листах станков каждый ряд это один станок в четырёх кадрах: сначала он стоит, потом работает. Двигается только то, что названо в промпте, всё остальное в ряду совпадает точь-в-точь, а подставка у всех станков одинаковая. Ко всем следующим листам станков прикладывай самый первый из них. Товары это крупные простые значки: ни букв, ни этикеток с надписями.
 6. **Кадры движения.** На листах с движением 16 кадров, сетка 4 на 4. Они читаются как текст: слева направо, потом следующий ряд. Соседние кадры отличаются совсем чуть-чуть, как в мультфильме, а рост, голова, цвета и одежда одинаковы во всех шестнадцати.
 7. **Проверяй себя.** Посмотри на готовый лист: рисунков ровно столько, сколько в сетке; фон везде ровный розовый #FF00FF без теней, травы и рамок (игра его вырежет); рисунки не касаются друг друга и краёв; там, где написано «со спины», лица не видно; персонаж нигде не стал крупнее или мельче. Если что-то не так, перерисуй этот лист, но не больше двух раз.
 8. На «лист 17» рисуй лист с этим номером. На «повтори» перерисуй последний лист и учти замечание. На «сделай зиму», «сделай осень», «сделай весну», «сделай одежду», «сделай птиц», {groups} рисуй листы только этого этапа.
@@ -125,7 +128,7 @@ def main():
              f"по порядку номеров, начиная с {LEFT[0]:02d}." if LEFT else "все листы уже нарисованы. Рисуй только те, о которых просят.")
     left = f"Уже нарисовано листов: {len(HAVE)}. Осталось {len(LEFT)}: {spans(LEFT)}." if LEFT else "Все листы уже нарисованы."
     head = f"# Картинки для «Любимой фермы»\n\nВсего листов: {len(SHEETS)}, рисунков на них: {total}. Каждый лист рисуется одним промптом.\n\n"
-    fill = lambda t, o=order: t.replace("{order}", o).replace("{dir}", DIR).replace("{left}", left).replace("{stages}", stages).replace("{wear}", WEAR).replace("{birds}", BIRDS).replace("{plants}", PLANTS).replace("{groups}", GROUPS)
+    fill = lambda t, o=order: t.replace("{order}", o).replace("{dir}", DIR).replace("{left}", left).replace("{stages}", stages).replace("{wear}", WEAR).replace("{birds}", BIRDS).replace("{plants}", PLANTS).replace("{works}", WORKS).replace("{groups}", GROUPS)
     text = head + fill(BOT) + "\n" + fill(HUMAN) + "\n### Части для обычного ChatGPT\n\n" + "\n".join(toc) + "\n\n" + "\n".join(section(s) for s in SHEETS)
     d = os.path.join(ROOT, "docs", "prompts")
     os.makedirs(d, exist_ok=True)
