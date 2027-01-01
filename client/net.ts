@@ -54,7 +54,7 @@ const draft = {
     if (!body) return;
     let r: Response;
     try { r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(20000) }); } catch { throw new ApiError(0, 'Нет связи с сервером'); }
-    if (r.status < 500 && r.status !== 401) this.set(null);
+    if (r.status < 500 && r.status !== 401 && r.status !== 413) this.set(null);
   },
 };
 

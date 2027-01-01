@@ -1,6 +1,6 @@
 // Панели поверх фермы: карточка игрока, меню, инструменты, очередь, подсказки и Иван с обучением.
-import { D, dia, info, num, plural, realTime, xpNeed } from '../shared/data.ts';
-import { helperStuck, REAL_LEVEL, type Ev } from '../shared/game.ts';
+import { D, dia, info, itemName, num, plural, realTime, xpNeed } from '../shared/data.ts';
+import { helperStuck, REAL_LEVEL, starved, type Ev } from '../shared/game.ts';
 import { SAY } from '../shared/season.ts';
 import { IVAN } from '../shared/nick.ts';
 import type { App } from './app.ts';
@@ -185,7 +185,7 @@ export class Ui implements Face {
   busy() { return this.win.isOpen || this.app.factory.on; }
   open(name: string, arg?: unknown) {
     this.shut(); this.tip(null);
-    if (name === { sell: 'store', bird: 'bird', season: 'shop', works: 'works-help' }[this.advice]) this.heeded();
+    if (name === { sell: 'store', bird: 'bird', season: 'shop', works: 'works-hello' }[this.advice]) this.heeded();
     this.win.open(name, arg);
   }
   toolChanged() {
@@ -211,7 +211,7 @@ export class Ui implements Face {
           const n = todo.list.length, text = n && n < todo.all ? `${every[1].slice(0, -4)} ${n} из ${todo.all}` : `${every[1]}: ${todo.all}`;      // не на все хватает монет
           e.hold.append(h('button', { class: 'btn small' + (tool === 'cut' ? ' red' : ''), type: 'button', onclick: () => play.all() }, text, todo.cost ? h('span', { class: 'cost' }, icon(this.art, 'ui_coin', 18), num(todo.cost)) : null));
         }
-        if (play.tool === 'area' && g.s.helper.area) e.hold.append(small('Вся ферма', () => { g.s.helper.area = null; g.dirty++; this.toolChanged(); play.refresh(); }, 'gray'));
+        if (play.tool === 'area' && g.s.helper.area) e.hold.append(small('Все грядки', () => { g.s.helper.area = null; g.dirty++; this.toolChanged(); play.refresh(); }, 'gray'));
         e.hold.append(small(play.moving ? 'Отмена' : play.tool === 'place' ? 'Хватит' : 'Готово', () => { const area = play.tool === 'area'; play.cancel(); if (area) this.open('helper'); }, 'orange'));
       }
     }
@@ -224,7 +224,7 @@ export class Ui implements Face {
     this.shut(); this.seedBox.dataset.of = 'seeds'; this.spot = then; this.seedBox.hidden = false; this.sowing(then);
   }
   private sowing(then?: { x: number; y: number }) {
-    const { play } = this.app, s = this.g.s, own = (q: [string, { lvl: number }][]) => q.filter(([, c]) => c.lvl <= s.level).map(([k]) => k);
+    const { play } = this.app, s = this.g.s, fed = this.g.works?.wants(), own = (q: [string, { lvl: number }][]) => q.filter(([, c]) => c.lvl <= s.level).map(([k]) => k);
     const all = this.win.crops().filter(([k]) => this.g.timely(k)), many = own(all).length > 10, now = many ? this.win.sorted(all) : all, ids = own(now);      // всегда в том же порядке, что в магазине
     if (s.tut < D.TUTORIAL.length) ids.reverse();              // новичку сначала то, что растёт быстрее
     const next = now.map(([, c]) => c).filter(c => c.lvl > s.level).sort((a, b) => a.lvl - b.lvl)[0];
@@ -232,7 +232,7 @@ export class Ui implements Face {
       h('div', { class: ids.length > 10 ? 'row two' : 'row' }, ids.map(k => h('button', { class: 'seed', type: 'button', 'aria-pressed': String(k === play.crop), onclick: () => {
         this.app.snd.play('click'); this.seedBox.hidden = true; play.set('sow', { crop: k });
         if (then) { this.app.sim.add('sow', then.x, then.y, k); this.app.snd.play('queue'); }
-      } }, D.CROPS[k].season && h('i', { class: 'when' }, icon(this.art, 'ui_' + D.CROPS[k].season, 22)), icon(this.art, 'item_' + k, 46), h('b', {}, D.CROPS[k].name), h('small', {}, realTime(D.CROPS[k].hours, s.opts.speed)), this.win.price(D.CROPS[k].cost))),
+      } }, fed?.has(k) ? h('i', { class: 'when fed', 'data-tip': 'Нужно заводу' }, plantIcon(this.art, 24)) : D.CROPS[k].season && h('i', { class: 'when' }, icon(this.art, 'ui_' + D.CROPS[k].season, 22)), icon(this.art, 'item_' + k, 46), h('b', {}, D.CROPS[k].name), h('small', {}, realTime(D.CROPS[k].hours, s.opts.speed)), this.win.price(D.CROPS[k].cost))),
         next && h('div', { class: 'seed soon' }, icon(this.art, 'ui_lock', 30), h('small', {}, `${next.name} с ${next.lvl} уровня`))));
     this.seedBox.querySelector('[aria-pressed=true].seed')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });      // выбранное видно, даже если оно в конце
   }
@@ -341,7 +341,7 @@ export class Ui implements Face {
       pest: { text: 'На грядки прилетают вороны и прыгают жабы, с ними всё растёт вдвое медленнее. Нажми на такую грядку и прогони. Или позови меня: я буду гонять их сам, а ещё поливать, собирать и сажать.', yes: 'Позвать Ивана', go: () => this.toggleIvan(true), no: 'Прогоню сам' },
       sell: { text: 'Монеты кончились? Не беда: урожай лежит на складе, продай его, и монеты появятся.', yes: 'Открыть склад', go: () => this.open('store'), no: 'Понятно' },
       bird: { text: 'Смотри, птичка прилетела! Нажми на неё, и она появится в альбоме. В каждое время года птицы разные, а редкие прилетают совсем нечасто.', yes: 'Открыть альбом', go: () => this.open('birds'), no: 'Понятно' },
-      works: { text: 'За полем стоит старый завод, и я его запустил! Ленты, станки, пар: из урожая там делают муку, чипсы, майонез и ещё сто с лишним вещей. Первая линия уже крутится, загляни.', yes: 'Пойти на завод', go: () => this.app.factory.enter(), no: 'Потом' },
+      works: { text: 'За полем стоит старый завод, и я его починил! Там из урожая делают муку, суп, майонез и ещё сто с лишним вещей. Построим первую линию?', yes: 'Пойти на завод', go: () => this.app.factory.enter(), no: 'Потом' },
       season: { text: `Сейчас ${now.now.toLowerCase()}, и в магазине появились новые семена: ${and(fresh.length > 4 ? [...fresh.slice(0, 3), `ещё ${fresh.length - 3}`] : fresh)}. Сажать их можно только ${now.till}, а дозреют они и потом.`, yes: 'Посмотреть семена', go: () => { this.win.tab.shop = 'crop'; this.open('shop'); }, no: 'Понятно' },
     }[id];
     const btn = (t: string, cls: string, fn: () => void) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: () => { this.app.snd.play('click'); this.heeded(); fn(); } }, t);
@@ -441,7 +441,7 @@ export class Ui implements Face {
     const ready = s.orders.filter(o => (s.items[o.item] || 0) >= o.n).length, set = (key: string, n: number | '!') => { for (const b of this.badges.get(key) ?? []) { b.hidden = !n; this.put(b, n !== '!' && n > 9 ? '9+' : n); } };
     const bonus = s.bonus_day !== this.app.today() ? 1 : 0;
     set('gift', s.inbox.length); set('quests', ready); set('bank', bonus); set('people', v ? 0 : guests.home); set('all', s.inbox.length + ready + bonus);
-    e.plant.hidden = !g.canWork || !!v; set('plant', g.works ? g.works.p.deals.filter(d => g.works!.stock(d.item) >= d.n).length : g.canWork ? '!' : 0);
+    e.plant.hidden = !g.canWork || !!v; const hungry = starved(g), ripe = g.works ? g.works.p.deals.filter(d => !g.works!.wait(d) && g.works!.stock(d.item) >= d.n).length : 0; set('plant', g.works ? ripe || (hungry ? '!' : 0) : g.canWork ? '!' : 0); const tip = hungry ? `Завод. Нужен урожай: ${itemName(hungry).toLowerCase()}` : 'Завод'; if (e.plant.dataset.tip !== tip) e.plant.dataset.tip = tip;
     set('chat', this.chat.unread); set('store', s.gold < 30 && Object.values(s.items).some(q => q > 0) ? '!' : 0);
     e.fuelBox.classList.toggle('idle', !s.tractors.length);
     // Иван

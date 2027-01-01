@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import dress                                                   # noqa: E402
 import flock                                                   # noqa: E402
 import garden                                                  # noqa: E402
+import loft                                                    # noqa: E402, F401  (добавляет листы цеха сверху)
 import smith                                                   # noqa: E402
 from pictures import SHEETS                                    # noqa: E402
 from service import scan                                       # noqa: E402

@@ -210,7 +210,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
   if (name === 'me') return json(req, res, who ? { login: who.login } : {});
   if (!who) throw new Refuse(401, 'Нужно войти');
   if (req.method === 'POST') {
-    const b = await body(req);
+    const b = await body(req, name === 'save' ? 3_000_000 : undefined);          // большой завод с чертежами занимает больше мегабайта
     if (name === 'open') return json(req, res, { ...await farms.open(who, typeof b.lease === 'string' && b.lease ? b.lease : undefined), login: who.login });
     if (name === 'save') {
       const r = await farms.save(who.id, b as never);

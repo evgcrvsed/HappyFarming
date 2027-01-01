@@ -172,7 +172,7 @@ export class Play {
   tap(px: number, py: number) {
     const { g, sim, w } = this, c = w.cell(px, py);
     if (this.tool === 'place' || this.moving) return this.tapGhost(px, py);
-    if (this.tool === 'area') { const o = g.home.at(c.x, c.y); if (o && o.kind !== 'decor') this.toggleArea(o); return; }
+    if (this.tool === 'area') { const o = g.home.at(c.x, c.y); if (o?.kind === 'plot') this.toggleArea(o); return; }
     if (this.tool === 'tractor') return this.runTractor(c.x, c.y, true);
     const bird = this.tool !== 'move' && this.tool !== 'remove' && w.birdAt(px, py);
     if (bird) return this.meet(bird, px, py);
@@ -303,7 +303,7 @@ export class Play {
   // ------------------------------------------------------------ рамка
   private inFrame(a: { x: number; y: number }, b: { x: number; y: number }): [Act | 'area', number, number][] {
     const g = this.g, out: [Act | 'area', number, number][] = [], x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), seen = new Set<Obj>();
-    if (this.tool === 'area') { for (const o of g.home.objs) if (o.kind !== 'decor' && o.x + o.w > x0 && o.x <= x1 && o.y + o.h > y0 && o.y <= y1) out.push(['area', o.x, o.y]); return out; }
+    if (this.tool === 'area') { for (const o of g.home.objs) if (o.kind === 'plot' && o.x + o.w > x0 && o.x <= x1 && o.y + o.h > y0 && o.y <= y1) out.push(['area', o.x, o.y]); return out; }
     const free = this.tool === 'shovel';
     for (let y = Math.floor(y0 / 2) * 2, r = 0; y <= y1; y += free ? 2 : 1, r++) {
       const row: [Act, number, number][] = [];

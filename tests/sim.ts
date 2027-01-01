@@ -2,9 +2,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { Far, moveOf, Sim } from '../client/sim.ts';
 import { BIRDS, FLOCKS, inSeason, whenSeen, whoComes } from '../shared/birds.ts';
-import { D, realTime, xpNeed } from '../shared/data.ts';
-import { Farm, neighbourFarm, seeded } from '../shared/farm.ts';
-import { catchUp, dressed, Game, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
+import { D, pieces, realTime, xpNeed } from '../shared/data.ts';
+import { Farm, neighbourFarm, seeded, type Obj } from '../shared/farm.ts';
+import { catchUp, dressed, fodder, Game, harvest, helperStuck, helpSaved, newSave, nextChore, OUTFITS, prizeOf, upgrade, worn } from '../shared/game.ts';
 import { cleanLook, cleanWord, type Move } from '../shared/live.ts';
 import { Chess, Match, nameOf, outcome, replay, spot, story, to, word, write } from '../shared/chess.ts';
 import { Checkers, CheckersMatch, DAME, setup, stepWord, tale } from '../shared/checkers.ts';
@@ -110,6 +110,32 @@ const run = (sim: Sim, until: () => boolean, max = 300, each?: () => void) => { 
   run(sim, () => false, 25);
   ok('работает только в рамке', g.s.items.radish === 2 && g.home.at(4, 0)!.ready, g.s.items.radish);
   ok('галочка «вскапывать» выключена', g.home.at(0, 0)!.state === 'used');
+}
+{ // деревья, животные, улей и кухня: Иван собирает всё сам, даже если грядки обведены
+  const { g, sim } = make(500), ripe = (o: Obj) => { o.age = o.hours; return o; };
+  const bed = ripe(g.home.plot(0, 0, 'crop', 'radish')), other = ripe(g.home.plot(4, 0, 'crop', 'radish'));
+  const tree = ripe(g.home.place('tree', 'cherry', 6, 6)), hen = ripe(g.home.place('animal', 'hen', 10, 6)), bee = ripe(g.home.place('animal', 'bee', 14, 6)), kitchen = g.home.place('build', 'kitchen', 2, 12);
+  const dish = Object.keys(D.RECIPES).find(k => D.RECIPES[k].build === 'kitchen')!; kitchen.state = dish; ripe(kitchen);
+  Object.assign(g.s.helper, { on: true, dig: false, area: [[0, 0]] });
+  run(sim, () => false, 60);
+  ok('собрал вишню, яйца, мёд и блюдо', g.s.items['#cherry'] === 1 && g.s.items['@hen'] === 1 && g.s.items['@bee'] === 1 && g.s.items['$' + dish] === 1, g.s.items);
+  ok('чужую грядку не тронул', !bed.id && other.ready && g.s.items.radish === 1, g.s.items.radish);
+  ok('потом полил дерево и погладил курицу', tree.cared && hen.cared && bee.cared, [tree.cared, hen.cared, bee.cared]);
+}
+{ // галочки про деревья и животных
+  const { g } = make(), at = { x: 5, y: 5 }, next = () => nextChore(g, at, () => false)?.act ?? '';
+  const tree = g.home.place('tree', 'cherry', 6, 6), cow = g.home.place('animal', 'cow', 10, 6); tree.age = tree.hours; cow.age = cow.hours;
+  Object.assign(g.s.helper, { on: true, trees: false, animals: false }); ok('выключено всё, что растёт не на грядках', next() === '');
+  g.s.helper.trees = true; ok('снова собирает с дерева', next() === 'collect'); g.s.helper.trees = false; g.s.helper.animals = true; ok('и у коровы', nextChore(g, at, () => false)?.x === 10);
+  tree.age = cow.age = 0; tree.cared = cow.cared = false; ok('ухаживает, когда собирать нечего', next() === 'care');
+  const bed = g.home.plot(18, 18, 'crop', 'radish'); bed.age = bed.hours; ok('урожай важнее ухода', next() === 'harvest');
+  Object.assign(bed, { age: 0, wet: 9, fert: false }); g.s.helper.care = false; ok('удобряет, только если попросили', next() === '' && (g.s.helper.fert = true) && next() === 'fert');
+  g.s.helper.keep = g.s.gold; ok('и не из запаса', next() === '');
+}
+{ // раньше обводили и деревья: остаются только грядки
+  const { g } = make(); g.home.plot(0, 0, 'used'); g.home.place('tree', 'cherry', 6, 6); g.s.helper.area = [[0, 0], [6, 6]];
+  const s = upgrade(JSON.parse(JSON.stringify(g.dump())), 0); ok('из обведённого пропало дерево', JSON.stringify(s.helper.area) === '[[0,0]]', s.helper.area);
+  g.s.helper.area = [[6, 6]]; const old = JSON.parse(JSON.stringify(g.dump())); delete old.helper.trees; const t = upgrade(old, 0); ok('если грядок не было, помогает на всех, а деревья включены', t.helper.area === null && t.helper.trees === true, t.helper);
 }
 { // игрок важнее: занятая им грядка Ивану не нужна
   const { g, sim } = make();
@@ -626,6 +652,11 @@ ok('время без лишних нулей', realTime(48, 1) === '2 д' && re
     beds[0].prev = ''; ok('грядка без прошлого не прячет причину', helperStuck(q.g) === 'season/kale'); q.g.s.helper.crop = 'radish'; run(q.sim, () => beds.every(o => o.state === 'crop'), 60); ok('скажешь другое, посадит', beds.every(o => o.id === 'radish') && !helperStuck(q.g));
     const w = on(2, 28); w.g.home.plot(0, 4); w.sim.add('sow', 0, 4, 'kale'); w.go(3, 1); run(w.sim, () => !w.sim.jobs.length, 30); ok('очередь с прошлого сезона снимается', w.g.home.at(0, 4)!.state === 'dug' && w.say.length === 1, w.say);
     const t = on(3, 1); t.g.home.plot(0, 4); t.g.home.plot(2, 4); t.g.s.fuel = 5; t.sim.startRig('sow', [[0, 4], [2, 4]], 'kale'); run(t.sim, () => !t.sim.rig, 30); ok('сеялка не жжёт топливо зря', t.g.s.fuel === 5 && t.say.length === 1, [t.g.s.fuel, t.say]);
+  }
+  { // Иван кормит завод: сажает то, что просят люки и «Запасы», и делит грядки поровну
+    const q = on(4, 10, 1e6, 6), beds = [0, 1, 2, 3, 4, 5].map(x => q.g.home.plot(x, 4)); for (const o of beds) o.prev = 'radish'; const w = q.g.openPlant()!; q.g.s.helper.on = true; q.g.s.helper.crop = 'plant'; ok('завод ничего не просит: сажать как раньше', fodder(q.g) === '');
+    w.place('out', 1, 1, 0, { s: 'corn' }); w.place('out', 3, 1, 0, { s: 'potato' }); w.place('out', 5, 1, 0, { s: '%water' }); w.place('out', 7, 1, 0, { s: 'wheat' }); w.fresh(); run(q.sim, () => beds.every(o => o.state === 'crop'), 90); const n = (k: string) => beds.filter(o => o.id === k).length; ok('кукурузу и картошку поровну, а пшеницу с 26 уровня не трогает', n('corn') === 3 && n('potato') === 3, beds.map(o => o.id));
+    ok('видно, сколько растёт и когда созреет', harvest(q.g, 'corn').grows === 3 && harvest(q.g, 'corn').left <= 8, harvest(q.g, 'corn')); q.g.home.advance(8); ok('и что созрело', harvest(q.g, 'corn').ready === 3); run(q.sim, () => (q.g.s.items.corn ?? 0) >= 3, 90); q.g.s.orders = [{ who: 'Дед Матвей', item: 'corn', n: 5, gold: 1, xp: 1, gems: 0 }]; w.setRule('corn', true, false, -1); ok('то, что просит сосед, завод не трогает', w.stock('corn') === 0, w.stock('corn')); w.setRule('corn', true, false, 0); ok('собрал, и завод это видит', w.stock('corn') === 3 * pieces('corn'), [q.g.s.items.corn, w.stock('corn')]);
   }
   { // опоздавшая капуста не тянет за собой редис
     const w = on(2, 28), beds = [0, 2, 4, 6].map(x => w.g.home.plot(x, 4)); beds.forEach((o, i) => w.sim.add('sow', o.x, o.y, i ? 'radish' : 'kale')); w.go(3, 1); run(w.sim, () => !w.sim.jobs.length, 40);

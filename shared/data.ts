@@ -41,9 +41,11 @@ export function itemName(item: string): string {
   const id = item.slice(1);
   return item[0] === '@' ? D.ANIMALS[id].product : item[0] === '#' ? D.TREES[id].product : item[0] === '$' ? D.RECIPES[id].name : item[0] === '%' ? GOODS[id].name : D.CROPS[item].name;
 }
+/** Сколько дадут на ферме за n урожаев. Товар завода берут вполцены, и рынок у него общий с воротами: это считает Works.resale. */
+export const lotPrice = (item: string, n: number): number => itemPrice(item) * n;
 export function itemPrice(item: string): number {
   const id = item.slice(1);
-  return item[0] === '%' ? Math.max(1, Math.floor(GOODS[id].cost)) : (item[0] === '@' ? D.ANIMALS[id] : item[0] === '#' ? D.TREES[id] : item[0] === '$' ? D.RECIPES[id] : D.CROPS[item]).income;
+  return item[0] === '%' ? GOODS[id].cost * .8 : (item[0] === '@' ? D.ANIMALS[id] : item[0] === '#' ? D.TREES[id] : item[0] === '$' ? D.RECIPES[id] : D.CROPS[item]).income;
 }
 
 export const num = (v: number) => String(Math.trunc(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
@@ -65,8 +67,8 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export type Group = 'move' | 'store' | 'make' | 'power';
 /** power - сколько энергии берёт, gives - сколько даёт. */
 export interface Machine { name: string; group: Group; lvl: number; cost: number; size: [number, number]; color: string; about: string; power?: number; gives?: number }
-/** base и on - как нарисовать значок, пока нет настоящего. cost - во что обходится штука, если всё сырьё купить, gain - сколько к этому добавила работа, hour - сколько штук в час берут по полной цене. */
-export interface Good { id: string; name: string; cat: string; base: string; color: string; on: string[]; lvl: number; cost: number; gain: number; hour: number }
+/** base и on - как нарисовать значок, пока нет настоящего. cost - во что обходится штука, если всё сырьё купить, gain - сколько к этому добавила работа, depth - сколько штук надо привезти, чтобы рынок платил только половину прибыли. */
+export interface Good { id: string; name: string; cat: string; base: string; color: string; on: string[]; lvl: number; cost: number; gain: number; depth: number }
 /** need и gives - что и сколько: товар или то, что лежит на складе. */
 export interface Make { id: string; by: string; lvl: number; sec: number; need: Record<string, number>; gives: Record<string, number> }
 
@@ -77,17 +79,26 @@ export const MACHINES = RAW.MACHINES;
 export const SUPPLY = Object.fromEntries(Object.entries(RAW.SUPPLY).map(([k, v]) => ['%' + k, v]));
 /** Топливо: сколько секунд горит штука. */
 export const FUEL = RAW.FUEL;
-export const GOODS: Record<string, Good> = Object.fromEntries(Object.entries(RAW.GOODS).map(([id, [name, cat, base, color, on]]) => [id, { id, name, cat, base, color, on, lvl: 1, cost: 0, gain: 0, hour: 0 }]));
+export const GOODS: Record<string, Good> = Object.fromEntries(Object.entries(RAW.GOODS).map(([id, [name, cat, base, color, on]]) => [id, { id, name, cat, base, color, on, lvl: 1, cost: 0, gain: 0, depth: 1 }]));
 const full = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, n]) => [k in GOODS ? '%' + k : k, n]));
 export const MAKES: Record<string, Make> = Object.fromEntries(Object.entries(RAW.MAKES).map(([id, [by, lvl, sec, need, gives]]) => [id, { id, by, lvl, sec, need: full(need), gives: full(gives) }]));
-/** На склад урожай ложится ящиком, а на ленту высыпается штуками. */
-export const pieces = (item: string) => item[0] === '%' || item[0] === '$' ? 1 : item[0] === '@' ? 12 : 6;
-/** Привозное сырьё дороже своего. */
-const DEAR = 1.2;
-/** Можно ли это купить с доставкой: всё, что растёт на ферме, и всё, чего на ней нет. Готовое не продают. */
+/** Растёт ли это на ферме: на грядке, на дереве, у животных или в улье. */
+export const grown = (item: string) => item[0] !== '%' && item[0] !== '$';
+/** Круглое число поближе к v: 216 -> 200, 708 -> 700. */
+const round = (v: number) => { const e = 10 ** Math.floor(Math.log10(v)); return [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10].reduce((a, b) => Math.abs(b * e - v) < Math.abs(a * e - v) ? b : a) * e; };
+const crate = new Map<string, number>();
+/** На склад урожай ложится ящиком, а на ленту высыпается штуками. Что дольше растёт и дороже стоит, того в ящике больше. Грядок на ферме два-три десятка, а завод большой: одной грядки кукурузы линии хватает минут на двадцать. */
+export const pieces = (item: string): number => { if (!grown(item)) return 1; let n = crate.get(item); if (!n) crate.set(item, n = round(itemPrice(item) * 20)); return n; };
+/** Урожай, который докупают, намного дороже своего: он на крайний случай, а завод должен жить с фермы. */
+const DEAR = 8;
+/** Можно ли это купить с доставкой: то, чего на ферме нет, завод заказывает сам, а то, что на ней растёт, докупает, только если игрок разрешил. Готовое не продают. */
 export const buyable = (item: string) => item[0] !== '$' && (item[0] !== '%' || item in SUPPLY);
 /** Во что обходится одна штука. */
 export const pieceCost = (item: string): number => item[0] === '%' ? GOODS[item.slice(1)].cost : itemPrice(item) / pieces(item) * DEAR;
+/** Сколько монет стоит секунда работы станка: чем сложнее рецепт, тем дороже. */
+const wage = (lvl: number) => .8 + .19 * lvl;
+/** За столько секунд рынок почти забывает, сколько ему привезли, и столько станков должны всё это время делать один товар, чтобы за него платили только половину прибыли. */
+export const FORGET = 1200, HALF = 3;
 { // себестоимость и прибыль складываются по всей цепочке: чем она длиннее, тем больше добавлено работы
   const done = new Set<string>(), by = new Map<string, Make>();
   for (const m of Object.values(MAKES)) for (const k of Object.keys(m.gives)) { if (!by.has(k)) by.set(k, m); if (k[0] === '%') { const g = GOODS[k.slice(1)]; g.lvl = done.has(k) ? Math.min(g.lvl, m.lvl) : m.lvl; done.add(k); } }
@@ -98,11 +109,11 @@ export const pieceCost = (item: string): number => item[0] === '%' ? GOODS[item.
     const g = GOODS[item.slice(1)], m = by.get(item);
     if (item in SUPPLY) g.cost = SUPPLY[item];
     else if (m) {
-      let cost = 0, gain = m.sec * .7, n = 0;
+      let cost = 0, gain = m.sec * wage(m.lvl), n = 0, top = 0;
+      for (const q of Object.values(MAKES)) if (q !== m && item in q.gives) { let c = 0, all = 0; for (const [k, v] of Object.entries(q.need)) { price(k); c += pieceCost(k) * v; } for (const v of Object.values(q.gives)) all += v; top = Math.max(top, c / all); }       // рецептов бывает два: цена покрывает и тот, что дороже
       for (const [k, q] of Object.entries(m.need)) { price(k); cost += pieceCost(k) * q; if (k[0] === '%') gain += GOODS[k.slice(1)].gain * q; }
       for (const q of Object.values(m.gives)) n += q;
-      g.cost = cost / n; g.gain = (gain + cost * .1) / n;
-      g.hour = Math.max(6, Math.min(150, (60 + 40 * m.lvl) / g.gain));
+      g.cost = Math.max(top, cost / n); g.gain = (gain + cost * .1) / n; g.depth = Math.max(20, FORGET / m.sec * m.gives[item] * HALF);
     }
   };
   for (const id of Object.keys(GOODS)) price('%' + id);
@@ -110,5 +121,11 @@ export const pieceCost = (item: string): number => item[0] === '%' ? GOODS[item.
 /** Рецепты, по которым это делают, и рецепты, куда это идёт. */
 export const madeBy = (item: string) => Object.values(MAKES).filter(m => item in m.gives);
 export const usedIn = (item: string) => Object.values(MAKES).filter(m => item in m.need);
+const reach = new Map<string, number>();
+/** С какого уровня фермы это можно сделать целиком из своего. То, что привозит грузовик, доступно сразу. */
+export function farmLevel(item: string): number {
+  const id = item.slice(1); if (item[0] === '#') return D.TREES[id].lvl; if (item[0] === '@') return D.ANIMALS[id].lvl; if (item[0] === '$') return 1; if (item[0] !== '%') return D.CROPS[item].lvl; if (item in SUPPLY) return 1;
+  let n = reach.get(item); if (n !== undefined) return n; reach.set(item, 99); n = 99; for (const m of madeBy(item)) n = Math.min(n, Math.max(1, ...Object.keys(m.need).map(farmLevel))); reach.set(item, n); return n;
+}
 /** Цена штуки словами: дешёвое с десятыми, дорогое без них. */
 export const coins = (v: number) => v < 10 ? String(Math.round(v * 10) / 10).replace('.', ',') : num(Math.round(v));

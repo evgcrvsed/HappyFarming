@@ -52,7 +52,7 @@ export class App {
     this.factory = new Factory(this); this.ui = this.play.ui = new Ui(this);
     this.play.sound = id => this.snd.play(id);
     this.link(); keeper.attach(this.g);
-    this.art.skip = f => /-(winter|autumn|spring|summer)\d?-|_(winter|autumn|spring|summer)\d?-/.test(f) && !f.includes(w.year.season()) || f.startsWith(this.g.s.look.girl ? 'farmer_' : 'girl_') || f.startsWith('shop') || f.startsWith('works') && !this.g.canWork;
+    this.art.skip = f => /-(winter|autumn|spring|summer)\d?-|_(winter|autumn|spring|summer)\d?-/.test(f) && !f.includes(w.year.season()) || f.startsWith(this.g.s.look.girl ? 'farmer_' : 'girl_') || f.startsWith('shop') || /^(works|hall)/.test(f) && !this.g.canWork || /^works\d/.test(f);          // станки наискосок остались от прежнего цеха: в новом их не показывают
     w.clock = () => keeper.time; w.place = () => this.g.visit?.name ?? this.login;
     this.scene(); w.load(); w.resize(); w.fit();                                  // пока игра качалась, телефон могли повернуть
     if (this.g.s.tut < D.TUTORIAL.length && document.body.matches('.phone:not(.tall)')) w.pan(Math.min(165, innerWidth * .22), 0);      // на лежащем телефоне грядки не должны прятаться под словами Ивана
@@ -111,13 +111,14 @@ export class App {
     return [Math.max(0, 1 - far * .9) * Math.min(1, .55 + c.z * .4), Math.max(-.8, Math.min(.8, dx * .6))];
   }
 
+  private unseen = 0;
   private frame = (now: number) => {
     requestAnimationFrame(this.frame);                                       // заказан сразу: один сбойный кадр не остановит игру навсегда
     const dt = this.last ? Math.min(.1, (now - this.last) / 1000) : .016;
     this.last = now;
     if (!this.stopped) { this.g.update(dt); this.sim.update(dt); this.play.tick(dt); this.keeper.tick(dt); this.guests.tick(dt); }
     this.w.veiled = this.ui.win.full || weak && this.games.crawling;                  // слабому компьютеру хватит и змейки: ферма за окном почти замирает
-    if (this.factory.on) { this.factory.tick(dt); this.factory.hall.draw(); } else { this.snd.hum(0); this.w.tick(dt); this.w.draw(); }      // видно что-то одно: ферму или завод
+    if (this.factory.on) { this.factory.tick(dt); if (!this.w.veiled || ++this.unseen % 30 === 0) this.factory.hall.draw(); } else { this.snd.hum(0); this.w.tick(dt); this.w.draw(); }      // видно что-то одно: ферму или завод
     this.ui.tick(dt); this.snd.tick(dt, this.factory.on ? { ...this.w.mood, zoom: .2, rain: 0 } : this.w.mood);
   };
 

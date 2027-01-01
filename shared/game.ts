@@ -1,13 +1,13 @@
 // Правила игры без графики: деньги, опыт, действия, соседи. Перенос main.py один в один.
 // Игра сообщает интерфейсу о событиях через on(): всплывающие надписи, звуки, изменения на ферме.
-import { D, dia, info, itemName, itemPrice, neighbourCount, plural, xpNeed, type Thing } from './data.ts';
+import { D, dia, info, itemName, itemPrice, lotPrice, neighbourCount, pieces, plural, xpNeed, type Thing } from './data.ts';
 import { cleanDoll, DYES, EYES, fromLook, HAIRS, isHex, LEVEL, MUST, PRICE, PRIZE, SKINS, SLOTS, tint, WEAR, wear, type Doll, type Slot, type Wear } from './wear.ts';
 import { Farm, neighbourFarm, neighbourLevel, starter, turned, type FarmDump, type Obj } from './farm.ts';
 import { cleanLook } from './live.ts';
 import { BOARDS, type Size } from './mines.ts';
 import { CLASSIC, cleanRules, HUES, type Rules } from './snake.ts';
 import { daysLeft, SAY, seasonOf } from './season.ts';
-import { cleanPlant, newPlant, Works, type Deal, type Plant } from './works.ts';
+import { cleanPlant, IDS, newPlant, rebuilt, SHIFT, Works, type Deal, type Plant } from './works.ts';
 
 export type Act = 'dig' | 'sow' | 'water' | 'fert' | 'harvest' | 'collect' | 'care' | 'shoo' | 'cut';
 export interface Order { who: string; item: string; n: number; gold: number; xp: number; gems: number }
@@ -20,7 +20,10 @@ export interface Look { girl: boolean; hair: number[]; shirt: number[]; pants: n
 export interface Opts { speed: number; sound: boolean; music: boolean; nature: boolean; evening: boolean; guests: boolean; mute: string[] }
 export interface Helper {
   on: boolean; harvest: boolean; water: boolean; dig: boolean; sow: boolean; shoo: boolean; love: number;
-  crop: string;                // 'same' - то же, что росло, иначе культура
+  /** Не грядки: собирать с деревьев, у животных и из ульев, забирать блюда с кухни, а в свободное время поливать деревья и гладить животных. Это по всей ферме, даже когда грядки обведены. */
+  trees: boolean; animals: boolean; dishes: boolean; care: boolean;
+  fert: boolean;               // удобрять грядки: стоит монет, поэтому сначала выключено
+  crop: string;                // 'same' - то же, что росло, 'plant' - что просит завод, иначе культура
   area: [number, number][] | null;   // обведённые грядки, null - вся ферма
   keep: number;                // сколько монет не трогать
 }
@@ -83,7 +86,7 @@ export function dressed(d: Doll, w: Wear, color = ''): Doll {
   return { ...d, ...(tone && c ? { [tone]: c } : {}), wear: on };
 }
 
-export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, crop: 'same', area: null, keep: 100, love: 1 });
+export const newHelper = (): Helper => ({ on: false, harvest: true, water: true, dig: true, sow: true, shoo: true, trees: true, animals: true, dishes: true, care: true, fert: false, crop: 'same', area: null, keep: 100, love: 1 });
 /** За столько секунд работы без ласки любовь Ивана падает со 100% до нуля. */
 const LOVE_SEC = 3600;
 
@@ -94,7 +97,7 @@ export const REAL_LEVEL = 10;
 const QUICK = 60;
 export const speedAt = (level: number) => level < REAL_LEVEL ? QUICK : 1;
 /** С этого уровня открыт завод, и столько монет Иван даёт на раскрутку. */
-export const PLANT_LEVEL = 3, PLANT_GIFT = 1500;
+export const PLANT_LEVEL = 4, PLANT_GIFT = 400;
 /** На сколько полуклеток вокруг себя пугало прогоняет ворон и жаб: три грядки. */
 export const SCARE = 6;
 type Spot = { cx: number; cy: number };
@@ -140,10 +143,11 @@ export function upgrade(d: Partial<Save>, now: number): Save {
   const m = (d.games && typeof d.games === 'object' ? d.games : {}) as Partial<Save['games']> & { key?: string }, whole = (v: unknown) => typeof v === 'number' && v >= 0 && v < 1e9 ? Math.floor(v) : 0, text = (v: unknown) => typeof v === 'string' ? v.slice(0, 60) : '', score = (q?: Partial<Score>): Score => ({ won: whole(q?.won), drawn: whole(q?.drawn), lost: whole(q?.lost) });
   const z = (m.snake && typeof m.snake === 'object' ? m.snake : {}) as Partial<Crawls>;
   out.games = { won: whole(m.won), best: Object.fromEntries(Object.keys(BOARDS).filter(k => whole(m.best?.[k as Size])).map(k => [k, whole(m.best![k as Size])])), snake: { games: whole(z.games), ate: whole(z.ate), best: Object.fromEntries(Object.entries(z.best ?? {}).filter(([k, v]) => /^[sml][123][135][sto][0-9a-z]{1,6}$/.test(k) && whole(v)).map(([k, v]) => [k, whole(v)]).slice(-BESTS)), rules: cleanRules(z.rules), skin: whole(z.skin) % HUES }, chess: score(m.chess), checkers: score(m.checkers), xo: score(m.xo), day: text(m.day), paid: list(m.paid).map(whole).filter(Boolean).slice(0, WINS), keys: list(m.keys ?? [m.key]).map(text).filter(Boolean).slice(-RECALL) };
-  if (d.plant) out.plant = cleanPlant(d.plant); else delete out.plant;
+  const past = rebuilt(d.plant); if (past) { out.plant = past.plant; out.gold += past.gold; out.items = { ...out.items }; for (const [k, n] of Object.entries(past.items)) out.items[k] = (out.items[k] ?? 0) + n; } else if (d.plant) out.plant = cleanPlant(d.plant); else delete out.plant;
   out.time = typeof d.time === 'number' ? d.time : now;
   if (out.level < PEST_LEVEL) out.farm = { ...out.farm, objs: out.farm.objs.map(r => r[10] ? [...r.slice(0, 10), '', ...r.slice(11)] as typeof r : r) };
-  Farm.load(out.farm);                         // проверка, что ферма читается
+  const f = Farm.load(out.farm), { area } = out.helper;                         // заодно проверка, что ферма читается
+  if (area) out.helper.area = area.filter(p => f.at(p[0], p[1])?.kind === 'plot'); if (!out.helper.area?.length) out.helper.area = null;      // раньше обводили и деревья, теперь это только грядки
   return out;
 }
 
@@ -576,12 +580,11 @@ export class Game {
     this.sound('sell'); this.earn(d.gold); this.addXp(d.xp);
     return d;
   }
-  private second = 1;
 
   // ------------------------------------------------------------ время
   /** Прошло dt настоящих секунд при открытой игре. */
   update(dt: number) {
-    if (this.works) { this.works.run(dt); if ((this.second -= dt) < 0) { this.second = 1; this.works.nudge(); } }
+    this.works?.run(dt);
     const v = this.visit;
     if (v?.real) v.farm.advance(dt / 3600 * v.real.speed, !v.real.live);
     this.pour.here = v && this.rain.here ? this.pour.here + dt : 0;
@@ -757,11 +760,13 @@ export class Game {
     this.touch();
     return true;
   }
+  /** Сколько дадут на складе фермы. */
+  worth(item: string, n: number): number { return item[0] !== '%' ? lotPrice(item, n) : this.works?.resale(IDS.get(item)!, n) ?? 0; }
   sell(item: string, n: number) {
-    n = Math.min(n, this.s.items[item] || 0);
-    if (n <= 0) return;
-    this.s.items[item] -= n; this.freshen();
-    this.earn(itemPrice(item) * n);
+    n = Math.min(n, this.s.items[item] || 0); const gold = n > 0 ? this.worth(item, n) : 0;
+    if (!gold) return;
+    if (item[0] === '%') this.works!.resell(IDS.get(item)!, n); this.s.items[item] -= n; this.freshen();
+    this.earn(gold);
     this.count('sold', n);
   }
   thingPrice(key: string): number { const [k, id] = key.split('/'), i = info(k, id); return i.dia ? 0 : Math.trunc(i.cost * .3); }
@@ -1019,7 +1024,7 @@ export function catchUp(s: Save, now: number): number {
   passed(s, f, away);
   s.fuel = Math.min(D.FUEL_MAX, s.fuel + Math.floor(away / D.FUEL_REGEN_SEC));
   s.farm = f.dump();
-  if (s.plant) { const w = new Works(s.plant, s); w.away(away); s.plant = w.dump(); }
+  if (s.plant) s.plant.owe = Math.min(SHIFT, (s.plant.owe ?? 0) + away);          // завод доживёт это время сам, в браузере: считать его на сервере долго
   s.time = now;
   return away;
 }
@@ -1034,9 +1039,25 @@ export function helpSaved(s: Save, act: Aid, x: number, y: number): boolean {
 }
 
 // ------------------------------------------------------------ Помощник
+/** Как дела с этим урожаем на ферме: сколько уже созрело, сколько ещё растёт и через сколько игровых часов созреет первый. */
+export function harvest(g: Game, key: string): { ready: number; grows: number; left: number } {
+  const kind = key[0] === '#' ? 'tree' : key[0] === '@' ? 'animal' : 'plot', id = kind === 'plot' ? key : key.slice(1), out = { ready: 0, grows: 0, left: Infinity };
+  for (const o of g.home.objs) if (o.kind === kind && o.id === id) { if (o.ready) out.ready++; else if (kind !== 'plot' || o.growing) { out.grows++; out.left = Math.min(out.left, o.left()); } } return out;
+}
+/** Урожай, который заводу нужен прямо сейчас, а его нет ни на складе, ни на грядках. Пустая строка - всего хватает. */
+export const starved = (g: Game): string => { const w = g.works; if (w) for (const k of w.wants().keys()) if (w.stock(k) < 1) { const q = harvest(g, k); if (!q.ready && !q.grows) return k; } return ''; };
+/** Что посадить для завода: то, чего на складе и на грядках осталось меньше всего на каждый люк, который этого ждёт. Пустая строка - завод с грядок ничего не просит. */
+export function fodder(g: Game): string {
+  const w = g.works; if (!w) return ''; const want = [...w.wants()].filter(([k]) => D.CROPS[k] && D.CROPS[k].lvl <= g.s.level && g.timely(k)); if (!want.length) return '';
+  const beds = new Map<string, number>(); for (const o of g.home.objs) if (o.growing || o.kind === 'plot' && o.ready) beds.set(o.id, (beds.get(o.id) ?? 0) + 1);
+  return want.map(([k, n]) => [(((g.s.items[k] ?? 0) + (beds.get(k) ?? 0)) * pieces(k) + (w.p.raw[k] ?? 0)) / n, k] as const).sort((a, b) => a[0] - b[0])[0][1];
+}
+/** Что Помощник посадит на эту грядку. fed - что просит завод, если его спросили. */
+const sown = (g: Game, o: Obj, fed: string) => { const { crop } = g.s.helper; return crop === 'same' || crop === 'plant' && !fed ? o.prev : crop === 'plant' ? fed : crop; };
+const asked = (g: Game) => g.s.helper.sow && g.s.helper.crop === 'plant' ? fodder(g) : '';
 /** Во сколько обойдётся Помощнику вскопать и засеять эту грядку и какие нужны семена. null - денег она не просит. */
-function price(g: Game, o: Obj): { cost: number; crop: string } | null {
-  const h = g.s.helper, crop = h.crop === 'same' ? o.prev : h.crop, c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level && g.timely(crop) ? c.cost : 0;
+function price(g: Game, o: Obj, fed: string): { cost: number; crop: string } | null {
+  const h = g.s.helper, crop = sown(g, o, fed), c = D.CROPS[crop], seed = h.sow && c && c.lvl <= g.s.level && g.timely(crop) ? c.cost : 0;
   if (h.dig && g.can('dig', o, o.x, o.y, g.home)) return { cost: D.DIG_COST + seed, crop: seed ? crop : '' };
   return seed && o.state === 'dug' ? { cost: seed, crop } : null;
 }
@@ -1049,41 +1070,44 @@ export interface Chore { act: Act; x: number; y: number; arg: string | null }
 
 /** Что Помощнику сделать следующим. busy - клетки, которые занял игрок или трактор. */
 export function nextChore(g: Game, at: { x: number; y: number }, busy: (o: Obj) => boolean): Chore | null {
-  const h = g.s.helper, area = h.area && new Set(h.area.map(p => p.join())), spare = g.s.gold - h.keep;
+  const h = g.s.helper, area = h.area && new Set(h.area.map(p => p.join())), spare = g.s.gold - h.keep, fed = asked(g);
   let best: Chore | null = null, bestScore = Infinity;
   for (const o of g.home.objs) {
-    if (o.kind === 'decor' || area && !area.has(`${o.x},${o.y}`) || busy(o)) continue;
-    let act: Act | null = null, arg: string | null = null, urgent = Infinity;
-    if (h.harvest && o.ready) {
-      act = o.kind === 'plot' ? 'harvest' : 'collect';
-      if (o.kind === 'plot') urgent = (o.hours * 2 - o.age) / o.hours;             // доля срока до засыхания
+    if (o.kind === 'decor' || o.kind === 'plot' && area && !area.has(`${o.x},${o.y}`) || busy(o)) continue;
+    let act: Act | null = null, arg: string | null = null, urgent = Infinity, late = 0;
+    if (o.kind !== 'plot') {                                                       // дерево, животное, улей или кухня
+      if (o.ready) act = (o.kind === 'tree' ? h.trees : o.kind === 'animal' ? h.animals : h.dishes) ? 'collect' : null;
+      else if (h.care && g.can('care', o, o.x, o.y, g.home)) { act = 'care'; late = 60; }
+    } else if (h.harvest && o.ready) {
+      act = 'harvest'; urgent = (o.hours * 2 - o.age) / o.hours;                   // доля срока до засыхания
     } else if (h.shoo && o.pest && !scarer(g.home, o)) act = 'shoo';               // возле пугала справится оно само
     else if (h.water && g.can('water', o, o.x, o.y, g.home)) act = 'water';
-    else if (o.kind === 'plot') {
-      const p = price(g, o);
+    else {
+      const p = price(g, o, fed);
       if (p && spare >= p.cost) { if (o.state === 'dug') { act = 'sow'; arg = p.crop; } else act = 'dig'; }
+      else if (h.fert && spare >= D.FERT_COST && g.can('fert', o, o.x, o.y, g.home)) { act = 'fert'; late = 30; }
     }
     if (!act) continue;
     const d = Math.hypot(o.cx - at.x, o.cy - at.y);
-    const score = urgent < .35 ? urgent - 10 : d;                                  // что вот-вот засохнет, важнее ближайшего
+    const score = urgent < .35 ? urgent - 10 : d + late;                           // что вот-вот засохнет, важнее ближайшего, а уход подождёт
     if (score < bestScore) { bestScore = score; best = { act, x: o.x, y: o.y, arg }; }
   }
   return best;
 }
 /** Не залезет ли Помощник этим делом в запас игрока: пока он шёл, игрок мог потратить монеты сам. */
 export function withinLimit(g: Game, c: Chore): boolean {
-  const price = c.act === 'dig' ? D.DIG_COST : c.act === 'sow' && c.arg ? D.CROPS[c.arg].cost : 0;
+  const price = c.act === 'dig' ? D.DIG_COST : c.act === 'fert' ? D.FERT_COST : c.act === 'sow' && c.arg ? D.CROPS[c.arg].cost : 0;
   return !price || g.s.gold - price >= g.s.helper.keep;
 }
 /** Почему Помощник стоит без дела, хотя грядки просят работы: money - не хватает монет, seeds - не знает, что сажать, season/растение - его сейчас не сажают. */
 export function helperStuck(g: Game): string {
-  const h = g.s.helper; let why = '', poor = false;
+  const h = g.s.helper, fed = asked(g); let why = '', poor = false;
   for (const o of plots(g)) {
-    const p = price(g, o);
+    const p = price(g, o, fed);
     if (p && g.s.gold - h.keep >= p.cost) return '';                               // на эту грядку денег хватает: сейчас возьмётся
     if (p) { poor = true; continue; }
     if (!h.sow || o.state !== 'dug') continue;
-    const crop = h.crop === 'same' ? o.prev : h.crop;
+    const crop = sown(g, o, fed);
     why = D.CROPS[crop] && !g.timely(crop) ? 'season/' + crop : why || 'seeds';
   }
   return poor ? 'money' : why;

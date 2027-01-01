@@ -18,6 +18,7 @@ from concurrent.futures import ProcessPoolExecutor
 import dress
 import flock
 import garden
+import loft
 import smith
 from atlas import CODE, blocks, look
 from clothes import BLOCKS as WARDROBE, SHEETS as CLOTHES
@@ -28,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = re.compile(r"(?:лист|sheet)?[\s_-]*0*(\d{1,3})\s*(?:\(\d+\))?", re.I)
 EXT = (".png", ".webp", ".jpg", ".jpeg")
 DOLLS = re.compile(r"(mannequin|head|манекен|голова)\s*(?:\(\d+\))?", re.I)      # голубые куклы, поверх которых рисуют одежду: это не листы
-ALL = SHEETS + CLOTHES + flock.SHEETS + garden.SHEETS + smith.SHEETS
+ALL = SHEETS + CLOTHES + flock.SHEETS + garden.SHEETS + smith.SHEETS + loft.SHEETS
 CORES = max(1, min(6, (os.cpu_count() or 2) - 1))
 
 
@@ -131,7 +132,7 @@ def run(baked, src, out, once=False):
     def report(odd):
         book.save("status.json", dict(sheets=[dict(n=s["n"], title=s["title"], file=s["file"], cells=len(s["cells"]), state=u["state"] if u else "none", msgs=u["msgs"] if u else [], look=u.get("look") if u else None)
                                               for s in ALL for u in [have(s["n"])]],
-                                      odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in WARDROBE + flock.BLOCKS + garden.BLOCKS + smith.BLOCKS], total=len(ALL), at=int(time.time())))
+                                      odd=odd, blocks=blocks() + [dict(name=b[0], first=b[1], last=b[2]) for b in WARDROBE + flock.BLOCKS + garden.BLOCKS + smith.BLOCKS + loft.BLOCKS], total=len(ALL), at=int(time.time())))
 
     def want(found):
         """Листы, которые надо нарезать: новые, изменённые и те, у кого сменился образец персонажа."""

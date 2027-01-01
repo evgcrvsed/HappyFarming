@@ -1,8 +1,9 @@
 // Окна: магазин, склад, банк, гардероб, заказы, подарки, награды, соседи, здания, Иван, настройки.
 import { BIRDS, FLOCKS, RARE, whenSeen } from '../shared/birds.ts';
-import { D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Crop, type Thing } from '../shared/data.ts';
+import { coins, D, dia, info, itemName, itemPrice, neighbourCount, num, plural, realTime, table, type Crop, type Thing } from '../shared/data.ts';
 import { neighbourLevel, type Obj } from '../shared/farm.ts';
-import { PEST_LEVEL, PLANT_LEVEL, REAL_LEVEL, prizeOf, type Look } from '../shared/game.ts';
+import { fodder, PEST_LEVEL, PLANT_LEVEL, REAL_LEVEL, prizeOf, type Look } from '../shared/game.ts';
+import { IDS } from '../shared/works.ts';
 import { SAY, SEASONS, type Season } from '../shared/season.ts';
 import { LEVEL } from '../shared/wear.ts';
 import { cleanNick, NICK } from '../shared/nick.ts';
@@ -42,14 +43,15 @@ export class Windows {
   constructor(app: App) {
     this.app = app; this.robe = new Wardrobe(app, this);
     // После нажатия окно открылось или в нём всё сдвинулось, и второе касание подряд в ту же точку попадёт уже в другое. Мимо окна оно закрыло бы его, а в гардеробе перекрасило бы вещь или сняло её.
-    let t = -1e3, x = 0, y = 0;
+    let t = -1e3, x = 0, y = 0, shut = [-1e3, 0, 0];          // shut: окно закрыли касанием мимо него. Само нажатие придёт чуть позже и попало бы в то, что под окном
     const twice = (e: MouseEvent) => e.timeStamp - t < 400 && Math.hypot(e.clientX - x, e.clientY - y) < 24;
-    this.el.addEventListener('pointerdown', e => { this.held = true; if (e.target === this.el && this.name !== 'real' && !this.app.games.alive && !twice(e)) this.close(); });
+    this.el.addEventListener('pointerdown', e => { this.held = true; if (e.target === this.el && this.name !== 'real' && !this.app.games.alive && !twice(e)) { this.close(); shut = [e.timeStamp, e.clientX, e.clientY]; } });
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { this.held = false; }, 30));
     addEventListener('keydown', e => { if (e.code === 'Escape' && this.isOpen) { e.stopPropagation(); if (!this.app.games.back()) this.close(); } else if (e.repeat && e.key === 'Enter' && this.robe.alive) e.preventDefault(); }, true);
     addEventListener('click', e => {
       if (!e.detail) return;                                                 // нажали с клавиатуры
       const q = e.target as Element;
+      if (e.timeStamp - shut[0] < 700 && Math.hypot(e.clientX - shut[1], e.clientY - shut[2]) < 30) { shut[0] = -1e3; e.stopPropagation(); e.preventDefault(); return; }
       if (twice(e) && this.name === 'stylist' && this.el.contains(q) && !q.closest('.knob')) { e.stopPropagation(); e.preventDefault(); return; }
       t = e.timeStamp; x = e.clientX; y = e.clientY;
     }, true);
@@ -60,6 +62,8 @@ export class Windows {
   private get g() { return this.app.g; }
   private get art() { return this.app.art; }
   open(name: string, arg: unknown = null) { const was = this.isOpen ? this.name : ''; this.app.snd.play(was ? 'tab' : 'open'); if (name === 'people') this.look(); this.name = name; this.arg = arg; this.kept.clear(); this.robe.close(); if (was === 'games' && name !== was) this.app.games.shut(); this.el.hidden = false; this.draw(true); this.el.querySelector<HTMLElement>('.win')?.focus({ preventScroll: true }); }
+  /** Открыть окно сразу на нужной вкладке. */
+  show(name: string, tab: string) { this.tab[name] = tab; this.open(name); }
   close() { if (!this.isOpen) return; if (this.name === 'real') this.g.graduate(); this.el.hidden = true; if (this.name === 'games') this.app.games.shut(); this.robe.close(); this.el.replaceChildren(); this.timers = []; this.app.snd.play('close'); this.app.ui.refresh(); }
 
   /** Рисует открытое окно заново. */
@@ -70,7 +74,7 @@ export class Windows {
   /** Ферму подменили свежей (вкладка проснулась): открытое окно работает уже с ней, здание ищем на том же месте. */
   renew() {
     if (!this.isOpen) return;
-    if (this.name === 'works-unit') { this.close(); return; }
+    if (this.plant) { this.close(); return; }          // станки в свежем сохранении уже другие
     if (this.name === 'build') { const old = this.arg as Obj, o = this.g.home.at(old.x, old.y); if (!o || o.kind !== 'build' || o.id !== old.id) { this.close(); return; } this.arg = o; }
     this.draw();
   }
@@ -213,12 +217,12 @@ export class Windows {
         return this.card(thingPic(art, kind, id), info(kind, id).name, [`${s.things[key] || 0} шт`], [this.btn('Поставить', () => this.athome(() => this.app.play.set('place', { thing: { kind, id, from: 'store' } })), '', !(s.things[key] > 0)), p ? this.btn(`Продать +${num(p)}`, () => { g.sellThing(key); this.app.snd.play('sell'); }, 'orange', !(s.things[key] > 0)) : null], 0, 84);
       })) : this.empty('Сюда попадают подарки и всё, что ты убрал с фермы'), tabs];
     }
-    const items = this.shelf('items', itemName), total = items.reduce((n, k) => n + itemPrice(k) * (s.items[k] || 0), 0);
+    const items = this.shelf('items', itemName), crops = items.filter(k => k[0] !== '%'), total = crops.reduce((n, k) => n + g.worth(k, s.items[k] || 0), 0);
     const want = (k: string) => s.orders.filter(o => o.item === k).reduce((n, o) => n + o.n, 0), sell = (k: string, n: number) => { g.sell(k, n); this.app.snd.play('sell'); };
     return [items.length ? h('div', { class: 'grid goods' }, items.map(k => {
-      const n = s.items[k] || 0, p = itemPrice(k), w = want(k);
-      return h('article', { class: 'item side' + (n ? '' : ' none') }, icon(art, 'item_' + k, 54), h('div', {}, h('h3', {}, itemName(k)), h('div', { class: 'lines' }, h('div', {}, n ? `${n} шт, цена ${num(p)}` : 'всё продано'), w ? h('div', { class: 'ask' }, `соседи просят ${w}`) : null)), h('div', { class: 'foot' }, this.btn('Продать 1', () => sell(k, 1), 'small', !n), n > 1 && this.btn(`Все: +${num(p * n)}`, () => sell(k, n), 'small orange')));
-    })) : this.empty('Пусто. Собери урожай, он появится здесь, и его можно будет продать'), tabs, total ? this.sure(`Продать всё: +${num(total)}`, 'Точно продать всё?', () => { for (const k of items) if (s.items[k] > 0) g.sell(k, s.items[k]); this.app.snd.play('sell'); }, 'orange') : null];
+      const n = s.items[k] || 0, made = k[0] === '%', p = made ? g.works?.resale(IDS.get(k)!, 100) ?? 0 : itemPrice(k), w = want(k);
+      return h('article', { class: 'item side' + (n ? '' : ' none') }, icon(art, 'item_' + k, 54), h('div', {}, h('h3', {}, itemName(k)), h('div', { class: 'lines' }, h('div', {}, n ? `${n} шт, цена ${coins(made ? p / 100 : p)}` : 'всё продано'), w ? h('div', { class: 'ask' }, `соседи просят ${w}`) : n && made ? h('div', { class: 'ask' }, 'у ворот завода дадут вдвое больше') : null)), h('div', { class: 'foot' }, this.btn('Продать 1', () => sell(k, 1), 'small', !n || !g.worth(k, 1)), n > 1 && g.worth(k, n) > 0 && this.btn(`Все: +${num(g.worth(k, n))}`, () => sell(k, n), 'small orange')));
+    })) : this.empty('Пусто. Собери урожай, он появится здесь, и его можно будет продать'), tabs, total ? this.sure(`Продать ${crops.length < items.length ? 'весь урожай' : 'всё'}: +${num(total)}`, 'Точно продать всё?', () => { for (const k of crops) if (s.items[k] > 0) g.sell(k, s.items[k]); this.app.snd.play('sell'); }, 'orange') : null];
   }
   private empty(text: string) { return h('div', { class: 'empty' }, icon(this.art, 'item_basket', 84), h('p', {}, text)); }
 
@@ -324,17 +328,18 @@ export class Windows {
   // ------------------------------------------------------------ Иван
   private helper(): [Kid, Kid?, Kid?] {
     const { g, play } = this.app, a = g.s.helper, set = (fn: () => void) => { fn(); g.dirty++; this.app.snd.play('click'); this.draw(); };
-    const check = (k: 'harvest' | 'water' | 'dig' | 'sow' | 'shoo', text: string, hint = '') => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a[k], onchange: (e: Event) => set(() => { a[k] = (e.target as HTMLInputElement).checked; }) }), h('span', {}, text, hint && h('small', {}, hint)));
-    const sel = h('select', { 'aria-label': 'Что сажать', onchange: () => set(() => { a.crop = sel.value; }) }, h('option', { value: 'same', selected: a.crop === 'same' }, 'То же, что росло'), this.crops().filter(([k, c]) => c.lvl <= g.s.level && (g.timely(k) || k === a.crop)).map(([k, c]) => h('option', { value: k, selected: a.crop === k }, `${c.name}, ${g.timely(k) ? `${c.cost} ${plural(c.cost, 'монета', 'монеты', 'монет')}` : `сажают ${SAY[c.season!].when}`}`)));
+    const check = (k: 'harvest' | 'water' | 'dig' | 'sow' | 'shoo' | 'fert' | 'trees' | 'animals' | 'dishes' | 'care', text: string, hint = '') => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a[k], onchange: (e: Event) => set(() => { a[k] = (e.target as HTMLInputElement).checked; }) }), h('span', {}, text, hint && h('small', {}, hint)));
+    const sel = h('select', { 'aria-label': 'Что сажать', onchange: () => set(() => { a.crop = sel.value; }) }, h('option', { value: 'same', selected: a.crop === 'same' }, 'То же, что росло'), g.works || a.crop === 'plant' ? h('option', { value: 'plant', selected: a.crop === 'plant' }, 'Что нужно заводу') : null, this.crops().filter(([k, c]) => c.lvl <= g.s.level && (g.timely(k) || k === a.crop)).map(([k, c]) => h('option', { value: k, selected: a.crop === k }, `${c.name}, ${g.timely(k) ? `${c.cost} ${plural(c.cost, 'монета', 'монеты', 'монет')}` : `сажают ${SAY[c.season!].when}`}`)));
     const keep = h('input', { type: 'number', min: 0, max: 9999999, step: 50, value: a.keep, inputmode: 'numeric', 'aria-label': 'Сколько монет оставлять', onchange: () => { set(() => { a.keep = Math.max(0, Math.min(9999999, Math.trunc(+keep.value) || 0)); }); } });
     const heart = h('div', { class: 'love', 'data-tip': 'Нажми на Ивана на ферме, чтобы погладить' }, icon(this.art, 'ui_heart', 30), h('div', { class: 'bar' }, h('i'), h('span'))), note = h('small', {});
     const beat = () => { const p = Math.round(a.love * 100), [i, t] = [heart.querySelector<HTMLElement>('.bar i')!, heart.querySelector('span')!], say = `Любовь ${p}%`; if (t.textContent === say) return; t.textContent = say; i.style.width = `${p}%`; note.textContent = p > 99 ? 'Гладь меня иногда, и я буду работать в полную силу.' : `${a.on ? 'Работаю' : 'Буду работать'} на ${Math.round(g.ivanPace * 100)}% скорости. Нажми на меня на ферме и погладь.`; };
     beat(); this.timers.push(beat);
     const woe = this.app.ui.ivanWoe;
-    return [[h('div', { class: 'ivanbox' }, icon(this.art, a.on ? 'ivan_face_happy' : 'ivan_face_smile', 104, 118), h('div', {}, h('p', { class: woe ? 'woe' : '' }, woe ? woe + '.' : a.on ? 'Работаю! Скажи, что делать, а что оставить тебе.' : 'Отдыхаю. Позови, и я возьмусь за грядки, пока ты занят другим.'), h('button', { class: 'btn ' + (a.on ? 'gray' : ''), type: 'button', onclick: () => { this.app.ui.toggleIvan(); this.draw(); } }, a.on ? 'Пусть отдохнёт' : 'Позвать на помощь'), heart, note)),
-      h('div', { class: 'cols' }, h('div', {}, h('h3', {}, 'Что делать'), check('harvest', 'Собирать урожай', 'и подарки животных'), check('water', 'Поливать'), check('shoo', 'Гонять ворон и жаб'), check('dig', 'Вскапывать после урожая'), check('sow', 'Сажать')),
-        h('div', {}, h('h3', {}, 'Что сажать'), sel, h('h3', {}, 'Где работать'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!a.area), onclick: () => set(() => { a.area = null; }) }, 'Вся ферма'), h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a.area), onclick: () => this.athome(() => play.set('area')) }, a.area ? `Мои грядки: ${a.area.length}` : 'Обвести грядки')),
-          h('h3', {}, 'Оставлять мне не меньше'), h('div', { class: 'keep' }, keep, icon(this.art, 'ui_coin', 24)), h('p', { class: 'note left' }, 'На семена и вскопку он тратит твои монеты, но этот запас не тронет.')))]];
+    return [[h('div', { class: 'ivanbox' }, icon(this.art, a.on ? 'ivan_face_happy' : 'ivan_face_smile', 104, 118), h('div', {}, h('p', { class: woe ? 'woe' : '' }, woe ? woe + '.' : a.on ? 'Работаю! Скажи, что делать, а что оставить тебе.' : 'Отдыхаю. Позови, и я возьмусь за грядки, деревья и животных, пока ты занят другим.'), h('button', { class: 'btn ' + (a.on ? 'gray' : ''), type: 'button', onclick: () => { this.app.ui.toggleIvan(); this.draw(); } }, a.on ? 'Пусть отдохнёт' : 'Позвать на помощь'), heart, note)),
+      h('div', { class: 'cols' }, h('div', {}, h('h3', {}, 'На грядках'), check('harvest', 'Собирать урожай'), check('water', 'Поливать'), check('shoo', 'Гонять ворон и жаб'), check('dig', 'Вскапывать после урожая'), check('sow', 'Сажать'), check('fert', 'Удобрять', `${D.FERT_COST} ${plural(D.FERT_COST, 'монета', 'монеты', 'монет')} за грядку`),
+          h('h3', {}, 'По всей ферме'), check('trees', 'Собирать с деревьев'), check('animals', 'Забирать у животных', 'и мёд из ульев'), check('dishes', 'Забирать блюда с кухни'), check('care', 'Ухаживать, когда свободен', 'поливать деревья, гладить животных')),
+        h('div', {}, h('h3', {}, 'Что сажать'), sel, a.crop === 'plant' ? h('p', { class: 'note left' }, fodder(g) ? `Завод ест твой урожай. Сейчас ему нужнее всего ${D.CROPS[fodder(g)].name.toLowerCase()}.` : 'Сейчас завод с грядок ничего не просит, поэтому посажу то же, что росло.') : null, h('h3', {}, 'Какие грядки'), h('div', { class: 'pick' }, h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!a.area), onclick: () => set(() => { a.area = null; }) }, 'Все'), h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!!a.area), onclick: () => this.athome(() => play.set('area')) }, a.area ? `Мои грядки: ${a.area.length}` : 'Обвести грядки')),
+          h('h3', {}, 'Оставлять мне не меньше'), h('div', { class: 'keep' }, keep, icon(this.art, 'ui_coin', 24)), h('p', { class: 'note left' }, 'На семена, вскопку и удобрения он тратит твои монеты, но этот запас не тронет.')))]];
   }
 
   // ------------------------------------------------------------ настройки, помощь, уровень

@@ -1,15 +1,14 @@
-// Кузница: станки, ленты и товары, нарисованные кодом. Как только появится настоящий рисунок (works_mill, item_%mayo), игра берёт его.
-import { CanvasSource, Rectangle, Texture } from 'pixi.js';
+// Кузница: станки, мелкие части и товары, нарисованные кодом. Как только появится настоящий рисунок (hall_mill, item_%mayo), игра берёт его.
+import { CanvasSource, Texture } from 'pixi.js';
 import { GOODS, MACHINES } from '../shared/data.ts';
 import { icon, snip, type Art } from './assets.ts';
+import type { Bit } from './swarm.ts';
+import { KEYS } from '../shared/works.ts';
 import { h, weak } from './dom.ts';
 
 export type Ink = CanvasRenderingContext2D;
-/** Половина ширины и высоты клетки цеха на экране. */
-export const CX = 32, CY = 16;
-export const iso = (x: number, y: number): [number, number] => [(x - y) * CX, (x + y) * CY];
-export const cellAt = (wx: number, wy: number) => ({ x: Math.floor(wx / CX / 2 + wy / CY / 2), y: Math.floor(wy / CY / 2 - wx / CX / 2) });
-
+/** Клетка цеха на экране: цех виден сверху, у предметов видны верх и немного перед. */
+export const CELL = 64;
 const part = (c: string) => [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16));
 export const mix = (a: string, b: string, k: number) => { const p = part(a), q = part(b); return p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 /** Светлее - к сливочному, темнее - к лиловому: так красит тени вся игра. */
@@ -17,16 +16,21 @@ export const lit = (c: string, k: number) => '#' + (k > 0 ? mix(c, 'fff4dd', k) 
 const STEEL = 'c3cbd1', DARK = '6d5d5a', BRASS = 'dcab55', COPPER = 'cd8457', WOOD = 'b7834f', CREAM = 'f6ead2', FIRE = 'ffb04a';
 
 type P3 = [number, number, number];
-/** Набор кубиков: коробки, бочки, трубы в той же проекции, что и цех. Точка отсчёта - верхний угол места, z вверх в точках. */
+/** Набор кубиков: коробки, бочки, трубы. На ферме здание завода стоит наискосок, как всё на ней, а в цеху станки видны сверху и чуть спереди: из одного описания выходят оба вида. Точка отсчёта - верхний угол места, z вверх. */
 class Kit {
-  g: Ink; private ox: number; private oy: number;
-  constructor(g: Ink, ox: number, oy: number) { this.g = g; this.ox = ox; this.oy = oy; g.lineJoin = g.lineCap = 'round'; }
-  p(x: number, y: number, z = 0): [number, number] { return [this.ox + (x - y) * CX, this.oy + (x + y) * CY - z]; }
+  g: Ink; private ox: number; private oy: number; private top: number; private R: number; private S: number; private Z: number; private E: number;
+  /** top - сколько точек в единице, если вид сверху. Ноль - наискосок. */
+  constructor(g: Ink, ox: number, oy: number, top = 0) { this.g = g; this.ox = ox; this.oy = oy; this.top = top; this.R = top || 45; this.S = top ? top / 45 : 1; this.Z = top ? top / 45 * .42 : 1; this.E = top ? .84 : .5; g.lineJoin = g.lineCap = 'round'; }
+  p(x: number, y: number, z = 0): [number, number] { return this.top ? [this.ox + x * this.top, this.oy + y * this.top - z * this.Z] : [this.ox + (x - y) * 32, this.oy + (x + y) * 16 - z]; }
   poly(pts: [number, number][], fill: string | CanvasGradient, line = 1.6) { const { g } = this; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = fill; g.lineWidth = line; g.stroke(); } }
   private down(y0: number, y1: number, a: string, b: string) { const q = this.g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; }
-  private edge(pts: [number, number][], a = .6, w = 1.3) { const { g } = this; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = `rgba(255,248,228,${a})`; g.lineWidth = w; g.stroke(); }
+  private edge(pts: [number, number][], a = .6, w = 1.3 * this.S) { const { g } = this; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = `rgba(255,248,228,${a})`; g.lineWidth = w; g.stroke(); }
   box(x: number, y: number, z: number, w: number, d: number, h: number, c: string) {
-    const A = this.p(x, y + d, z), B = this.p(x + w, y + d, z), C = this.p(x + w, y, z), up = (q: [number, number]): [number, number] => [q[0], q[1] - h];
+    const A = this.p(x, y + d, z), B = this.p(x + w, y + d, z), C = this.p(x + w, y, z), k = h * this.Z, up = (q: [number, number]): [number, number] => [q[0], q[1] - k];
+    if (this.top) {                                                                         // сверху: крышка со скруглёнными углами и полоса переда
+      const { g } = this, [l, t] = up(this.p(x, y, z)), r = Math.min(9, w * this.top * .14, d * this.top * .14), W = w * this.top, D = d * this.top; g.beginPath(); g.roundRect(l, t + r, W, D + k - r, [0, 0, r, r]); g.fillStyle = this.down(t + D, t + D + k, lit(c, -.1), lit(c, -.36)); g.fill();
+      const q = g.createLinearGradient(l, t, l + W * .5, t + D); q.addColorStop(0, lit(c, .42)); q.addColorStop(1, lit(c, .16)); g.beginPath(); g.roundRect(l, t, W, D, r); g.fillStyle = q; g.fill(); g.beginPath(); g.roundRect(l + 1.2, t + 1.2, W - 2.4, D - 2.4, r * .9); g.strokeStyle = 'rgba(255,248,228,.5)'; g.lineWidth = 2; g.stroke(); return;
+    }
     this.poly([A, B, up(B), up(A)], this.down(A[1] - h, B[1], lit(c, .16), lit(c, -.12)));
     this.poly([B, C, up(C), up(B)], this.down(C[1] - h, B[1], lit(c, -.14), lit(c, -.36)));
     this.poly([up(A), up(B), up(C), up(this.p(x, y, z))], lit(c, .36));
@@ -34,29 +38,34 @@ class Kit {
   }
   /** Бочка или конус: r0 внизу, r1 вверху. */
   cyl(x: number, y: number, z: number, r0: number, h: number, c: string, r1 = r0, top = lit(c, .34)) {
-    const { g } = this, [px, py] = this.p(x, y, z), a = r0 * 45, b = r1 * 45, q = g.createLinearGradient(px - Math.max(a, b), 0, px + Math.max(a, b), 0);
-    for (const [t, k] of [[0, -.06], [.24, .3], [.55, 0], [.85, -.28], [1, -.38]]) q.addColorStop(t, lit(c, k));
-    g.beginPath(); g.moveTo(px - a, py); g.ellipse(px, py, a, a / 2, 0, Math.PI, 0, true); g.lineTo(px + b, py - h); g.ellipse(px, py - h, b, b / 2, 0, 0, Math.PI, true); g.closePath(); g.fillStyle = q; g.fill();
-    g.beginPath(); g.ellipse(px, py - h, b, b / 2, 0, 0, 7); g.fillStyle = top; g.fill(); g.strokeStyle = 'rgba(255,248,228,.55)'; g.lineWidth = 1.2; g.stroke();
+    const { g, E } = this, [px, py] = this.p(x, y, z), a = r0 * this.R, b = r1 * this.R, k = h * this.Z, q = g.createLinearGradient(px - Math.max(a, b), 0, px + Math.max(a, b), 0);
+    for (const [t, v] of [[0, -.06], [.24, .3], [.55, 0], [.85, -.28], [1, -.38]]) q.addColorStop(t, lit(c, v));
+    g.beginPath(); g.moveTo(px - a, py); g.ellipse(px, py, a, a * E, 0, Math.PI, 0, true); g.lineTo(px + b, py - k); g.ellipse(px, py - k, b, b * E, 0, 0, Math.PI, true); g.closePath(); g.fillStyle = q; g.fill();
+    if (this.top && b > a) { g.beginPath(); g.ellipse(px, py - k * .5, (a + b) / 2, (a + b) / 2 * E, 0, 0, 7); g.fillStyle = q; g.fill(); }
+    g.beginPath(); g.ellipse(px, py - k, b, b * E, 0, 0, 7); g.fillStyle = top; g.fill(); g.strokeStyle = 'rgba(255,248,228,.55)'; g.lineWidth = 1.2 * this.S; g.stroke();
   }
   /** Купол сверху бочки. */
   dome(x: number, y: number, z: number, r: number, h: number, c: string) {
-    const { g } = this, [px, py] = this.p(x, y, z), a = r * 45, q = g.createRadialGradient(px - a * .35, py - h * .75, 1, px, py - h * .2, a * 1.25);
+    const { g, E } = this, [px, py] = this.p(x, y, z), a = r * this.R, k = h * this.Z;
+    if (this.top) { const q = g.createRadialGradient(px - a * .3, py - k - a * .3, a * .05, px, py - k * .6, a * 1.1); q.addColorStop(0, lit(c, .7)); q.addColorStop(.5, lit(c, .12)); q.addColorStop(1, lit(c, -.3)); g.beginPath(); g.ellipse(px, py - k * .5, a, a * E + k * .3, 0, 0, 7); g.fillStyle = q; g.fill(); return; }
+    const q = g.createRadialGradient(px - a * .35, py - h * .75, 1, px, py - h * .2, a * 1.25);
     q.addColorStop(0, lit(c, .62)); q.addColorStop(.45, lit(c, .06)); q.addColorStop(1, lit(c, -.34));
     g.beginPath(); g.moveTo(px - a, py); g.bezierCurveTo(px - a, py - h * 1.28, px + a, py - h * 1.28, px + a, py); g.ellipse(px, py, a, a / 2, 0, 0, Math.PI); g.closePath(); g.fillStyle = q; g.fill();
   }
-  hoop(x: number, y: number, z: number, r: number, c: string, w = 3) { const { g } = this, [px, py] = this.p(x, y, z); g.beginPath(); g.ellipse(px, py, r * 45 + .6, r * 22.5 + .3, 0, .06, Math.PI - .06); g.strokeStyle = lit(c, -.1); g.lineWidth = w; g.stroke(); g.beginPath(); g.ellipse(px, py - .8, r * 45 + .6, r * 22.5 + .3, 0, 1.7, Math.PI - .5); g.strokeStyle = lit(c, .5); g.lineWidth = w * .4; g.stroke(); }
-  pipe(pts: P3[], w: number, c: string) { const { g } = this, line = pts.map(q => this.p(...q)), go = (dx: number, dy: number) => { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy)); }; go(0, 0); g.strokeStyle = lit(c, -.34); g.lineWidth = w; g.stroke(); go(-.5, -.4); g.strokeStyle = lit(c, .02); g.lineWidth = w * .72; g.stroke(); go(-w * .16, -w * .16); g.strokeStyle = lit(c, .55); g.lineWidth = w * .22; g.stroke(); }
-  /** Четырёхугольник на стене: l - левая видимая сторона, r - правая. */
-  private face(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number): [number, number][] { const e = side === 'l' ? this.p(x + w, y, z) : this.p(x, y - w, z), s = this.p(x, y, z); return [s, e, [e[0], e[1] - h], [s[0], s[1] - h]]; }
-  panel(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number, c: string, line = 1.4) { this.poly(this.face(side, x, y, z, w, h), c, line); }
+  hoop(x: number, y: number, z: number, r: number, c: string, w = 3) { const { g, E, R, S } = this, [px, py] = this.p(x, y, z); g.beginPath(); g.ellipse(px, py, r * R + .6, (r * R + .6) * E, 0, .06, Math.PI - .06); g.strokeStyle = lit(c, -.1); g.lineWidth = w * S; g.stroke(); g.beginPath(); g.ellipse(px, py - .8 * S, r * R + .6, (r * R + .6) * E, 0, 1.7, Math.PI - .5); g.strokeStyle = lit(c, .5); g.lineWidth = w * .4 * S; g.stroke(); }
+  pipe(pts: P3[], w0: number, c: string) { const { g, S } = this, w = w0 * S, line = pts.map(q => this.p(...q)), go = (dx: number, dy: number) => { g.beginPath(); line.forEach(([x, y], i) => i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy)); }; go(0, 0); g.strokeStyle = lit(c, -.34); g.lineWidth = w; g.stroke(); go(-.5 * S, -.4 * S); g.strokeStyle = lit(c, .02); g.lineWidth = w * .72; g.stroke(); go(-w * .16, -w * .16); g.strokeStyle = lit(c, .55); g.lineWidth = w * .22; g.stroke(); }
+  /** Четырёхугольник на стене: l - стена к зрителю, r - правая, сверху её не видно. */
+  private face(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number): [number, number][] { const e = side === 'l' ? this.p(x + w, y, z) : this.p(x, y - w, z), s = this.p(x, y, z), k = h * this.Z; return [s, e, [e[0], e[1] - k], [s[0], s[1] - k]]; }
+  panel(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number, c: string, line = 1.4) { if (this.top && side === 'r') return; this.poly(this.face(side, x, y, z, w, h), c, line); }
   /** Окошко с огнём внутри. */
-  mouth(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number, c = FIRE) { const q = this.face(side, x, y, z, w, h), [a, , , d] = q; this.poly(q, lit(DARK, -.3), 4); const f = this.g.createLinearGradient(0, d[1], 0, a[1] + 6); f.addColorStop(0, lit(c, -.05)); f.addColorStop(1, lit(c, .65)); this.poly(q, f, .5); }
-  dial(side: 'l' | 'r', x: number, y: number, z: number, r = 6) { const { g } = this, [px, py] = this.p(x, y, z); g.save(); g.translate(px, py); g.transform(1, side === 'l' ? .5 : -.5, 0, 1, 0, 0); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = lit(BRASS, -.1); g.fill(); g.beginPath(); g.arc(0, 0, r * .74, 0, 7); g.fillStyle = '#fffaf0'; g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(r * .34, -r * .44); g.strokeStyle = '#b04a40'; g.lineWidth = 1.2; g.stroke(); g.restore(); }
+  mouth(side: 'l' | 'r', x: number, y: number, z: number, w: number, h: number, c = FIRE) { if (this.top && side === 'r') return; const q = this.face(side, x, y, z, w, h), [a, , , d] = q; this.poly(q, lit(DARK, -.3), 4); const f = this.g.createLinearGradient(0, d[1], 0, a[1] + 6); f.addColorStop(0, lit(c, -.05)); f.addColorStop(1, lit(c, .65)); this.poly(q, f, .5); }
+  dial(side: 'l' | 'r', x: number, y: number, z: number, r = 6) { if (this.top && side === 'r') return; const { g } = this, [px, py] = this.p(x, y, z), k = r * (this.top ? this.S * .8 : 1); g.save(); g.translate(px, py); if (!this.top) g.transform(1, side === 'l' ? .5 : -.5, 0, 1, 0, 0); g.beginPath(); g.arc(0, 0, k, 0, 7); g.fillStyle = lit(BRASS, -.1); g.fill(); g.beginPath(); g.arc(0, 0, k * .74, 0, 7); g.fillStyle = '#fffaf0'; g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(k * .34, -k * .44); g.strokeStyle = '#b04a40'; g.lineWidth = 1.2 * this.S; g.stroke(); g.restore(); }
   /** Полосатый край площадки. */
   stripes(x: number, y: number, z: number, w: number, d: number) { for (let i = 0, n = Math.round(w * 5); i < n; i++) this.panel('l', x + w * i / n, y + d, z, w / n, 6, i & 1 ? '#6a5a55' : lit('f0c04c', .1), .4); for (let i = 0, n = Math.round(d * 5); i < n; i++) this.panel('r', x + w, y + d - d * i / n, z, d / n, 6, i & 1 ? '#584a4c' : lit('f0c04c', -.16), .4); }
-  base(c = 'a3958a') { this.box(.08, .08, 0, 1.84, 1.84, 7, c); this.stripes(.08, .08, 1, 1.84, 1.84); }
+  base(c = 'a3958a') { this.box(.06, .06, 0, 1.88, 1.88, 8, c); this.stripes(.08, .06, 1, 1.84, 1.88); }
   arrow(x: number, y: number, z: number, d: number, s = .3, c = 'rgba(255,250,236,.95)') { const u = [[1, 0], [0, 1], [-1, 0], [0, -1]][d], v = [-u[1], u[0]], q = (a: number, b: number) => this.p(x + (u[0] * a + v[0] * b) * s, y + (u[1] * a + v[1] * b) * s, z); this.poly([q(1, 0), q(-.1, .85), q(-.1, .32), q(-1, .32), q(-1, -.32), q(-.1, -.32), q(-.1, -.85)], c, .8); }
+  /** Круглый винт сверху: вентилятор или площадка дрона. */
+  ring(x: number, y: number, z: number, r: number, c: string, w = 3) { const { g, E, R, S } = this, [px, py] = this.p(x, y, z); g.beginPath(); g.ellipse(px, py, r * R, r * R * E, 0, 0, 7); g.strokeStyle = c; g.lineWidth = w * S; g.stroke(); }
 }
 
 // ------------------------------------------------------------ станки
@@ -81,15 +90,15 @@ const DRAW: Record<string, Draw> = {
   still(k, c) { k.base(); k.cyl(.72, .82, 7, .5, 14, 'b06a50'); k.mouth('l', .5, 1.26, 9, .4, 8); k.cyl(.72, .82, 21, .48, 20, c, .54); k.dome(.72, .82, 41, .54, 30, c); k.pipe([[.72, .82, 74], [.72, .82, 92], [1.1, .9, 94], [1.45, 1.3, 60]], 7, c); k.cyl(1.42, 1.34, 7, .32, 40, STEEL); k.hoop(1.42, 1.34, 20, .32, BRASS); k.hoop(1.42, 1.34, 36, .32, BRASS); k.pipe([[1.55, 1.6, 14], [1.6, 1.85, 12]], 4, BRASS); k.hoop(.72, .82, 32, .52, BRASS); },
   loom(k, c) { k.base(); k.box(.25, .25, 7, 1.5, 1.5, 12, c); for (const [x, y] of [[.28, .28], [1.56, .28], [.28, 1.5], [1.56, 1.5]]) k.box(x, y, 19, .16, .18, 46, WOOD); k.box(.24, .26, 63, 1.54, .22, 7, WOOD); for (let i = 0; i < 13; i++) k.pipe([[.42 + i * .096, .36, 62], [.42 + i * .096, 1.55, 28]], 1.5, i % 3 ? 'f2c6cf' : 'cbb3e2'); k.box(.24, 1.48, 63, 1.54, .22, 7, WOOD); k.pipe([[.4, 1.66, 26], [1.6, 1.66, 26]], 15, 'cdb6e4'); for (const [x, q] of [[.45, 'e59aa8'], [1, 'a9bfe0'], [1.5, 'f0d08a']] as [number, string][]) k.cyl(x, .5, 70, .12, 10, q); },
   steam(k, c) { k.base(); k.box(.16, .5, 7, 1.68, 1.2, 14, 'a4604a'); k.mouth('l', .3, 1.7, 10, .5, 11); k.pipe([[.34, 1.05, 42], [1.62, 1.05, 42]], 44, c); for (const x of [.5, .98, 1.46]) k.pipe([[x, 1.05, 42], [x + .001, 1.05, 42]], 48, BRASS); k.pipe([[.36, 1.05, 42], [1.6, 1.05, 42]], 41, c); k.cyl(1.5, .7, 58, .15, 48, DARK, .2); k.cyl(1.5, .7, 104, .24, 5, BRASS); k.cyl(.62, .8, 60, .12, 12, BRASS); k.dome(.62, .8, 72, .14, 8, BRASS); k.dial('l', 1.15, 1.72, 40, 8); },
-  bunker(k, c) { k.base(); for (const [x, y] of [[.36, .36], [1.5, .36], [.36, 1.5], [1.5, 1.5]]) k.box(x, y, 7, .14, .14, 22, DARK); k.cyl(1, 1, 16, .2, 20, c, .78); k.cyl(1, 1, 36, .8, 42, c, .8, lit(DARK, .05)); k.hoop(1, 1, 46, .8, BRASS); k.hoop(1, 1, 70, .8, BRASS); },
-  ship(k, c) { k.box(.05, .05, 0, 1.9, 1.9, 11, 'b2a294'); k.stripes(.05, .05, 4, 1.9, 1.9); k.box(.12, .12, 11, .2, 1.7, 52, c); k.box(.12, .12, 11, 1.7, .2, 52, c); k.box(.05, .05, 60, 1.84, .34, 9, CREAM); k.box(.05, .05, 60, .34, 1.84, 9, CREAM); k.panel('l', .45, .33, 14, 1.2, 38, lit(DARK, .06)); for (let i = 0; i < 5; i++) k.panel('l', .45, .33, 18 + i * 7, 1.2, 1.6, lit(DARK, .28), .3); k.arrow(1.1, 1.14, 11.5, 3, .5); },
-  out(k, c) { k.box(.08, .08, 0, .84, .84, 12, c); k.stripes(.08, .08, 1, .84, .84); k.pipe([[.5, .5, 14], [.5, .5, 92]], 17, c); k.cyl(.5, .5, 12, .32, 8, BRASS, .26); k.cyl(.5, .5, 48, .22, 5, BRASS); k.cyl(.5, .5, 88, .22, 5, BRASS); },
-  in(k, c) { k.box(.08, .08, 0, .84, .84, 13, c); k.stripes(.08, .08, 1, .84, .84); k.cyl(.5, .5, 13, .22, 13, STEEL, .44, lit(DARK, -.35)); k.hoop(.5, .5, 25, .43, BRASS, 2); },
-  router(k, c) { k.box(.04, .04, 0, .92, .92, 9, c); k.cyl(.5, .5, 9, .34, 3, CREAM); for (let d = 0; d < 4; d++) k.arrow(.5 + [.2, 0, -.2, 0][d], .5 + [0, .2, 0, -.2][d], 12.5, d, .13, lit(c, -.3)); },
-  sorter(k, c) { k.box(.04, .04, 0, .92, .92, 9, c); k.box(.14, .14, 9, .72, .72, 3, CREAM); },
-  gate(k, c) { k.box(.04, .04, 0, .92, .92, 9, c); k.box(.14, .14, 9, .72, .72, 3, CREAM); for (let d = 0; d < 4; d++) k.arrow(.5 + [.17, 0, -.17, 0][d], .5 + [0, .17, 0, -.17][d], 12.5, d, .12, lit(c, -.2)); k.cyl(.5, .5, 12, .1, 3, BRASS); },
-  cross(k, c) { k.box(.04, .04, 0, .92, .92, 9, c); k.box(.36, .06, 9, .28, .88, 1, '6f625c'); k.box(.06, .36, 9.4, .88, .28, 1, '6f625c'); },
-  bridge(k, c) { k.box(.06, .06, 0, .88, .88, 9, c); for (const [x, y] of [[.1, .1], [.76, .1], [.1, .76], [.76, .76]]) k.box(x, y, 9, .14, .14, 15, BRASS); k.box(.1, .1, 24, .8, .8, 4, c); },
+  bunker(k, c) { k.base(); k.box(.2, .2, 8, 1.6, 1.6, 46, c); for (const x of [.34, .86, 1.38]) k.panel('l', x, 1.8, 14, .28, 34, lit(c, -.3)); k.box(.3, .3, 54, 1.4, 1.4, 3, lit(DARK, .1).slice(1)); k.box(.42, .42, 57, 1.16, 1.16, 2, lit(DARK, -.25).slice(1)); for (const [x, y] of [[.32, .32], [1.6, .32], [.32, 1.6], [1.6, 1.6]]) k.cyl(x, y, 57, .05, 3, BRASS); },
+  ship(k, c) { k.box(.03, .03, 0, 1.94, 1.94, 7, 'b2a294'); k.stripes(.05, .03, 1, 1.9, 1.94); k.box(.1, .06, 7, 1.8, .52, 58, c); k.panel('l', .3, .58, 9, 1.4, 44, lit(DARK, -.1)); for (let i = 0; i < 5; i++) k.panel('l', .3, .58, 13 + i * 8, 1.4, 2, lit(DARK, .25), .3); k.box(.1, .5, 7, .18, 1.34, 30, c); k.box(1.72, .5, 7, .18, 1.34, 30, c); k.box(.04, .02, 62, 1.92, .5, 8, CREAM); for (let i = 0; i < 6; i++) k.panel('l', .3, .74 + i * .19, 8, 1.4, .8, lit(STEEL, i & 1 ? .1 : -.2), 5); k.arrow(1, 1.2, 9, 3, .36, 'rgba(255,240,190,.95)'); },
+  port(k, c) { k.base('9a9fae'); k.box(.18, .18, 8, 1.64, 1.64, 14, c); k.cyl(1, 1, 22, .7, 3, CREAM, .7); k.ring(1, 1, 25.5, .54, lit(c, -.1), 5); k.ring(1, 1, 25.5, .26, lit(BRASS, 0), 4); for (const [x, y] of [[.3, .3], [1.7, .3], [.3, 1.7], [1.7, 1.7]]) { k.cyl(x, y, 22, .09, 10, DARK); k.cyl(x, y, 32, .1, 4, 'f2b73a'); } k.box(1.36, .2, 22, .44, .3, 26, c); k.pipe([[1.58, .32, 48], [1.58, .32, 92]], 3.4, STEEL); k.cyl(1.58, .32, 92, .06, 5, 'e2726a'); },
+  out(k, c) { k.box(.05, .05, 0, .9, .9, 16, c); k.cyl(.5, .5, 16, .36, 4, STEEL, .36, lit(DARK, -.2)); },
+  in(k, c) { k.box(.05, .05, 0, .9, .9, 12, c); k.box(.17, .17, 12, .66, .66, 1, lit(DARK, -.3).slice(1)); for (let i = 0; i < 4; i++) k.pipe([[.24, .27 + i * .155, 13], [.76, .27 + i * .155, 13]], 2.2, STEEL); },
+  box(k, c) { k.box(.09, .09, 0, .82, .82, 26, c); k.pipe([[.5, .11, 27], [.5, .89, 27]], 3, BRASS); for (const y of [.3, .5, .7]) k.pipe([[.13, y, 26.5], [.87, y, 26.5]], .8, lit(c, -.3).slice(1)); k.panel('l', .4, .91, 9, .2, 10, lit(BRASS, 0)); },
+  bridge(k, c) { k.box(.02, .06, 0, .3, .88, 9, '7d706a'); k.box(.68, .06, 0, .3, .88, 9, '7d706a'); k.box(.04, .14, 17, .92, .72, 4, c); k.panel('l', .04, .86, 11, .92, 7, lit(c, -.35)); k.arrow(.5, .5, 22, 0, .24, 'rgba(255,250,236,.95)'); },
+  cross(k, c) { k.box(.04, .04, 0, .92, .92, 7, c); k.box(.04, .3, 7, .92, .4, 1, '6d625e'); k.box(.3, .04, 7, .4, .92, 1, '6d625e'); k.arrow(.5, .5, 9, 0, .34, 'rgba(255,250,236,.95)'); k.arrow(.5, .24, 9, 3, .16, 'rgba(255,240,190,.95)'); k.arrow(.5, .8, 9, 3, .16, 'rgba(255,240,190,.95)'); },
+  router(k, c) { k.box(.05, .05, 0, .9, .9, 9, c); k.cyl(.5, .5, 9, .24, 3, lit(DARK, .1).slice(1)); for (const [x, y, d] of [[.86, .5, 0], [.5, .86, 1], [.14, .5, 2], [.5, .14, 3]] as [number, number, number][]) k.arrow(x, y, 10, d, .12, 'rgba(255,250,236,.95)'); },
 };
 /** Что у станка движется и дымит: место - клетка и высота. rate - сколько раз в секунду. */
 export interface Fx { k: 'gear' | 'steam' | 'smoke' | 'spark' | 'glow' | 'cold' | 'bob' | 'arm'; at: P3; r?: number; side?: 'l' | 'r' | 't'; rate?: number; color?: number; h?: number }
@@ -102,62 +111,73 @@ export const FX: Record<string, Fx[]> = {
   robot: [{ k: 'arm', at: [1, .5, 42] }], still: [{ k: 'steam', at: [.72, .82, 94], rate: 1.2 }, { k: 'glow', at: [.7, 1.28, 12], r: 50, color: 0xffa040 }], loom: [{ k: 'bob', at: [1, 1.1, 40], r: 26, h: 10, color: 0xb7834f }], steam: [{ k: 'gear', at: [1.86, 1.1, 38], r: 25, side: 'r', color: 0xb05a48 }, { k: 'smoke', at: [1.5, .7, 110], rate: 4 }, { k: 'steam', at: [.62, .8, 82], rate: 1 }, { k: 'glow', at: [.55, 1.72, 14], r: 60, color: 0xffa040 }],
 };
 
-const K = weak ? 2 : 3;
-export interface Pict { tex: Texture; ax: number; ay: number; w: number; h: number }
-/** Холст станка: точка отсчёта - верхний угол его места. */
-function canvas(id: string, k = K): { cv: HTMLCanvasElement; ax: number; ay: number; w: number; h: number } {
-  const [n] = MACHINES[id].size, w = n > 1 ? 156 : 80, h = n > 1 ? 188 : 142, ax = w / 2, ay = h - n * 2 * CY - 8, cv = document.createElement('canvas');
-  cv.width = w * k; cv.height = h * k;
-  const g = cv.getContext('2d')!; g.scale(k, k); DRAW[id]?.(new Kit(g, ax, ay), MACHINES[id].color);
-  return { cv, ax, ay, w, h };
+export interface Pict { tex: Texture; ax: number; ay: number; w: number; h: number; cv: HTMLCanvasElement }
+const DENSE = weak ? 2 : 2.5;
+/** Рисунок предмета сверху: точка отсчёта - верхний левый угол его места. */
+function canvas(id: string, k = DENSE): Pict {
+  const n = MACHINES[id].size[0] > 2 ? 3 : 1, up = n > 1 ? 56 : 34, pad = 8, w = n * CELL + pad * 2, h = n * CELL + up + pad, cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
+  const g = cv.getContext('2d')!; g.scale(k, k); DRAW[id]?.(new Kit(g, pad, up, n > 1 ? CELL * 1.5 : CELL), MACHINES[id].color); return { tex: null as unknown as Texture, cv, ax: pad, ay: up, w, h };
 }
-export const texture = (cv: HTMLCanvasElement, resolution = K) => new Texture({ source: new CanvasSource({ resource: cv, resolution, autoGenerateMipmaps: true, scaleMode: 'linear' }) });
+export const texture = (cv: HTMLCanvasElement, resolution = DENSE) => new Texture({ source: new CanvasSource({ resource: cv, resolution, autoGenerateMipmaps: true, scaleMode: 'linear' }) });
 const made = new Map<string, Pict>();
-/** Кадры нарисованного станка: works_mill_f1..f4 или одна картинка works_out. Пусто - художник до него ещё не дошёл, рисуем сами. */
-export function drawn(art: Art, id: string): string[] { const n = art.count(`works_${id}_f`); return n ? Array.from({ length: n }, (_, i) => `works_${id}_f${i + 1}`) : art.has('works_' + id) ? ['works_' + id] : []; }
+/** Кадры нарисованного предмета: hall_mill_f1..f4 или одна картинка hall_box. Пусто - художник до него ещё не дошёл, рисуем сами. */
+export function drawn(art: Art, id: string): string[] { const n = art.count(`hall_${id}_f`); return n ? Array.from({ length: n }, (_, i) => `hall_${id}_f${i + 1}`) : art.has('hall_' + id) ? ['hall_' + id] : []; }
 /** Сколько кадров в секунду у нарисованного станка: рука, пресс и ворота движутся неспешно, шестерни быстро. */
-export const BEAT: Record<string, number> = { mill: 8, press: 3, evap: 6, stove: 4, mixer: 6, oven: 2, pot: 5, steam: 8, sep: 9, ferm: 3, cutter: 9, glass: 2.5, paper: 2.5, fill: 2.5, dryer: 9, freezer: 8, robot: 2.6, still: 3, loom: 5, ship: 1.8 };
-/** Опора нарисованного станка внизу посередине: настолько она выше нижнего угла места. */
-export const FOOT = 3;
-/** Высота над серединой места: up - где висит значок, top - где кончается рисунок. wide - его ширина. */
-export function bulk(art: Art, id: string): { up: number; top: number; wide: number } {
-  const [a, b] = MACHINES[id].size, half = (a + b) * CY / 2, n = drawn(art, id)[0], r = n && art.rec(n); if (r) { const top = r.s[1] + FOOT - half; return { up: Math.min(112, Math.max(56, top - 10)), top, wide: r.s[0] }; }
-  const p = machine(id); return { up: p.ay - 26, top: p.ay * .62 + half, wide: p.w * .72 };
-}
-/** Рисунок станка кодом. */
-export function machine(id: string): Pict { let p = made.get(id); if (!p) { const q = canvas(id); made.set(id, p = { tex: texture(q.cv), ax: q.ax, ay: q.ay, w: q.w, h: q.h }); } return p; }
+export const BEAT: Record<string, number> = { mill: 8, press: 3, evap: 6, stove: 4, mixer: 6, oven: 2, pot: 5, steam: 8, sep: 9, ferm: 3, cutter: 9, glass: 2.5, paper: 2.5, fill: 2.5, dryer: 9, freezer: 8, robot: 2.6, still: 3, loom: 5, ship: 1.8, port: 3 };
+/** Рисунок предмета кодом. */
+export function machine(id: string): Pict { let p = made.get(id); if (!p) { p = canvas(id); p.tex = texture(p.cv); made.set(id, p); } return p; }
 
-// ------------------------------------------------------------ ленты
-export const FRAMES = 8;
-export type Bend = 'i' | 'l' | 'r';
-let belts: Texture[] | null = null;
-const BW = 68, BH = 46, SHAPES: Bend[] = ['i', 'l', 'r'];
-/** Кусок ленты: быстрая ли, куда едет, откуда заезжает и кадр движения. Все куски лежат на одном листе. */
-export function beltTex(fast: boolean, rot: number, bend: Bend, frame: number): Texture {
-  if (!belts) {
-    const cv = document.createElement('canvas'), k = 2; cv.width = BW * k * FRAMES * 3; cv.height = BH * k * 8;
-    const g = cv.getContext('2d')!; belts = [];
-    for (let f = 0; f < 2; f++) for (let r = 0; r < 4; r++) for (let s = 0; s < 3; s++) for (let i = 0; i < FRAMES; i++) { g.save(); g.scale(k, k); g.translate((s * FRAMES + i) * BW, (f * 4 + r) * BH); g.beginPath(); g.rect(0, 0, BW, BH); g.clip(); belt(g, !!f, r, SHAPES[s], i / FRAMES); g.restore(); }
-    const source = new CanvasSource({ resource: cv, resolution: k, autoGenerateMipmaps: true, scaleMode: 'linear' });
-    for (let f = 0; f < 2; f++) for (let r = 0; r < 4; r++) for (let s = 0; s < 3; s++) for (let i = 0; i < FRAMES; i++) belts.push(new Texture({ source, frame: new Rectangle((s * FRAMES + i) * BW, (f * 4 + r) * BH, BW, BH) }));
-  }
-  return belts[(((fast ? 4 : 0) + rot) * 3 + SHAPES.indexOf(bend)) * FRAMES + frame];
+// ------------------------------------------------------------ мелкие части на одном листе: развилка, перекрёсток, мост, окошки станков, дрон, значки
+type Sheet = { source: CanvasSource; bits: Record<string, Bit> };
+let parts: Sheet | null = null;
+/** Каждая часть рисуется в своих координатах от середины. Направление, если оно есть, вправо. */
+export function trinkets(): Sheet {
+  if (parts) return parts;
+  const k = weak ? 2 : 3, W = 1024, H = weak ? 1024 : 2048, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, bits: Record<string, Bit> = {}; let x = 0, y = 0, tall = 0;
+  const cell = (name: string, w: number, h: number, fn: (g: Ink) => void) => { const pw = Math.ceil(w * k) + 4, ph = Math.ceil(h * k) + 4; if (x + pw > W) { x = 0; y += tall; tall = 0; } g.save(); g.beginPath(); g.rect(x, y, pw, ph); g.clip(); g.translate(x + 2, y + 2); g.scale(k, k); g.translate(w / 2, h / 2); g.lineJoin = g.lineCap = 'round'; fn(g); g.restore(); bits[name] = { u0: (x + 2) / W, v0: (y + 2) / H, u1: (x + 2 + w * k) / W, v1: (y + 2 + h * k) / H, w, h }; if (y + ph > H) console.error('Лист мелких частей завода полон:', name); x += pw; tall = Math.max(tall, ph); };
+  const round = (g: Ink, x0: number, y0: number, w: number, h: number, r: number, c: string | CanvasGradient) => { g.beginPath(); g.roundRect(x0, y0, w, h, r); g.fillStyle = c; g.fill(); }, disc = (g: Ink, a: number, b: number, r: number, c: string | CanvasGradient) => { g.beginPath(); g.arc(a, b, r, 0, 7); g.fillStyle = c; g.fill(); };
+  const tri = (g: Ink, a: number, b: number, r: number, d: number, c = 'rgba(255,250,236,.95)') => { g.save(); g.translate(a, b); g.rotate(d * Math.PI / 2); g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * .6, -r * .9); g.lineTo(-r * .6, r * .9); g.closePath(); g.fillStyle = c; g.fill(); g.restore(); };
+  // развилка: поворотный круг, а вокруг стрелки во все стороны
+  cell('router', 66, 70, g => { const c = MACHINES.router.color, q = g.createLinearGradient(0, -32, 0, 28); q.addColorStop(0, lit(c, .42)); q.addColorStop(1, lit(c, -.04)); round(g, -30, -28, 60, 60, 11, lit(c, -.45)); round(g, -30, -32, 60, 59, 11, q); g.strokeStyle = 'rgba(255,248,228,.6)'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(-28.5, -30.5, 57, 56, 10); g.stroke(); disc(g, 0, -1, 19, lit(c, -.38)); disc(g, 0, -1, 16.6, '#6b5f5c'); g.strokeStyle = 'rgba(255,248,228,.16)'; g.lineWidth = 2; for (const r of [6, 11.5]) { g.beginPath(); g.arc(0, -1, r, 0, 7); g.stroke(); } for (let d = 0; d < 4; d++) tri(g, [24.5, 0, -24.5, 0][d], [-1, 23, -1, -25.5][d], 4.6, d); });
+  // перекрёсток: две дорожки крест-накрест, стрелки на них кладёт цех, потому что ехать могут в любую сторону
+  cell('cross', 66, 66, g => { const c = MACHINES.cross.color; round(g, -31, -31, 62, 62, 7, lit(c, -.4)); g.fillStyle = '#6b5f5c'; g.fillRect(-33, -20, 66, 40); g.fillRect(-20, -33, 40, 66); g.fillStyle = 'rgba(255,248,228,.13)'; g.fillRect(-20, -20, 40, 40); for (const [a, b] of [[-26, -26], [26, -26], [-26, 26], [26, 26]]) { round(g, a - 6, b - 5, 12, 12, 3.4, lit(c, -.3)); round(g, a - 6, b - 7, 12, 12, 3.4, lit(c, .3)); } });
+  cell('chev', 22, 28, g => { g.strokeStyle = 'rgba(255,244,214,.62)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-4, -8); g.lineTo(4, 0); g.lineTo(-4, 8); g.stroke(); });
+  // мост: въезд и съезд с перилами и настил между ними. Настил полупрозрачный: видно, что под ним
+  cell('ramp', 68, 74, g => { const c = MACHINES.bridge.color; for (const y0 of [-33, 23]) { round(g, -31, y0 + 3, 62, 10, 4, lit(c, -.45)); round(g, -31, y0, 62, 10, 4, lit(c, .22)); g.fillStyle = 'rgba(255,248,228,.55)'; g.fillRect(-28, y0 + 1.6, 56, 1.8); } });
+  cell('span', 64, 62, g => { const c = MACHINES.bridge.color; g.fillStyle = 'rgba(122,92,72,.8)'; g.fillRect(-32, -21, 64, 42); g.fillStyle = 'rgba(255,240,210,.12)'; for (const a of [-32, -16, 0, 16]) g.fillRect(a + 1, -21, 14, 42); for (const y0 of [-28, 20]) { g.fillStyle = lit(c, -.45); g.fillRect(-32, y0 + 3, 64, 6); g.fillStyle = lit(c, .22); g.fillRect(-32, y0, 64, 6.4); g.fillStyle = 'rgba(255,248,228,.5)'; g.fillRect(-32, y0 + 1, 64, 1.5); } });
+  cell('span_shade', 76, 66, g => { g.filter = 'blur(4px)'; g.fillStyle = 'rgba(60,40,60,.4)'; g.fillRect(-36, -23, 72, 46); g.filter = 'none'; });
+  // окошки в стенке станка: синее берёт с ленты, рыжее выдаёт готовое. Груз едет вправо
+  for (const [n, c] of [['port_in', '6f9cc0'], ['port_out', 'e8963c']]) cell(n, 28, 44, g => { round(g, -9, -17, 18, 37, 5, lit(c, -.45)); const q = g.createLinearGradient(-9, 0, 9, 0); q.addColorStop(0, lit(c, .4)); q.addColorStop(1, lit(c, -.05)); round(g, -9, -19, 18, 36, 5, q); round(g, -5.5, -14.5, 11, 27, 3.4, 'rgba(66,46,46,.8)'); tri(g, .6, -1, 5, 0, '#fff6dc'); });
+  // дрон сверху: четыре винта, посередине корпус с глазком
+  cell('drone', 62, 62, g => { g.strokeStyle = lit('7d9bc4', -.35); g.lineWidth = 6; for (const [a, b] of [[-17, -17], [17, -17], [-17, 17], [17, 17]]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(a, b); g.stroke(); } for (const [a, b] of [[-18, -18], [18, -18], [-18, 18], [18, 18]]) { disc(g, a, b, 11, 'rgba(255,255,255,.34)'); disc(g, a, b, 3.4, lit(DARK, 0)); } round(g, -13, -14, 26, 30, 10, lit('7d9bc4', -.4)); const q = g.createLinearGradient(0, -17, 0, 13); q.addColorStop(0, '#fffaf0'); q.addColorStop(1, lit('7d9bc4', .35)); round(g, -13, -17, 26, 30, 10, q); disc(g, 0, -7, 5, lit('7d9bc4', -.45)); disc(g, -1.4, -8.4, 1.7, '#e8f6ff'); });
+  cell('blade', 26, 26, g => { g.rotate(.4); g.fillStyle = 'rgba(255,255,255,.62)'; g.beginPath(); g.ellipse(0, 0, 11.5, 2.4, 0, 0, 7); g.fill(); });
+  cell('shade', 72, 72, g => { const r = g.createRadialGradient(0, 0, 4, 0, 0, 34); r.addColorStop(0, 'rgba(64,42,70,.5)'); r.addColorStop(.6, 'rgba(64,42,70,.26)'); r.addColorStop(1, 'rgba(64,42,70,0)'); disc(g, 0, 0, 35, r); });
+  cell('badge', 44, 44, g => { disc(g, 0, 1.6, 19.5, 'rgba(74,48,60,.35)'); disc(g, 0, 0, 19, '#b98a58'); disc(g, 0, 0, 17, '#fffaf0'); }); cell('alarm', 48, 54, g => { g.beginPath(); g.moveTo(-6, 14); g.lineTo(0, 25); g.lineTo(6, 14); g.closePath(); g.fillStyle = '#e07a3c'; g.fill(); disc(g, 0, -3, 21, '#e07a3c'); disc(g, 0, -3, 17.6, '#fff3dc'); });
+  cell('help', 34, 34, g => { g.fillStyle = '#d2562f'; g.font = '900 27px "Nunito Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, 1); }); cell('auto', 40, 40, g => { g.fillStyle = '#5f86b8'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i & 1 ? 11.5 : 15; g.lineTo(Math.cos(a - .13) * r, Math.sin(a - .13) * r); g.lineTo(Math.cos(a + .13) * r, Math.sin(a + .13) * r); } g.closePath(); g.fill(); disc(g, 0, 0, 6, '#fffaf0'); });
+  cell('sleep', 34, 34, g => { g.fillStyle = '#9a8f98'; g.font = '900 19px "Nunito Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('zz', 0, 0); });
+  cell('arrow', 34, 34, g => { g.beginPath(); g.moveTo(13, 0); g.lineTo(-3, -12); g.lineTo(-3, -5); g.lineTo(-13, -5); g.lineTo(-13, 5); g.lineTo(-3, 5); g.lineTo(-3, 12); g.closePath(); g.strokeStyle = 'rgba(96,60,40,.75)'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff6dc'; g.fill(); });
+  cell('glow', 100, 100, g => { const r = g.createRadialGradient(0, 0, 0, 0, 0, 50); r.addColorStop(0, 'rgba(255,170,80,.95)'); r.addColorStop(.35, 'rgba(255,150,60,.4)'); r.addColorStop(1, 'rgba(255,140,50,0)'); disc(g, 0, 0, 50, r); });
+  for (const [id, m] of Object.entries(MACHINES)) cell('dot_' + id, 6, 6, g => { g.fillStyle = '#' + m.color; g.fillRect(-4, -4, 8, 8); });          // издалека предметы превращаются в цветные квадратики
+  for (const [n, c] of [['green', '#7cc152'], ['dark', 'rgba(74,52,60,.55)'], ['orange', '#ee9a3c'], ['blue', '#7fb4dc'], ['white', '#ffffff']]) cell('dot_' + n, 6, 6, g => { g.fillStyle = c; g.fillRect(-4, -4, 8, 8); });
+  return parts = { source: new CanvasSource({ resource: cv, autoGenerateMipmaps: true, scaleMode: 'linear' }), bits };
 }
-/** Где на куске ленты верхний угол клетки и насколько лента приподнята над полом. */
-export const BELT = { ax: BW / 2, ay: 11, up: 8 };
-function belt(g: Ink, fast: boolean, rot: number, bend: Bend, phase: number) {
-  const band = fast ? '5f7f9e' : '7d706a', mark = fast ? 'a9cfee' : 'b3a497', rail = fast ? 'e0b45a' : 'c79a68', up = BELT.up;
-  // бортик со стороны зрителя
-  const q = (x: number, y: number, z: number): [number, number] => [BELT.ax + (x - y) * CX, BELT.ay + (x + y) * CY - z], wall = (a: [number, number], b: [number, number], c: string) => { g.beginPath(); g.moveTo(...q(a[0], a[1], up)); g.lineTo(...q(b[0], b[1], up)); g.lineTo(...q(b[0], b[1], 0)); g.lineTo(...q(a[0], a[1], 0)); g.closePath(); g.fillStyle = c; g.fill(); };
-  wall([0, 1], [1, 1], lit(rail, -.28)); wall([1, 1], [1, 0], lit(rail, -.46));
-  g.save(); g.transform(CX, CY, -CX, CY, BELT.ax, BELT.ay - up); g.translate(.5, .5); g.rotate(rot * Math.PI / 2); if (bend === 'r') g.scale(1, -1); g.translate(-.5, -.5);
-  g.fillStyle = '#' + rail; g.fillRect(-.012, -.012, 1.024, 1.024);
-  const chev = (x: number, y: number, a: number) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-.09, -.27); g.lineTo(.07, 0); g.lineTo(-.09, .27); g.lineTo(-.01, .27); g.lineTo(.15, 0); g.lineTo(-.01, -.27); g.closePath(); g.fillStyle = '#' + mark; g.globalAlpha = .8; g.fill(); g.restore(); };
-  g.beginPath(); if (bend === 'i') g.rect(-.02, .1, 1.04, .8); else { g.moveTo(.1, -.02); g.lineTo(.9, -.02); g.arc(1.02, -.02, .12, Math.PI, Math.PI / 2, true); g.lineTo(1.02, .9); g.arc(1.02, -.02, .92, Math.PI / 2, Math.PI); g.closePath(); }
-  g.fillStyle = '#' + band; g.fill(); g.save(); g.clip();
-  for (let i = -1; i < 3; i++) { const s = (i + phase) * .5; if (bend === 'i') chev(s, .5, 0); else { const a = Math.PI - Math.max(-.2, Math.min(1.2, s)) * Math.PI / 2; chev(1 + Math.cos(a) * .5, Math.sin(a) * .5, a - Math.PI / 2); } }
-  g.restore(); g.lineWidth = .035; g.strokeStyle = lit(rail, .5); g.globalAlpha = .75; g.beginPath(); if (bend === 'i') { g.moveTo(0, .06); g.lineTo(1, .06); g.moveTo(0, .94); g.lineTo(1, .94); } else { g.arc(1, 0, .95, Math.PI / 2, Math.PI); g.moveTo(.95, 0); g.arc(1, 0, .05, Math.PI, Math.PI / 2, true); } g.stroke();
-  g.restore();
+
+// ------------------------------------------------------------ все товары и весь урожай на одном листе: тогда груз на лентах рисуется одним вызовом
+export class Crate {
+  private art: Art; private cv = document.createElement('canvas'); source: CanvasSource; private bits: (Bit | null)[] = []; private asked = new Set<number>(); private dirty = false; private wait = 0; private v = '';
+  private static readonly SIZE = weak ? 96 : 128; private static readonly ROW = 16;
+  constructor(art: Art) { const { SIZE, ROW } = Crate; this.art = art; this.cv.width = SIZE * ROW; this.cv.height = SIZE * Math.ceil(KEYS.length / ROW); this.source = new CanvasSource({ resource: this.cv, autoGenerateMipmaps: true, scaleMode: 'linear' }); }
+  /** Картинка груза. Первый раз отдаёт простую, а настоящая подъедет через миг. */
+  bit(k: number): Bit { if (!this.asked.has(k)) this.load(k); return this.bits[k]!; }
+  private spot(k: number): [number, number] { const { SIZE, ROW } = Crate; return [k % ROW * SIZE, Math.floor(k / ROW) * SIZE]; }
+  private paint(k: number, im: CanvasImageSource, w: number, h: number) { const { SIZE } = Crate, g = this.cv.getContext('2d')!, [x, y] = this.spot(k), z = (SIZE - 12) / Math.max(w, h); g.clearRect(x, y, SIZE, SIZE); g.save(); g.beginPath(); g.rect(x, y, SIZE, SIZE); g.clip(); g.imageSmoothingQuality = 'high'; g.shadowColor = 'rgba(64,42,60,.5)'; g.shadowBlur = SIZE * .045; g.shadowOffsetY = SIZE * .03; g.drawImage(im, x + (SIZE - w * z) / 2, y + (SIZE - h * z) / 2 - SIZE * .015, w * z, h * z); g.restore(); this.dirty = true; }
+  private async load(k: number) {
+    const { SIZE } = Crate, W = this.cv.width, H = this.cv.height, [x, y] = this.spot(k), key = KEYS[k]; this.asked.add(k); this.bits[k] ??= { u0: (x + 1) / W, v0: (y + 1) / H, u1: (x + SIZE - 1) / W, v1: (y + SIZE - 1) / H, w: 1, h: 1 };
+    if (key[0] === '%' && !this.art.has('item_' + key)) { const c = this.art.goods.cell(key.slice(1)); if (c) this.paint(k, c, SIDE, SIDE); return; }
+    try { const r = this.art.rec('item_' + key), c = await snip(this.art, 'item_' + key, r ? SIZE / Math.max(r.s[0], r.s[1]) : 1); if (c) this.paint(k, c.cv, c.cv.width, c.cv.height); } catch { this.asked.delete(k); }
+  }
+  /** Лист большой, поэтому на видеокарту он уходит не чаще трёх раз в секунду. */
+  tick(dt: number) { if (this.v !== this.art.man.v) { this.v = this.art.man.v; this.asked.clear(); } if ((this.wait -= dt) > 0 || !this.dirty) return; this.wait = .3; this.dirty = false; this.source.update(); }
 }
 
 // ------------------------------------------------------------ товары: форма и цвет, а поверх то, из чего это сделано
@@ -211,7 +231,7 @@ const SPOT: Record<string, [number, number, number]> = { jar: [32, 42, 19], bott
 
 const ids = Object.keys(GOODS), ROW = 16;
 export class Goods {
-  private art: Art; private cv = document.createElement('canvas'); private source: CanvasSource | null = null; private tex = new Map<string, Texture>(); private url = new Map<string, string>(); private seen = new Set<HTMLElement>();
+  private art: Art; private cv = document.createElement('canvas'); private url = new Map<string, string>(); private seen = new Set<HTMLElement>();
   constructor(art: Art) {
     this.art = art; this.cv.width = ROW * SIDE; this.cv.height = Math.ceil(ids.length / ROW) * SIDE;
     const g = this.cv.getContext('2d')!; ids.forEach((id, i) => { this.on(g, i, () => SHAPE[GOODS[id].base]?.(g, GOODS[id].color)); });
@@ -223,15 +243,11 @@ export class Goods {
     const g = this.cv.getContext('2d')!, names = [...new Set(ids.flatMap(id => GOODS[id].on))], cuts = new Map<string, HTMLCanvasElement>();
     await Promise.all(names.map(async n => { try { const c = await snip(this.art, 'item_' + n, 1); if (c) cuts.set(n, c.cv); } catch { /* без неё тоже понятно */ } }));
     ids.forEach((id, i) => { const { on, base } = GOODS[id], [x, y, s] = SPOT[base] ?? [44, 46, 22], n = on.length; if (n) this.on(g, i, () => on.forEach((k, j) => { const c = cuts.get(k); if (!c) return; const z = s * (n > 1 ? .8 : 1) / Math.max(c.width, c.height), dx = (j - (n - 1) / 2) * s * .56; g.shadowColor = 'rgba(74,52,84,.35)'; g.shadowBlur = 3; g.imageSmoothingQuality = 'high'; g.drawImage(c, x + dx - c.width * z / 2, y - c.height * z / 2 + (j & 1 ? -2 : 0), c.width * z, c.height * z); })); });
-    this.source?.update(); this.url.clear();
+    this.url.clear();
     for (const el of this.seen) if (el.isConnected) this.paint(el); else this.seen.delete(el);
   }
-  /** Картинка груза для ленты. Чужих файлов не ждём: настоящую берёт сам цех. */
-  texture(id: string): Texture {
-    let t = this.tex.get(id);
-    if (!t) { this.source ??= new CanvasSource({ resource: this.cv, autoGenerateMipmaps: true, scaleMode: 'linear' }); const i = ids.indexOf(id); t = new Texture({ source: this.source, frame: new Rectangle(i % ROW * SIDE, Math.floor(i / ROW) * SIDE, SIDE, SIDE) }); this.tex.set(id, t); }
-    return t;
-  }
+  /** Отдельный рисунок товара: для листа, с которого рисуется груз. */
+  cell(id: string): HTMLCanvasElement | null { const i = ids.indexOf(id); if (i < 0) return null; const c = document.createElement('canvas'); c.width = c.height = SIDE; c.getContext('2d')!.drawImage(this.cv, i % ROW * SIDE, Math.floor(i / ROW) * SIDE, SIDE, SIDE, 0, 0, SIDE, SIDE); return c; }
   /** Она же для окон. */
   paint(el: HTMLElement) {
     const id = el.dataset.ic!.slice(6), i = ids.indexOf(id), inner = el.firstElementChild as HTMLElement, size = +el.dataset.size!; if (i < 0) return;
@@ -250,11 +266,20 @@ export function plantHouse(snow: boolean, lit2: boolean): Pict & { stacks: [numb
   for (const x of [.3, 2.75]) { q.panel('l', x - .06, D2, 11, .84, 24, lit(CREAM, 0)); q.panel('l', x, D2, 13, .72, 20, pane); q.pipe([[x + .36, D2, 13], [x + .36, D2, 33]], 1.6, CREAM); q.pipe([[x, D2, 23], [x + .72, D2, 23]], 1.6, CREAM); }
   q.panel('l', 1.44, D2, 0, .98, 32, lit(CREAM, 0)); q.panel('l', 1.52, D2, 0, .82, 29, lit('8a5a48', -.05)); for (let i = 0; i < 4; i++) q.panel('l', 1.52, D2, 5 + i * 6.4, .82, 1.4, lit('8a5a48', .25), .2);
   q.panel('r', 3.9, 1.9, 13, .6, 20, lit2 ? '#e9bf74' : '#a9c4d2'); q.panel('r', 3.9, .95, 13, .6, 20, lit2 ? '#e9bf74' : '#a9c4d2'); q.box(3.2, D2 + .1, 0, .42, .4, 15, 'd2a269'); q.box(2.75, D2 + .16, 0, .34, .34, 11, 'c08d54');
-  return { tex: texture(cv, k), ax, ay, w, h, stacks: ([[.45, .4, 130], [1.25, .35, 116]] as P3[]).map(p => { const [a, b] = iso(p[0], p[1]); return [a, b - p[2]] as [number, number]; }) };
+  return { tex: texture(cv, k), cv, ax, ay, w, h, stacks: ([[.45, .4, 130], [1.25, .35, 116]] as P3[]).map(p => [(p[0] - p[1]) * 32, (p[0] + p[1]) * 16 - p[2]] as [number, number]) };
 }
 const shots = new Map<string, string>();
-/** Станок картинкой для кнопок и окон. */
-export function shot(id: string): string { let u = shots.get(id); if (!u) { if (id === 'belt' || id === 'fast') { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = BW * 2; c.height = BH * 2; g.scale(2, 2); belt(g, id === 'fast', 0, 'i', .3); u = c.toDataURL(); } else { const { cv } = canvas(id, 2), g = cv.getContext('2d', { willReadFrequently: true })!, { width: w, height: h } = cv, d = g.getImageData(0, 0, w, h).data; let top = h, low = 0, left = w, right = 0; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 20) { top = Math.min(top, y); low = Math.max(low, y); left = Math.min(left, x); right = Math.max(right, x); } const c = document.createElement('canvas'); c.width = right - left + 4; c.height = low - top + 4; c.getContext('2d')!.drawImage(cv, 2 - left, 2 - top); u = c.toDataURL(); } shots.set(id, u); } return u; }
+/** Рисунок ленты для кнопок. */
+function strip(fast: boolean): HTMLCanvasElement { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 128; g.fillStyle = lit(fast ? 'e0b45a' : 'c79a68', 0); g.beginPath(); g.roundRect(2, 12, 124, 104, 8); g.fill(); g.fillStyle = '#' + (fast ? '5f7f9e' : '7d706a'); g.fillRect(2, 24, 124, 80); g.fillStyle = '#' + (fast ? 'a9cfee' : 'b9ab9c'); for (const x of [14, 54, 94]) { g.beginPath(); g.moveTo(x, 34); g.lineTo(x + 24, 64); g.lineTo(x, 94); g.lineTo(x + 13, 94); g.lineTo(x + 37, 64); g.lineTo(x + 13, 34); g.closePath(); g.fill(); } return c; }
+/** Предмет картинкой для кнопок и окон: обрезаем пустые края. */
+export function shot(id: string): string {
+  let u = shots.get(id); if (u) return u;
+  if (id === 'belt' || id === 'fast') u = strip(id === 'fast').toDataURL(); else {
+    const { cv } = canvas(id, 2), g = cv.getContext('2d', { willReadFrequently: true })!, { width: w, height: h } = cv, d = g.getImageData(0, 0, w, h).data; let top = h, low = 0, left = w, right = 0; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 20) { top = Math.min(top, y); low = Math.max(low, y); left = Math.min(left, x); right = Math.max(right, x); }
+    const c = document.createElement('canvas'); c.width = right - left + 4; c.height = low - top + 4; c.getContext('2d')!.drawImage(cv, 2 - left, 2 - top); u = c.toDataURL();
+  }
+  shots.set(id, u); return u;
+}
 /** Он же для окон и кнопок: настоящий рисунок или свой. */
 export function rig(art: Art, id: string, size: number): HTMLElement { const n = drawn(art, id)[0]; return n ? icon(art, n, size) : h('i', { class: 'ic', style: `width:${size}px;height:${size}px` }, h('b', { class: 'real', style: `width:${size}px;height:${size}px;background:url(${shot(id)}) center/contain no-repeat` })); }
 export { BRASS, COPPER, CREAM, DARK, FIRE, Kit, STEEL, WOOD };

@@ -1,665 +1,584 @@
-// Завод: ленты, станки, груз, закупка и продажа. Считается не по кадрам, а по событиям: каждый станок сам знает, когда ему снова есть что делать.
-// Поэтому ночь без игрока считается за миг, а на экране груз едет плавно. Одни и те же правила работают в браузере и на сервере.
-import { buyable, D, FUEL, GOODS, MACHINES, MAKES, pieceCost, pieces, SUPPLY, itemPrice, type Make } from './data.ts';
+// Завод: склад, закупка, продажа, энергия, стройка и сохранение. Ленты считает belts.ts, предметы на полу - nodes.ts, дронов и план - plan.ts, путь ленты ищет route.ts.
+// Всё идёт шагами по одной восьмой секунды и одинаково считается в браузере и на сервере.
+import { buyable, D, farmLevel, FORGET, GOODS, grown, itemPrice, MACHINES, MAKES, pieceCost, pieces, SUPPLY, type Good, type Make } from './data.ts';
+import { crossed, crossing, DX, DY, Net, slot, TICK, type Tile } from './belts.ts';
+import { AUTO, BOOST, Box, cells, DIVE, IDS, In, JOBS, KEYS, known, Maker, Node, Out, Ship, Steam, Track, Unit, UPGRADE, type Job, type Opts, type Row } from './nodes.ts';
+import { Fleet, Port, type Goal } from './plan.ts';
+import { Night } from './night.ts';
+export { route, type Pt, type Route } from './route.ts';
+export { DX, DY, TICK } from './belts.ts';
+export { around, AUTO, BOOST, Box, cells, DIVE, IDS, In, JOBS, KEYS, known, Maker, Node, Out, ROOM, Ship, Steam, Track, Unit, UPGRADE, type Job, type Opts, type Row, type When } from './nodes.ts';
+export { DRONES, Port, REACH, type Flight, type Goal, type Note } from './plan.ts';
 
-/** Стороны: 0 вправо-вниз, 1 влево-вниз, 2 влево-вверх, 3 вправо-вверх. */
-export const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
-const back = (d: number) => (d + 2) & 3, EPS = 1e-9;
-/** Расстояние между грузом на ленте и место, где он ждёт у края: в клетках. */
-export const GAP = .5, REST = .25;
-/** Скорость лент, клеток в секунду. */
-export const PACE: Record<string, number> = { belt: 2, fast: 4, bridge: 4 };
-/** Во сколько раз быстрее станок после улучшений и во сколько раз дороже каждое. */
-export const BOOST = [1, 1.5, 2, 3], UPGRADE = [1.5, 3, 6];
 /** Цеха: ширина, глубина, цена, с какого уровня завода и сколько в них своей энергии. */
-export const HALLS: [w: number, h: number, cost: number, lvl: number, power: number][] = [[16, 12, 0, 1, 16], [22, 14, 1500, 2, 24], [28, 18, 6000, 3, 34], [36, 22, 20000, 5, 48], [44, 26, 60000, 7, 64]];
+export const HALLS: [w: number, h: number, cost: number, lvl: number, power: number][] = [[48, 30, 0, 1, 16], [72, 46, 1500, 2, 28], [104, 66, 6000, 3, 44], [148, 92, 20000, 5, 70], [208, 130, 60000, 7, 110], [300, 180, 150000, 9, 180]];
 /** Сколько опыта завода нужно для следующего уровня. */
 export const NEED = [60, 260, 700, 1600, 3200, 6000, 10000, 16000, 25000], TOP = NEED.length + 1;
 /** Без присмотра завод работает не дольше восьми часов. */
 export const SHIFT = 8 * 3600;
-/** Партия, которую привозит грузовик, и сколько секунд он едет. */
-const BATCH = 24, TRIP = 9;
-/** Доля прибыли, когда спрос кончился и берут только оптом. */
-const BULK = .1;
-/** Сколько штук копит бункер. */
-export const BUNKER = 80;
+/** Больше предметов на заводе не бывает. */
+export const CROWD = 30000;
+/** Грузовик едет столько секунд, выезжает не чаще, чем раз в столько, а дешёвого сырья везёт не меньше стольких штук. */
+export const TRIP = 9, LOAD = 24;
+/** Сколько штук везут каждому люку, которому ничего не досталось: этого хватит станку, чтобы начать. */
+const SIP = 10;
+const GAP = 3;
+export const PLANS = 24, GOALS = 60;
+/** Сколько строк помещается во всех чертежах вместе: сохранение не должно расти без конца. */
+export const SHEETS = 12000;
+/** Через сколько секунд соседи приходят с новым заказом: после выполненного, после отказа и после большого. */
+const REST = [900, 180, 4 * 3600];
 
-/** Станок в сохранении: что это, где стоит, поворот, настройка, улучшения, что внутри, выключен ли, число из настроек. */
-export type Row = [id: string, x: number, y: number, rot?: number, set?: string, lvl?: number, bag?: string, off?: number, num?: number];
-export interface Deal { who: string; item: string; n: number; gold: number; xp: number }
+/** at - по часам завода, с какого времени заказ виден. big - большой заказ: много штук по полной цене мимо спроса. */
+export interface Deal { who: string; item: string; n: number; gold: number; xp: number; at?: number; big?: 1; /** Игрок нажал «Сделать»: товар откладывается для этого заказа. */ own?: 1 }
 export interface Plan { name: string; w: number; h: number; rows: Row[] }
 export interface Plant {
-  name: string; hall: number; lvl: number; xp: number; t: number; rows: Row[]; purse: number; keep: number;
-  /** Неполные ящики: сколько штук урожая не хватило до целого. */
-  loose: Record<string, number>;
-  /** Сколько на заводе купленного урожая, в штуках. На склад фермы он не попадает, вместо него возвращаются монеты: иначе заказы соседей можно было бы закрывать, ничего не выращивая. */
-  bought: Record<string, number>;
-  /** Спрос: сколько ещё возьмут по полной цене и когда это посчитали. */
-  want: Record<string, [number, number]>;
-  made: Record<string, number>; deals: Deal[]; plans: Plan[];
+  v: 2; name: string; hall: number; lvl: number; xp: number; t: number; rows: Row[]; purse: number; keep: number;
+  /** Полка завода: сырьё в штуках. Урожай, который завод открыл, назад в урожай не превращается, иначе заказы соседей можно было бы закрывать покупным. */
+  raw: Record<string, number>;
+  /** Что едет на грузовиках: товар, сколько штук и через сколько секунд приедет. */
+  way: [string, number, number][];
+  /** Сырьё: брать ли свой урожай, докупать ли, сколько урожаев оставлять ферме (-1 - столько, сколько нужно соседям и кухне). Чего здесь нет, для того всё как обычно. */
+  rules: Record<string, [own: number, buy: number, leave: number]>;
+  goals: Goal[];
+  /** Рынок: сколько штук каждого товара недавно привезли и когда это посчитали. */
+  glut: Record<string, [number, number]>;
+  made: Record<string, number>; deals: Deal[]; plans: Plan[]; /** Сколько больших заказов выполнено. */ bigs?: number;
+  /** Подарки: столько таких предметов можно поставить даром. */
+  gifts: Record<string, number>;
+  /** Обучение: 1 - идёт первое, 2 - пройдено или пропущено, 3 - второй набор станков для повторения уже выдан. Монеты и сырьё дают только в первый раз. */
+  school?: 1 | 2 | 3;
+  /** Угол учебной площадки, пока идёт урок. */
+  spot?: [number, number];
+  /** Обучение: какой шаг идёт, -1 - закончено. sold и made - с чего считать на этом шаге. */
+  lesson: number; mark: number;
+  /** Сколько секунд завод ещё не прожил: ночь он догоняет понемногу, пока игрок уже играет. */
+  owe: number;
+  /** Сколько монет вернули за завод прежнего вида: об этом надо один раз сказать. */
+  refund?: number;
+  /** Готовое, которое в миг сохранения несли дроны. */
+  air?: Record<string, number>;
 }
-/** Чьи деньги и чей склад. */
-export interface Owner { gold: number; items: Record<string, number> }
+/** Чьи деньги и чей склад. orders - что просят соседи: это завод не трогает. */
+export interface Owner { gold: number; items: Record<string, number>; level?: number; orders?: { item: string; n: number }[]; recipes?: string[] }
 
-export type WorkEv = { t: 'made'; u: Unit; item: string } | { t: 'sold'; u: Unit; item: string; gold: number } | { t: 'store'; u: Unit; item: string } | { t: 'order'; u: Unit; item: string; gold: number } | { t: 'level'; lvl: number } | { t: 'new'; item: string };
-
-let uid = 0;
-export class Unit {
-  uid = ++uid; id: string; x: number; y: number; rot: number; set: string; lvl: number; bag: string; off: boolean; num: number;
-  node: Node | null = null;
-  constructor([id, x, y, rot = 0, set = '', lvl = 0, bag = '', off = 0, num = 0]: Row) { this.id = id; this.x = x; this.y = y; this.rot = rot; this.set = set; this.lvl = lvl; this.bag = bag; this.off = !!off; this.num = num; }
-  get kind() { return MACHINES[this.id]; }
-  get w() { return this.kind.size[0]; }
-  get h() { return this.kind.size[1]; }
-  get cx() { return this.x + this.w / 2; }
-  get cy() { return this.y + this.h / 2; }
-  get belt() { return this.id === 'belt' || this.id === 'fast'; }
-  get make(): Make | null { const m = this.kind.group === 'make' ? MAKES[this.set] : undefined; return m && m.by === this.id ? m : null; }
-  row(): Row { const r: Row = [this.id, this.x, this.y, this.rot, this.set, this.lvl, this.bag, +this.off, this.num]; while (r.length > 3 && !r[r.length - 1]) r.pop(); return r; }
-}
+export type WorkEv = { t: 'sold'; u: Unit; item: string; gold: number } | { t: 'truck'; list: [string, number][]; gold: number } | { t: 'level'; lvl: number } | { t: 'new'; item: string; u: Unit | null } | { t: 'goal'; item: string; n: number } | { t: 'swept'; list: [string, number][] };
 
 /** Среднее за последнюю минуту: сколько штук или монет в минуту. */
 export class Meter { private v = 0; private t = 0; add(t: number, n = 1) { this.v = this.at(t) + n; this.t = t; } at(t: number) { return this.v * Math.exp((this.t - t) / 60); } }
 
-type Link = { to: Node; dir: number };
-/** Всё, что держит груз. take - принять штуку, которая едет в сторону dir. */
-abstract class Node {
-  due = Infinity; private queue: Node[] = [];
-  readonly w: Works; readonly u: Unit;
-  constructor(w: Works, u: Unit) { this.w = w; this.u = u; }
-  abstract act(t: number): void;
-  take(_item: string, _dir: number, _t: number): boolean { return false; }
-  /** Сейчас не взял: позовёт того, кто ждёт, когда появится место. */
-  wait(n: Node, _t: number) { if (!this.queue.includes(n)) this.queue.push(n); }
-  /** first - при равном времени раньше остальных: кто уже ждал, тот и проходит, иначе на полной ленте боковой вход не дождался бы никогда. */
-  wake(t: number, first = false) { if (t < this.due - EPS) { this.due = t; this.w.push(t, this, first); } }
-  freed(t: number) { if (this.queue.length) { const q = this.queue; this.queue = []; for (const n of q) n.wake(t, true); } }
-  /** Что внутри, строкой для сохранения. */
-  abstract bag(t: number): string;
-}
-const count = (m: Map<string, number>) => [...m].filter(q => q[1] > 0).map(([k, n]) => `${k}:${n}`).join(' ');
-const parse = (s = '') => { const m = new Map<string, number>(); for (const q of s.split(' ')) { const [k, n] = q.split(':'); if (known(k) && +n > 0) m.set(k, Math.min(999, Math.floor(+n))); } return m; };
-/** Есть ли в игре такой груз. */
-export const known = (k: unknown): k is string => typeof k === 'string' && k.length > 1 && (k[0] === '%' ? Object.hasOwn(GOODS, k.slice(1)) : k[0] === '#' ? Object.hasOwn(D.TREES, k.slice(1)) : k[0] === '@' ? Object.hasOwn(D.ANIMALS, k.slice(1)) : k[0] === '$' ? Object.hasOwn(D.RECIPES, k.slice(1)) : Object.hasOwn(D.CROPS, k));
-
-/** Лента от начала до ближайшей развилки: очередь, в которой каждый едет не ближе GAP к соседу. */
-export class Line extends Node {
-  items: string[] = []; t0: number[] = []; dirs: number[] = [];
-  cells: Unit[]; next: Link | null = null; readonly v: number; readonly len: number; private last = -1e9; private came = -1e9;
-  /** С какого времени груз стоит у края, потому что дальше занято. */
-  held = 0;
-  constructor(w: Works, cells: Unit[], v: number, len = cells.length) { super(w, cells[0]); this.cells = cells; this.v = v; this.len = len; }
-  private get room() { return Math.max(1, Math.round(this.len / GAP)); }
-  override take(item: string, dir: number, t: number): boolean {
-    if (this.u.id === 'bridge' && dir === back(this.u.rot) || this.items.length >= this.room || t < this.came + GAP / this.v - EPS) return false;
-    this.items.push(item); this.t0.push(t); this.dirs.push(dir); this.came = t;
-    if (this.items.length === 1) this.wake(this.ripe());
-    return true;
-  }
-  /** Когда первый в очереди доедет до края. */
-  private ripe() { return Math.max(this.t0[0] + this.len / this.v, this.last + GAP / this.v); }
-  override wait(n: Node, t: number) { if (this.items.length < this.room) n.wake(Math.max(t, this.came + GAP / this.v), true); else super.wait(n, t); }
-  act(t: number) {
-    if (!this.items.length) return;
-    const r = this.ripe();
-    if (t < r - EPS) { this.wake(r); return; }
-    if (!this.next || !this.next.to.take(this.items[0], this.next.dir, t)) { this.held ||= t; this.next?.to.wait(this, t); return; }
-    this.items.shift(); this.t0.shift(); this.dirs.shift(); this.last = t; this.held = 0;
-    if (this.items.length) this.wake(this.ripe());
-    this.freed(t);
-  }
-  /** Где сейчас груз номер i: от начала ленты, в клетках. Меньше нуля - ещё въезжает. */
-  at(i: number, t: number) { const end = this.len - REST; return Math.min(this.v * (t - this.t0[i]) - REST, Math.min(end, end - GAP + this.v * (t - this.last)) - i * GAP); }
-  /** Кладёт сохранённый груз обратно: места идут от края к началу. Возвращает, что не поместилось. */
-  fill(list: { item: string; p: number; dir: number }[], t: number): string[] {
-    let top = this.len - REST; const lost: string[] = [];
-    for (const q of list) {
-      const p = Math.min(q.p, top);
-      if (p < -REST - EPS || this.items.length >= this.room) { lost.push(q.item); continue; }
-      this.items.push(q.item); this.dirs.push(q.dir); this.came = t - (p + REST) / this.v; this.t0.push(this.came); top = p - GAP;
-    }
-    if (this.items.length) this.wake(Math.max(t, this.ripe()));
-    return lost;
-  }
-  bag() { return ''; }
-}
-
-/** Развилка, сортировщик и перелив: держат одну штуку и решают, куда её отдать. */
-class Hub extends Node {
-  item = ''; from = 0; private ready = 0; private turn = 0; outs: (Link | null)[] = [];
-  override take(item: string, dir: number, t: number) { if (this.item) return false; this.item = item; this.from = dir; this.wake(this.ready = t + .12); return true; }
-  private ways(): number[] {
-    const f = this.from, a = this.turn & 1 ? 1 : 3, sides = [(f + a) & 3, (f + a + 2) & 3];
-    if (this.u.id === 'router') return [1, 2, 3, 4].map(i => (this.turn + i) & 3).filter(d => d !== back(f));
-    if (this.u.id === 'gate') return [f, ...sides];
-    return !this.u.set || (this.item === this.u.set) !== !!this.u.num ? [f] : sides;
-  }
-  act(t: number) {
-    if (!this.item) return;
-    if (t < this.ready - EPS) { this.wake(this.ready); return; }
-    const ways = this.ways();
-    for (const d of ways) { const l = this.outs[d]; if (l?.to.take(this.item, l.dir, t)) { this.turn = this.u.id === 'router' ? d : this.turn + 1; this.item = ''; this.freed(t); return; } }
-    for (const d of ways) this.outs[d]?.to.wait(this, t);
-  }
-  bag() { return this.item ? `${this.item}:${this.from}` : ''; }
-  fill(s: string, t: number) { const [k, d] = s.split(':'); if (known(k)) { this.item = k; this.from = +d & 3; this.wake(this.ready = t); } }
-}
-/** Перекрёсток: четыре независимые дорожки. */
-class Cross extends Node {
-  slot = ['', '', '', '']; private ready = [0, 0, 0, 0]; outs: (Link | null)[] = [];
-  override take(item: string, dir: number, t: number) { if (this.slot[dir]) return false; this.slot[dir] = item; this.wake(this.ready[dir] = t + .25); return true; }
-  act(t: number) {
-    let next = Infinity, free = false;
-    for (let d = 0; d < 4; d++) {
-      if (!this.slot[d]) continue;
-      if (t < this.ready[d] - EPS) { next = Math.min(next, this.ready[d]); continue; }
-      const l = this.outs[d];
-      if (l?.to.take(this.slot[d], l.dir, t)) { this.slot[d] = ''; free = true; } else l?.to.wait(this, t);
-    }
-    if (next < Infinity) this.wake(next);
-    if (free) this.freed(t);
-  }
-  bag() { return this.slot.map((k, d) => k && `${k}:${d}`).filter(Boolean).join(' '); }
-  fill(s: string, t: number) { for (const q of s.split(' ')) { const [k, d] = q.split(':'); if (known(k)) { this.slot[+d & 3] = k; this.wake(t); } } }
-}
-
-/** Кто раздаёт груз соседям: по очереди, чтобы всем досталось. */
-abstract class Giver extends Node {
-  links: Link[] = []; private turn = 0; protected next = 0;
-  protected give(item: string, t: number): boolean {
-    const { links } = this;
-    for (let i = 1; i <= links.length; i++) { const k = (this.turn + i) % links.length, l = links[k]; if (l.to.take(item, l.dir, t)) { this.turn = k; return true; } }
-    return false;
-  }
-  protected hold(t: number) { for (const l of this.links) l.to.wait(this, t); }
-}
-
-export class Maker extends Giver {
-  have = new Map<string, number>(); out = new Map<string, number>(); end = Infinity; private left = 0; private since = 0; private flip = 0;
-  /** Во сколько раз быстрее обычного работает сейчас. */
-  get speed() { return BOOST[this.u.lvl] * this.w.ratio; }
-  /** Доля готовности, 0..1. */
-  done(t: number) { const m = this.u.make; return !m || this.end === Infinity ? 0 : Math.max(0, Math.min(1, 1 - (this.left - (t - this.since) * this.speed) / m.sec)); }
-  get full() { const m = this.u.make; return !!m && Object.entries(m.gives).some(([k, n]) => (this.out.get(k) ?? 0) > n * 2); }
-  /** Чего не хватает, чтобы начать. */
-  get lacks() { const m = this.u.make; return m ? Object.keys(m.need).filter(k => (this.have.get(k) ?? 0) < m.need[k]) : []; }
-  override take(item: string, _dir: number, t: number) {
-    const need = this.u.off ? 0 : this.u.make?.need[item] ?? 0, h = this.have.get(item) ?? 0;
-    if (!need || h >= need * 2 + 1) return false;
-    this.have.set(item, h + 1); this.begin(t);
-    return true;
-  }
-  private begin(t: number) {
-    const m = this.u.make;
-    if (this.end < Infinity || !m || this.u.off || this.full || this.lacks.length) return;
-    for (const [k, n] of Object.entries(m.need)) { this.have.set(k, this.have.get(k)! - n); this.w.meter('used', k).add(t, n); }
-    this.start(m.sec, t); this.freed(t);
-  }
-  private start(left: number, t: number) { this.left = left; this.since = t; this.wake(this.end = t + left / this.speed); }
-  /** Энергии стало больше или меньше: работа продолжается с другой скоростью. */
-  retime(t: number, was: number) { if (this.end < Infinity) { const left = Math.max(0, this.left - (t - this.since) * BOOST[this.u.lvl] * was); this.due = Infinity; this.start(left, t); this.wake(t); } }
-  act(t: number) {
-    const m = this.u.make;
-    if (m && t >= this.end - EPS) {
-      this.end = Infinity; for (const [k, n] of Object.entries(m.need)) this.w.gone(k, n);
-      for (const [k, n] of Object.entries(m.gives)) { this.out.set(k, (this.out.get(k) ?? 0) + n); this.w.produced(this.u, k, n, t); }
-      this.w.learn(m); this.begin(t);
-    }
-    this.pour(t);
-    if (this.end < Infinity) this.wake(this.end);
-  }
-  private pour(t: number) {
-    const list = [...this.out].filter(q => q[1] > 0);
-    if (!list.length) return;
-    if (t < this.next - EPS) { this.wake(this.next); return; }
-    for (let i = 1; i <= list.length; i++) {
-      const [k, n] = list[(this.flip + i) % list.length];
-      if (!this.give(k, t)) continue;
-      this.flip = (this.flip + i) % list.length; this.out.set(k, n - 1); this.next = t + .22; this.begin(t);
-      if (n > 1 || list.length > 1) this.wake(this.next);
-      return;
-    }
-    this.hold(t);
-  }
-  bag(t: number) { const work = this.end < Infinity ? Math.round(this.done(t) * 100) || 1 : 0, s = [count(this.have), count(this.out), work || '']; while (s.length && !s[s.length - 1]) s.pop(); return s.join('|'); }
-  fill(s: string, t: number) { const [a, b, k] = s.split('|'), m = this.u.make; this.have = parse(a); this.out = parse(b); if (m && +k > 0) this.start(m.sec * (1 - Math.min(100, +k) / 100), t); else this.begin(t); this.wake(t); }
-}
-
-/** Подача: сначала то, что лежит на складе, потом заказ грузовиком. num: 0 - склад и докупать, 1 - только склад, 2 - только покупать. */
-export class Out extends Giver {
-  have = 0; private due2 = 0; private mine = 0; poor = false;      // mine - сколько штук со своего склада
-  /** Едет ли заказ и когда приедет. */
-  get coming() { return this.due2; }
-  act(t: number) {
-    const { u, w } = this, item = u.set;
-    if (!item || u.off) return;
-    if (this.due2 && t >= this.due2 - EPS) { this.have += BATCH; this.due2 = 0; }
-    if (this.have < BATCH / 2 && !this.due2) {
-      if (u.num !== 2 && w.grab(item)) { this.have += pieces(item); this.mine += pieces(item); }
-      else if (u.num !== 1 && buyable(item)) { this.poor = !w.order(u, item, t); if (!this.poor) this.wake(this.due2 = t + TRIP / BOOST[u.lvl]); else if (!this.have) this.wake(t + 5); }
-      else if (!this.have) { w.hungry.add(this); return; }
-    }
-    if (!this.have) { if (this.due2) this.wake(this.due2); return; }
-    if (t < this.next - EPS) { this.wake(this.next); return; }
-    if (this.give(item, t)) { this.have--; if (this.mine > 0) this.mine--; else if (u.num !== 1) { w.paid += pieceCost(item); w.spent.add(t, pieceCost(item)); } this.next = t + .4 / BOOST[u.lvl]; this.wake(this.next); } else { this.hold(t); if (this.due2) this.wake(this.due2); }
-  }
-  bag(t: number) { return this.have || this.due2 ? `${this.have}|${this.due2 ? Math.max(1, Math.ceil(this.due2 - t)) : ''}` : ''; }
-  fill(s: string, t: number) { const [a, b] = s.split('|'); this.have = Math.max(0, Math.min(99, +a || 0)); if (+b > 0) this.due2 = t + Math.min(TRIP, +b); this.wake(t); }
-}
-/** Приёмка на склад. set - брать только это, num - не больше стольких на складе. */
-class In extends Node {
-  override take(item: string, _dir: number, t: number) {
-    const { u, w } = this;
-    if (u.off || u.set && u.set !== item || u.num && w.stock(item) >= u.num) return false;
-    w.put(item, 1); w.meter('stored', item).add(t); w.on({ t: 'store', u, item });
-    return true;
-  }
-  act() {} bag() { return ''; }
-}
-/** Отгрузка: продаёт сразу. set - только это, num 1 - только пока берут по полной цене. */
-class Ship extends Node {
-  override take(item: string, _dir: number, t: number) {
-    const { u, w } = this;
-    if (u.off || u.set && u.set !== item || u.num && w.demand(item, t) < 1) return false;
-    w.sell(u, item, t); return true;
-  }
-  override wait(n: Node, t: number) { if (this.u.num && !this.u.off) n.wake(t + 20); else super.wait(n, t); }
-  act() {} bag() { return ''; }
-}
-class Bunker extends Giver {
-  have = new Map<string, number>(); private flip = 0;
-  get total() { let n = 0; for (const v of this.have.values()) n += v; return n; }
-  override take(item: string, _dir: number, t: number) { const { u } = this; if (u.off || u.set && u.set !== item || this.total >= BUNKER) return false; this.have.set(item, (this.have.get(item) ?? 0) + 1); this.wake(Math.max(t, this.next)); return true; }
-  act(t: number) {
-    const list = [...this.have].filter(q => q[1] > 0);
-    if (!list.length) return;
-    if (t < this.next - EPS) { this.wake(this.next); return; }
-    for (let i = 1; i <= list.length; i++) { const at = (this.flip + i) % list.length, [k, n] = list[at]; if (!this.give(k, t)) continue; this.flip = at; if (n > 1) this.have.set(k, n - 1); else this.have.delete(k); this.wake(this.next = t + .22); this.freed(t); return; }
-    this.hold(t);
-  }
-  bag() { return count(this.have); }
-  fill(s: string, t: number) { this.have = parse(s); this.wake(t); }
-}
-export class Steam extends Node {
-  fuel = new Map<string, number>(); till = 0;
-  burning(t: number) { return this.till > t + EPS; }
-  override take(item: string, _dir: number, t: number) { let n = 0; for (const v of this.fuel.values()) n += v; if (!FUEL[item] || this.u.off || n >= 6) return false; this.fuel.set(item, (this.fuel.get(item) ?? 0) + 1); this.light(t); return true; }
-  private light(t: number) {
-    if (this.burning(t) || this.u.off) return;
-    for (const [k, n] of this.fuel) { if (n > 1) this.fuel.set(k, n - 1); else this.fuel.delete(k); this.wake(this.till = t + FUEL[k]); this.w.meter('used', k).add(t); this.w.gone(k, 1); this.w.repower(t); this.freed(t); return; }
-  }
-  act(t: number) { if (!this.burning(t)) { this.light(t); this.w.repower(t); } else this.wake(this.till); }
-  bag(t: number) { const left = Math.ceil(this.till - t); return left > 0 || this.fuel.size ? `${count(this.fuel)}|${Math.max(0, left)}` : ''; }
-  fill(s: string, t: number) { const [a, b] = s.split('|'); this.fuel = parse(a); if (+b > 0) this.wake(this.till = t + Math.min(99, +b)); this.wake(t); }
-}
-
-export const STATES = { work: 'Работает', slow: 'Мало энергии', need: 'Ждёт сырьё', full: 'Ждёт, пока заберут готовое', set: 'Не настроен', off: 'Выключен', money: 'Мало монет', idle: 'Пусто', end: 'Никуда не ведёт' } as const;
-export type State = keyof typeof STATES;
-
-export function newPlant(): Plant { return { name: '', hall: 0, lvl: 1, xp: 0, t: 0, rows: starter(), purse: 0, keep: 200, loose: {}, bought: {}, want: {}, made: {}, deals: [], plans: [] }; }
-/** Линия, которая работает с первой минуты: из кукурузы и морской воды получаются лепёшки. */
-export function starter(): Row[] {
-  const belt = (x: number, y: number, rot: number, n: number): Row[] => Array.from({ length: n }, (_, i) => ['belt', x + DX[rot] * i, y + DY[rot] * i, rot] as Row);
-  return [
-    ['out', 1, 2, 0, 'corn', 0, '', 0, 2], ...belt(2, 2, 0, 2), ['mill', 4, 2, 0, 'flour'], ...belt(6, 2, 0, 3), ['stove', 9, 2, 0, 'corncake'], ['out', 9, 1, 1, '%water', 0, '', 0, 2], ...belt(11, 2, 0, 2), ['ship', 13, 2],
-    ['out', 1, 7, 0, '%sea', 0, '', 0, 2], ...belt(2, 7, 0, 2), ['evap', 4, 6, 0, 'salt'], ...belt(6, 6, 0, 3), ...belt(9, 6, 3, 3),
-  ];
-}
-
+export function newPlant(): Plant { return { v: 2, name: '', hall: 0, lvl: 1, xp: 0, t: 0, rows: [], purse: 0, keep: 0, raw: {}, way: [], rules: {}, goals: [], glut: {}, made: {}, deals: [], plans: [], gifts: {}, lesson: 0, mark: 0, owe: 0 }; }
 const whole = (v: unknown, hi = 1e9) => typeof v === 'number' && v > 0 && v <= hi ? Math.floor(v) : 0;
+const obj = (v: any): Record<string, any> => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, list = (v: any): any[] => Array.isArray(v) ? v : [];
 /** Приводит сохранённый завод к порядку: мусор и то, чего в игре больше нет, пропадает. */
 export function cleanPlant(p: any): Plant {
-  const n = newPlant(), obj = (v: any): Record<string, any> => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, list = (v: any): any[] => Array.isArray(v) ? v : [];
-  if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return n;
-  const nums = (v: any, ok: (k: string) => boolean) => Object.fromEntries(Object.entries(obj(v)).filter(([k, q]) => ok(k) && whole(q)).map(([k, q]) => [k, whole(q)])), hall = Math.min(HALLS.length - 1, whole(p.hall));
+  const n = newPlant(); if (!p || typeof p !== 'object' || !Array.isArray(p.rows)) return n;
+  const nums = (v: any, ok: (k: string) => boolean) => Object.fromEntries(Object.entries(obj(v)).map(([k, q]) => [k, whole(Math.min(+q, 1e9))] as const).filter(([k, q]) => ok(k) && q)), hall = Math.min(HALLS.length - 1, whole(p.hall));
   return {
-    name: typeof p.name === 'string' ? p.name.slice(0, 30) : '', hall, lvl: Math.max(1, Math.min(TOP, whole(p.lvl))), xp: whole(p.xp), t: typeof p.t === 'number' && p.t > 0 ? p.t : 0, rows: cleanRows(p.rows, HALLS[hall][0], HALLS[hall][1]), purse: typeof p.purse === 'number' && p.purse > 0 && p.purse < 10 ? p.purse : 0, keep: typeof p.keep === 'number' ? whole(p.keep) : n.keep,
-    loose: nums(p.loose, known), bought: nums(p.bought, known), made: nums(p.made, k => Object.hasOwn(GOODS, k)), want: Object.fromEntries(Object.entries(obj(p.want)).filter(([k, v]) => Object.hasOwn(GOODS, k) && Array.isArray(v) && v.every((q: unknown) => typeof q === 'number' && Number.isFinite(q)))) as Plant['want'],
-    deals: list(p.deals).filter(d => d && known(d.item) && whole(d.n) && whole(d.gold)).slice(0, 3).map(d => ({ who: String(d.who).slice(0, 40), item: d.item, n: whole(d.n), gold: whole(d.gold), xp: whole(d.xp) })),
-    plans: list(p.plans).filter(q => q && Array.isArray(q.rows)).slice(0, PLANS).map(q => ({ name: String(q.name ?? '').slice(0, 24), w: Math.min(44, whole(q.w)) || 1, h: Math.min(44, whole(q.h)) || 1, rows: cleanRows(q.rows, 44, 44) })),          // чертёж могли сохранить повёрнутым
+    v: 2, name: typeof p.name === 'string' ? p.name.slice(0, 30) : '', hall, lvl: Math.max(1, Math.min(TOP, whole(p.lvl))), xp: typeof p.xp === 'number' && p.xp > 0 && p.xp < 1e9 ? p.xp : 0, t: typeof p.t === 'number' && p.t > 0 && p.t < 1e12 ? p.t : 0, rows: cleanRows(p.rows, HALLS[hall][0], HALLS[hall][1]),
+    purse: typeof p.purse === 'number' && p.purse > 0 && p.purse < 10 ? p.purse : 0, keep: typeof p.keep === 'number' ? whole(p.keep) : n.keep, raw: nums(p.raw, k => known(k) && isRaw(k)), made: nums(p.made, k => Object.hasOwn(GOODS, k)), gifts: nums(p.gifts, k => Object.hasOwn(MACHINES, k)), lesson: p.lesson === -1 ? -1 : whole(p.lesson, 99), ...(whole(p.bigs) ? { bigs: whole(p.bigs) } : {}), ...([1, 2, 3].includes(p.school) ? { school: p.school } : {}), ...(Array.isArray(p.spot) ? { spot: [whole(p.spot[0], HALLS[hall][0] - 13), whole(p.spot[1], HALLS[hall][1] - 14)] as [number, number] } : {}), mark: whole(p.mark), owe: typeof p.owe === 'number' && p.owe > 0 ? Math.min(SHIFT, p.owe) : 0, ...(whole(p.refund) ? { refund: whole(p.refund) } : {}), ...(p.air ? { air: nums(p.air, isMade) } : {}),
+    way: list(p.way).filter(q => Array.isArray(q) && known(q[0]) && isRaw(q[0]) && whole(q[1]) && typeof q[2] === 'number').slice(0, 200).map(q => [q[0], whole(q[1]), Math.max(0, Math.min(TRIP, +q[2] || 0))]),
+    rules: Object.fromEntries(Object.entries(obj(p.rules)).filter(([k, v]) => isRaw(k) && known(k) && Array.isArray(v)).map(([k, v]) => [k, [v[0] ? 1 : 0, v[1] ? 1 : 0, v[2] === -1 ? -1 : whole(v[2], 1e6)]])),
+    goals: list(p.goals).filter(g => g && isMade(g.item)).slice(0, GOALS).map(g => ({ item: g.item, n: whole(g.n, 99999), ...(g.sell ? { sell: 1 as const } : {}), ...(g.off ? { off: 1 as const } : {}), ...(whole(g.once, 99999) ? { once: whole(g.once, 99999) } : {}), ...(Array.isArray(g.when) && (known(g.when[0]) || g.when[0] === 'gold') && (g.when[1] === '<' || g.when[1] === '>') ? { when: [g.when[0], g.when[1], whole(g.when[2])] as Goal['when'] } : {}) })),
+    glut: Object.fromEntries(Object.entries(obj(p.glut)).filter(([k, v]) => Object.hasOwn(GOODS, k) && Array.isArray(v) && v.length === 2 && v.every((q: unknown) => typeof q === 'number' && Number.isFinite(q) && q >= 0))) as Plant['glut'],
+    deals: list(p.deals).filter(d => d && known(d.item) && whole(d.n) && whole(d.gold)).slice(0, 4).map(d => ({ who: String(d.who).slice(0, 40), item: d.item, n: whole(d.n), gold: whole(d.gold), xp: whole(d.xp), ...(typeof d.at === 'number' && d.at > 0 ? { at: d.at } : {}), ...(d.big ? { big: 1 as const } : {}), ...(d.own ? { own: 1 as const } : {}) })),
+    plans: list(p.plans).filter(q => q && Array.isArray(q.rows)).slice(0, PLANS).map(q => ({ name: String(q.name ?? '').slice(0, 24), w: whole(q.w, 300) || 1, h: whole(q.h, 300) || 1, rows: cleanRows(q.rows, 300, 300) })).filter((q, i, all) => all.slice(0, i + 1).reduce((n, v) => n + v.rows.length, 0) <= SHEETS),
   };
 }
-export const PLANS = 12;
+/** Сырьё: растёт на ферме или привозят. Лежит на полке завода штуками. Остальное завод делает сам. */
+export const isRaw = (k: string) => k[0] !== '%' || k in SUPPLY;
+export const isMade = (k: unknown): k is string => known(k) && k[0] === '%' && !(k in SUPPLY);
+const mayRow = (r: any): r is Row => Array.isArray(r) && typeof r[0] === 'string' && Object.hasOwn(MACHINES, r[0]) && Number.isInteger(r[1]) && Number.isInteger(r[2]);
 export function cleanRows(rows: unknown[], w: number, h: number): Row[] {
-  const used = new Set<number>(), out: Row[] = [];
+  const used = new Set<number>(), out: Row[] = []; let all = 0;
   for (const r of rows) {
-    if (!Array.isArray(r) || typeof r[0] !== 'string' || !Object.hasOwn(MACHINES, r[0]) || !Number.isInteger(r[1]) || !Number.isInteger(r[2])) continue;
-    const [id, x, y] = r as Row, [a, b] = MACHINES[id].size, cells: number[] = [];
-    if (x < 0 || y < 0 || x + a > w || y + b > h) continue;
-    for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) cells.push((y + j) * 64 + x + i);
-    if (cells.some(c => used.has(c))) continue;
-    for (const c of cells) used.add(c);
-    const set = typeof r[4] === 'string' && (MACHINES[id].group === 'make' ? Object.hasOwn(MAKES, r[4]) && MAKES[r[4]].by === id : known(r[4])) ? r[4] : '';
-    out.push(new Unit([id, x, y, whole(r[3], 3), set, whole(r[5], 3), typeof r[6] === 'string' && r[6].length < 600 && /^[\w@#$%:| -]*$/.test(r[6]) ? r[6] : '', r[7] ? 1 : 0, whole(r[8], 9999)]).row());
+    if (!mayRow(r)) continue;
+    const id = r[0], m = MACHINES[id], rot = whole(r[3], 3), o = obj(r[4]), belt = id === 'belt' || id === 'fast', n = id === 'bridge' ? Math.max(1, Math.min(DIVE, whole(o.n))) : whole(o.n, 99999), run = belt ? Math.max(1, Math.min(400, n)) : 1, spots: number[] = [];
+    let bad = false; for (let i = 0; i < run; i++) for (const [x, y] of cells(id, r[1] + DX[rot] * i, r[2] + DY[rot] * i, rot, n)) { const q = y * 4096 + x; if (x < 0 || y < 0 || x >= w || y >= h || used.has(q)) bad = true; spots.push(q); }
+    if (bad || (all += run) > CROWD) continue;
+    for (const q of spots) used.add(q);
+    const opts: Opts = {}, set = typeof o.s === 'string' ? o.s : '';
+    if (m.group === 'make' ? set === AUTO || Object.hasOwn(MAKES, set) && MAKES[set].by === id : !belt && known(set)) opts.s = set;
+    if (whole(o.l, 3)) opts.l = whole(o.l, 3); if (n > 1 || !belt && n) opts.n = n; if (o.o) opts.o = 1; if (whole(o.b, 3)) opts.b = whole(o.b, 3); if (whole(o.p, 2)) opts.p = whole(o.p, 2); if (o.g) opts.g = 1;
+    if (Array.isArray(o.w) && known(o.w[0]) && (o.w[1] === '<' || o.w[1] === '>')) opts.w = [o.w[0], o.w[1], whole(o.w[2], 1e6)];
+    const bag = typeof r[5] === 'string' && r[5].length < 50000 && /^[\w@#$%:| .-]*$/.test(r[5]) ? r[5] : '';
+    out.push(bag ? [id, r[1], r[2], rot, Object.keys(opts).length ? opts : 0, bag] : Object.keys(opts).length ? [id, r[1], r[2], rot, opts] : rot ? [id, r[1], r[2], rot] : [id, r[1], r[2]]);
   }
   return out;
 }
+/** Ряд лент, записанный одной строкой, снова становится отдельными лентами. */
+export const spread = (rows: Row[]): Row[] => rows.flatMap(r => { const o = r[4], n = (r[0] === 'belt' || r[0] === 'fast') && o ? o.n ?? 1 : 1; return n < 2 ? [r] : Array.from({ length: n }, (_, i): Row => { const at: [string, number, number, number] = [r[0], r[1] + DX[r[3] ?? 0] * i, r[2] + DY[r[3] ?? 0] * i, r[3] ?? 0]; return o && o.g ? [...at, { g: 1 }] : at; }); });
+
+// ------------------------------------------------------------ груз на лентах строкой: «corn:12 -:3 %salt:4», ряды через черту
+const squeeze = (a: number[]) => { const out: string[] = []; for (let i = 0; i < a.length;) { let n = 1; while (i + n < a.length && a[i + n] === a[i]) n++; if (a[i] || i + n < a.length) out.push(`${a[i] ? KEYS[a[i]] : '-'}:${n}`); i += n; } return out.join(' '); };
+const unroll = (s = '', len: number) => { const out: number[] = []; for (const q of s.split(' ')) { const i = q.lastIndexOf(':'), k = IDS.get(q.slice(0, i)) ?? 0, n = Math.min(len - out.length, Math.floor(+q.slice(i + 1)) || 0); for (let j = 0; j < n; j++) out.push(k); } while (out.length < len) out.push(0); return out; };
+
+// ------------------------------------------------------------ прежний завод: другая механика, поэтому его станки превращаются в монеты
+const OLD: Record<string, number> = { belt: 2, router: 10, cross: 10, sorter: 15, gate: 15, bridge: 20, fast: 8, out: 40, in: 40, ship: 100, bunker: 200 };
+/** Что вернулось за завод прежнего вида. null - завод уже новый. */
+export function rebuilt(p: any): { plant: Plant; gold: number; items: Record<string, number> } | null {
+  if (!p || typeof p !== 'object' || p.v === 2 || !Array.isArray(p.rows)) return null;
+  const n = newPlant(), items: Record<string, number> = {}, raw: Record<string, number> = {}; let gold = 0;
+  const put = (k: string, q: number) => { if (!known(k) || !(q > 0)) return; const to = isRaw(k) ? raw : items, size = grown(k) ? pieces(k) / (k[0] === '@' ? 12 : 6) : 1; to[k] = Math.round((to[k] ?? 0) + Math.min(999, Math.floor(q)) * size); };          // раньше в урожае было шесть штук, а у животных двенадцать
+  for (const r of p.rows.slice(0, 2000)) {
+    if (!Array.isArray(r) || typeof r[0] !== 'string') continue;
+    const [id, , , , set, lvl, bag] = r, cost = OLD[id] ?? (Object.hasOwn(MACHINES, id) ? MACHINES[id].cost : 0); let k = 1; for (let i = 0; i < whole(lvl, 3); i++) k += UPGRADE[i]; gold += Math.round(cost * k);
+    if (typeof bag !== 'string' || !bag) continue;
+    if (id === 'out') { const [a, b] = bag.split('|'); put(String(set), (+a || 0) + (+b > 0 ? 24 : 0)); } else if (['belt', 'fast', 'bridge', 'router', 'cross', 'sorter', 'gate'].includes(id)) for (const q of bag.split(' ')) put(q.split(':')[0], 1); else { const parts = bag.split('|'); for (const part of parts) for (const q of part.split(' ')) { const [a, b] = q.split(':'); put(a, +b); } if (+parts[2] > 0 && Object.hasOwn(MAKES, String(set))) for (const [a, b] of Object.entries(MAKES[String(set)].need)) put(a, b); }          // и партия, которую станок уже начал
+  }
+  for (const [k, q] of Object.entries(obj(p.loose))) put(k, +(q as number));
+  const c = cleanPlant({ ...p, v: 2, rows: [], plans: [], goals: [], way: [], rules: {}, keep: 0, raw, lesson: 0 });
+  return { plant: { ...c, rows: n.rows, refund: gold }, gold, items };
+}
+
+// ------------------------------------------------------------ сам завод
+/** Настройки и место предмета: по ним работают отмена и возврат. */
+interface Look { id: string; x: number; y: number; rot: number; opts: Opts }
+type Op = { k: 'put' | 'cut'; u: Unit } | { k: 'set'; u: Unit; a: Look; b: Look };
+interface Step { gold: number; ops: Op[] }
+/** Всё ли, что просят в настройках b, уже стоит в a. */
+const alike = (a: Opts, b: Opts) => (Object.keys(b) as (keyof Opts)[]).every(k => k === 'l' || k === 'g' || !a[k] && !b[k] || String(a[k]) === String(b[k]));
+const look = (u: Unit): Look => ({ id: u.id, x: u.x, y: u.y, rot: u.rot, opts: u.opts() });
+/** Какой предмет ставится поверх какого без сноса. */
+const kin = (id: string) => id === 'belt' || id === 'fast' || id === 'router' || id === 'cross' ? 'belt' : MACHINES[id].group === 'make' ? 'make' : id;
 
 export class Works {
   p: Plant; s: Owner; units: Unit[] = [];
   /** Растёт, когда что-то построили или настроили: картинка сверяется по нему. */
   turn = 0;
-  t = 0; ratio = 1; supply = 0; demandE = 0;
+  /** Сколько шагов прошло и сколько секунд накопилось к следующему. */
+  tick = 0; ahead = 0; private t0 = 0;
+  /** Энергия: во сколько раз медленнее всё идёт, сколько её есть и сколько нужно. */
+  ratio = 1; supply = 0; need = 0;
   on: (e: WorkEv) => void = () => {};
-  hungry = new Set<Node>();
   rnd: () => number = Math.random;
-  /** Что считаем за минуту: made и used по товарам, а ещё приход и расход монет. */
-  private meters = new Map<string, Meter>(); income = new Meter(); spent = new Meter();
-  private grid = new Map<number, Unit>(); private heap: [number, number, Node][] = []; private seq = 0;
-  lines: Line[] = [];
-  private past: { rows: Row[]; worth: number }[] = [];
+  net: Net; fleet: Fleet; night: Night;
+  private grid: (Unit | undefined)[] = []; private makers: Maker[] = []; private others: Node[] = []; private ports: Port[] = []; private strict: Unit[] = []; private stale = true;
+  private meters = new Map<string, Meter>(); /** За сколько продали и на сколько сырья было в проданном. Разница и есть прибыль: сырьё, которое ещё лежит в станках, никуда не делось. */ income = new Meter(); spent = new Meter();
 
-  constructor(p: Plant, s: Owner) { this.p = p; this.s = s; this.t = p.t; this.load(p.rows); while (p.deals.length < 3) p.deals.push(this.newDeal()); }
+  constructor(p: Plant, s: Owner) {
+    this.p = p; this.s = s; this.t0 = p.t; this.net = new Net([], () => null, () => ({ mode: 0, only: 0 })); this.fleet = new Fleet(this); this.night = new Night(this);
+    this.grid = new Array(this.W * this.H); for (const r of p.rows) this.settle(r); p.rows = []; for (const [k, n] of Object.entries(p.air ?? {})) this.stow(IDS.get(k) ?? 0, n); delete p.air;
+    this.fresh(); while (p.deals.length < 3) p.deals.push(this.newDeal()); if (p.deals.length < 4) p.deals.push(this.bigDeal(p.t + 600));
+  }
   get hall() { return HALLS[this.p.hall]; }
   get W() { return this.hall[0]; }
   get H() { return this.hall[1]; }
+  /** Часы завода, секунды. */
+  get t() { return this.t0 + this.tick * TICK; }
+  /** Сейчас с точностью до кадра: по этому времени груз плавно едет на экране. */
+  get now() { return this.tick * TICK + this.ahead; }
   meter(kind: string, item: string) { const k = kind + item; let m = this.meters.get(k); if (!m) this.meters.set(k, m = new Meter()); return m; }
-  rate(kind: 'made' | 'used' | 'sold' | 'stored', item: string) { return this.meters.get(kind + item)?.at(this.t) ?? 0; }
+  rate(kind: 'made' | 'used' | 'sold' | 'bought', item: string) { return this.meters.get(kind + item)?.at(this.t) ?? 0; }
 
   // ------------------------------------------------------------ ход времени
-  push(t: number, n: Node, first = false) { const { heap } = this; let i = heap.push([t, first ? this.seq++ - 1e15 : this.seq++, n]) - 1; const v = heap[i]; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] < v[0] || heap[p][0] === v[0] && heap[p][1] < v[1]) break; heap[i] = heap[p]; i = p; } heap[i] = v; }
-  private pop() {
-    const { heap } = this, top = heap[0], v = heap.pop()!, less = (a: [number, number, Node], b: [number, number, Node]) => a[0] < b[0] || a[0] === b[0] && a[1] < b[1];
-    if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && less(heap[c + 1], heap[c])) c++; if (!less(heap[c], v)) break; heap[i] = heap[c]; i = c; } heap[i] = v; }
-    return top;
+  /** Прошло sec секунд. */
+  run(sec: number) {
+    this.fresh(); if (this.p.owe > 0) { this.p.owe = Math.min(SHIFT, this.p.owe + sec); this.night.go(6); return; }
+    this.ahead += sec; for (let n = 0; this.ahead >= TICK && n < 40; n++) { this.ahead -= TICK; this.step(); } if (this.ahead > 5) { this.p.owe += this.ahead; this.ahead = 0; }
   }
-  /** Прошло sec секунд. most - сколько событий не жалко посчитать: груз, который без конца катается по кругу, не должен подвесить игру. Возвращает, сколько секунд посчитано. */
-  run(sec: number, most = Infinity): number {
-    const from = this.t, end = from + sec, { heap } = this; let n = 0;
-    while (heap.length && heap[0][0] <= end) {
-      const [t, , node] = this.pop();
-      if (node.due !== t) continue;                                                       // уже разбудили раньше
-      if (++n > most) { node.due = Infinity; node.wake(t); return this.t - from; }
-      this.t = Math.max(this.t, t); node.due = Infinity; node.act(this.t);
-    }
-    this.t = end;
-    return sec;
+  /** Один шаг: станки работают и отдают готовое, люки и ящики сыплют, дроны летят, ленты едут. */
+  step() {
+    const t = ++this.tick;
+    for (const n of this.makers) n.tick();
+    for (const n of this.others) n.tick();
+    this.fleet.tick();
+    this.net.step(t, !(t & 1));
+    if (!(t & 3)) for (const u of this.strict) u.met = this.holds(u);
+    if (!(t & 7)) this.second();
   }
-  private learnt = 0;
-  /** На сколько монет покупного сырья ушло на ленты. */
-  paid = 0;
-  /** Игрока не было sec секунд. Считаем первые минуты честно, а дальше завод идёт тем же ходом, пока что-нибудь не кончится: сырьё на складе или деньги. */
-  away(sec: number) {
-    let left = Math.min(sec, SHIFT); const { p, s } = this, stock = () => { const m = new Map<string, number>(); for (const [k, n] of Object.entries(s.items)) if (known(k)) m.set(k, n * pieces(k)); for (const [k, n] of Object.entries(p.loose)) m.set(k, (m.get(k) ?? 0) + n); return m; };
-    this.lazy = true;
-    for (let budget = 5e5; left > 0 && budget > 0;) {
-      const n0 = this.seq, warm = Math.min(left, 600); this.run(warm, Math.min(budget, 1e5)); left -= warm;      // сначала то, что ехало, доедет, а новое разгонится
-      if (left <= 0) break;
-      const was = stock(), made = { ...p.made }, sold = new Map(this.tally), paid = this.paid, xp = this.learnt, probe = Math.min(left, 900);
-      const ran = this.run(probe, Math.min(budget, 1e5)); budget -= Math.max(2000, this.seq - n0);
-      left -= probe;
-      if (left <= 0) break;
-      if (ran < 1) { this.t += left; break; }
-      // чего и сколько прибавляется за секунду
-      const now = stock(), flow = [...new Set([...was.keys(), ...now.keys()])].map(k => [k, ((now.get(k) ?? 0) - (was.get(k) ?? 0)) / ran] as const).filter(q => q[1]), cost = (this.paid - paid) / ran;
-      const sales = [...this.tally].map(([k, n]) => [k, (n - (sold.get(k) ?? 0)) / ran] as const).filter(q => q[1] > 0), bulk = sales.reduce((n, [k, v]) => n + v * (k[0] === '%' && GOODS[k.slice(1)].gain ? GOODS[k.slice(1)].cost + GOODS[k.slice(1)].gain * BULK : this.price(k)), 0);
-      let T = left;
-      for (const [k, v] of flow) if (v < 0) T = Math.min(T, (now.get(k) ?? 0) / -v);
-      for (const u of this.units) if (u.id === 'in' && u.num) for (const [k, v] of flow) { const room = (u.num * pieces(k) - (now.get(k) ?? 0)) / v; if ((!u.set || u.set === k) && room >= 0) T = Math.min(T, room); }          // «держать не больше» действует и ночью
-      if (cost > bulk) T = Math.min(T, Math.max(0, s.gold - p.keep) / (cost - bulk));
-      T = Math.floor(T);
-      if (T < 60) continue;                                                                       // вот-вот что-то кончится: считаем дальше честно
-      this.pack();
-      for (const [k, v] of flow) { const all = Math.max(0, Math.round((now.get(k) ?? 0) + v * T)), n = pieces(k); s.items[k] = Math.floor(all / n); if (all % n) p.loose[k] = all % n; else delete p.loose[k]; }
-      for (const k of Object.keys(p.made)) p.made[k] += Math.round((p.made[k] - (made[k] ?? 0)) / ran * T);
-      let gold = -cost * T;
-      for (const [k, v] of sales) {
-        const n = v * T, g = k[0] === '%' ? GOODS[k.slice(1)] : null;
-        if (!g?.gain) { gold += n * this.price(k); continue; }
-        const pool = this.demand(k) + g.hour * T / 3600, best = Math.min(n, pool);
-        gold += n * (g.cost + g.gain * BULK) + best * g.gain * (1 - BULK); p.want[g.id] = [Math.min(most(g.hour), pool - best), this.t + T];
-      }
-      s.gold = Math.max(0, s.gold + Math.floor(gold)); this.study((this.learnt - xp) / ran * T);
-      this.t += T; left -= T; this.build();          // станки те же самые: на них смотрят открытые окна
-    }
-    this.lazy = false;
+  /** Раз в секунду: грузовики, энергия, запасы. */
+  private second() {
+    const { p } = this;
+    if (p.way.length) { for (const q of p.way) if (--q[2] <= 0) p.raw[q[0]] = (p.raw[q[0]] ?? 0) + q[1]; p.way = p.way.filter(q => q[2] > 0); }
+    this.power(); this.fleet.second();
   }
-  /** Раз в секунду: на складе могло прибавиться или убавиться без нас. */
-  nudge() { for (const n of [...this.hungry]) { this.hungry.delete(n); n.wake(this.t); } for (const u of this.units) if (u.id === 'in' && u.num) u.node!.freed(this.t); }
+  /** Работает ли предмет: включён и условие выполнено. */
+  runs(u: Unit) { return !u.off && (!u.when || u.met); }
+  private holds(u: Unit) { const w = u.when!, n = this.count(IDS.get(w.item) ?? 0); return w.op === '<' ? n < w.n : n > w.n; }
+  /** Энергия общая на весь завод. Не хватает - все станки работают медленнее. */
+  private power() {
+    let give = this.hall[4], need = 0;
+    for (const m of this.makers) if (m.busy) need += Works.uses(m.u); for (const n of this.ports) need += Works.uses(n.u); for (const n of this.others) if (n instanceof Steam) { n.wanted = need > give + 1e-9; if (n.burning) give += n.u.kind.gives! * BOOST[n.u.lvl]; }          // топливо жжём, только когда своей энергии цеха не хватает
+    this.supply = give; this.need += (need - this.need) * (need > this.need ? .6 : .2); this.ratio = need > give ? give / need : 1;
+  }
+  /** Сколько энергии берёт станок. Быстрый берёт больше. */
+  static uses(u: Unit) { return u.kind.power && !u.off ? u.kind.power * (1 + u.lvl * .5) : 0; }
 
-  // ------------------------------------------------------------ склад, деньги, спрос
-  stock(item: string) { return this.s.items[item] || 0; }
-  grab(item: string) { if (this.stock(item) < 1) return false; this.s.items[item]--; for (const u of this.units) if (u.id === 'in' && u.num) u.node!.freed(this.t); return true; }
-  private cash(gold: number) { this.p.purse += gold; const all = Math.floor(this.p.purse); this.p.purse -= all; this.s.gold += all; }
-  /** Столько купленного ушло в дело. */
-  gone(item: string, n: number) { const { bought } = this.p; if (bought[item] > n) bought[item] -= n; else delete bought[item]; }
-  put(item: string, n: number) {
-    const back = Math.min(n, this.p.bought[item] ?? 0);
-    if (back) { const gold = pieceCost(item) * back; this.gone(item, back); this.paid -= gold; this.cash(gold); n -= back; if (!n) return; }
-    const { loose } = this.p, k = pieces(item), all = (loose[item] || 0) + n, box = Math.floor(all / k);
-    if (all % k) loose[item] = all % k; else delete loose[item];
-    if (!box) return;
-    this.s.items[item] = this.stock(item) + box;
-    for (const q of [...this.hungry]) if (q.u.set === item) { this.hungry.delete(q); q.wake(this.t); }
+  // ------------------------------------------------------------ склад и закупка
+  private asks: { at: number; turn: number; of: Map<string, number> } | null = null;
+  /** Что завод просит у фермы и сколько мест этого ждёт: люки, станки, которых кормят дроны, и всё, из чего делаются «Запасы». */
+  wants(): Map<string, number> {
+    const old = this.asks; if (old && old.turn === this.turn && this.t >= old.at && this.t < old.at + 2) return old.of; const of = new Map<string, number>(), lvl = this.s.level ?? 1, seen = new Set<number>(), add = (key: string, n: number) => { if (grown(key)) of.set(key, (of.get(key) ?? 0) + n); };
+    for (const u of this.units) if (!u.off) { if (u.id === 'out' && u.set || u.node instanceof Box && u.bot === 2 && u.set) add(u.set, 1); else if (u.make && u.bot & 1) for (const k of Object.keys(u.make.need)) add(k, 1); }
+    const dig = (k: number) => { if (seen.has(k)) return; seen.add(k); if (RAW[k]) { add(KEYS[k], .5); return; } const l = this.ways(k), j = l.find(q => q.need.every(([a]) => farmLevel(KEYS[a]) <= lvl)) ?? l[0]; for (const [a] of j?.need ?? []) dig(a); };
+    for (const g of this.p.goals) if (!g.off) dig(IDS.get(g.item)!); this.asks = { at: this.t, turn: this.turn, of }; return of;
   }
-  order(u: Unit, item: string, t: number): boolean {
-    const gold = Math.ceil(pieceCost(item) * BATCH);
-    if (this.s.gold - gold < this.p.keep) return false;
-    this.s.gold -= gold; if (item[0] !== '%') this.p.bought[item] = (this.p.bought[item] ?? 0) + BATCH;
-    this.on({ t: 'order', u, item, gold });
-    return true;
+  /** Что растёт на ферме, то завод берёт только своё, а чего на ней нет, то заказывает. Игрок может решить иначе. */
+  rule(key: string): [own: number, buy: number, leave: number] { return this.p.rules[key] ?? (grown(key) ? [1, 0, -1] : [1, 1, -1]); }
+  setRule(key: string, own: boolean, buy: boolean, leave: number) { this.p.rules[key] = [+own, +buy, leave < 0 ? -1 : Math.floor(leave) || 0]; if (own && buy !== grown(key) && leave < 0) delete this.p.rules[key]; this.left.clear(); }
+  private left = new Map<string, number>();
+  /** Сколько урожаев остаётся ферме. Игрок не сказал сам - столько, сколько сейчас просят соседи. */
+  leave(key: string): number {
+    const r = this.rule(key)[2]; if (r >= 0) return r;
+    let q = this.left.get(key); if (q !== undefined) return q; q = 0;
+    for (const o of this.s.orders ?? []) if (o.item === key) q += o.n;
+    this.left.set(key, q); return q;
   }
-  /** Сколько штук ещё возьмут по полной цене. Спрос возвращается сам. */
-  demand(item: string, t = this.t): number { const g = item[0] === '%' ? GOODS[item.slice(1)] : null; if (!g || !g.gain) return 0; const w = this.p.want[g.id], top = most(g.hour); return w ? Math.min(top, w[0] + (t - w[1]) * g.hour / 3600) : top; }
+  /** Сырьё ли это по номеру груза. */
+  raw(k: number) { return RAW[k]; }
+  /** Сколько урожаев завод может открыть. */
+  spare(key: string) { return key[0] === '%' || !this.rule(key)[0] ? 0 : Math.max(0, (this.s.items[key] ?? 0) - this.leave(key)); }
+  /** Сколько штук лежит: сырьё на полке завода, готовое на общем складе. */
+  shelf(k: number): number { return (RAW[k] ? this.p.raw : this.s.items)[KEYS[k]] ?? 0; }
+  /** Сколько из этого не придержано для запасов. */
+  free(k: number) { return Math.max(0, this.shelf(k) - Math.max(this.fleet.held.get(k) ?? 0, this.fleet.keeps.get(k) ?? 0)); }
+  /** Сколько штук груза у завода под рукой вместе с урожаем, который ферма разрешила брать. */
+  count(k: number): number { return !k ? 0 : this.shelf(k) + (RAW[k] ? this.spare(KEYS[k]) * pieces(KEYS[k]) : 0); }
+  stock(item: string) { return this.count(IDS.get(item) ?? 0); }
+  /** Сколько уже едет. */
+  coming(key: string) { let n = 0; for (const q of this.p.way) if (q[0] === key) n += q[1]; return n; }
+  /** Открывает урожаи: они высыпаются на полку завода штуками. */
+  open(key: string, boxes: number) { const n = Math.min(boxes, this.spare(key)); if (n < 1) return; this.s.items[key] -= n; this.p.raw[key] = (this.p.raw[key] ?? 0) + n * pieces(key); }
+  /** Снимает со склада ровно столько: набор для станка. */
+  pull(k: number, n: number) { const key = KEYS[k], box = RAW[k] ? this.p.raw : this.s.items, q = (box[key] ?? 0) - n; if (q > 0) box[key] = q; else delete box[key]; }
+  /** Берёт со склада до n штук. all - и то, что придержано для запасов. */
+  fetch(k: number, n: number, all = false): number {
+    const key = KEYS[k], have = () => all ? this.shelf(k) : this.free(k);
+    if (RAW[k] && have() < n) this.open(key, Math.ceil((n - have()) / pieces(key)));
+    const q = Math.min(n, have()); if (q > 0) this.pull(k, q); return Math.max(0, q);
+  }
+  /** То же, но если запас кончается, грузовик привезёт ещё. */
+  draw(k: number, n: number, all = false): number { const q = this.fetch(k, n, all); if (q) this.meter('drawn', KEYS[k]).add(this.t, q); this.thirst.set(k, (this.thirst.get(k) ?? 0) + n - q); return q; }
+  /** Сколько сырья на полке оставлено люкам: пока они его берут, план этого не трогает. */
+  float(k: number) { const r = this.meters.get('drawn' + KEYS[k])?.at(this.t) ?? 0; return RAW[k] && (r > .5 || this.thirst.has(k)) ? Math.max(LOAD, Math.ceil(r / 60 * TRIP * 2.2)) : 0; }
+  /** Что берут люки и сколько штук им не досталось с прошлого списка покупок. */
+  private thirst = new Map<number, number>(); private askedAt = 0; private truckAt = 0;
+  /** Не хватило монет на закупку: сколько нужно. */
+  short = 0;
+  /** Записывает в список покупок то, чего нет в своём урожае. */
+  lack(buy: Map<number, number>, k: number, n: number) { const key = KEYS[k]; if (!RAW[k]) return; const own = Math.min(this.spare(key), Math.ceil(n / pieces(key))); if (own > 0) { this.open(key, own); n -= own * pieces(key); } n -= this.coming(key); if (n > 0 && buyable(key) && this.rule(key)[1]) buy.set(k, Math.max(buy.get(k) ?? 0, n)); }
+  /** Один список покупок на весь завод: что нужно запасам, люкам, дронам. Всё едет одним грузовиком. Сырьё для люков идёт первым: их линии зарабатывают, и на эти монеты живёт всё остальное. */
+  shop(buy: Map<number, number>) {
+    const first = new Map<number, number>(), more = new Map<number, number>(), span = Math.max(1, this.tick - this.askedAt); this.askedAt = this.tick;          // more - сверх обычного: чтобы досталось сразу всем люкам большого цеха
+    for (const [k, dry] of this.thirst) {                                                // люки держат запас: чем быстрее уходит, тем больше
+      const key = KEYS[k]; if (!RAW[k] || !buyable(key)) continue;
+      const pace = this.meter('drawn', key).at(this.t) / 60, lean = Math.max(LOAD, Math.ceil(pace * TRIP * (dry ? 4.4 : 2.2))), want = Math.max(lean, Math.ceil(dry / span * SIP)), have = () => this.free(k) + this.coming(key); if (have() >= want / 2) continue;
+      this.open(key, Math.ceil((want - have()) / pieces(key))); if (!this.rule(key)[1] || have() >= want / 2) continue; const n = Math.max(0, lean - have()); if (n) first.set(k, n); if (want - have() > n) more.set(k, want - have() - n);          // сначала свой урожай, и только потом грузовик
+    }
+    this.thirst.clear(); this.left.clear(); if (this.tick < this.truckAt) return;
+    this.short = 0; if (!buy.size && !first.size && !more.size) return;
+    const cash = this.s.gold - this.p.keep, cost = (l: [number, number][]) => l.reduce((n, [k, q]) => n + q * pieceCost(KEYS[k]), 0);
+    const rows = (m: Map<number, number>) => [...m].map(([k, n]) => [k, Math.ceil(n)] as [number, number]), even = (l: [number, number][]) => l.map(([k, n]) => [k, Math.max(Math.ceil(n / 6) * 6, pieceCost(KEYS[k]) <= 3 ? LOAD : 0)] as [number, number]);
+    /** На всё монет не хватает: каждому товару поровну от того, сколько его нужно, иначе линия осталась бы без одного из них. */
+    const share = (l: [number, number][], gold: number) => { const c = cost(l); if (c <= gold) return l; let left = Math.max(0, gold); const part = left / c, r = l.map(([k, n]) => { const q = Math.floor(n * part); left -= q * pieceCost(KEYS[k]); return [k, q] as [number, number]; }); r.forEach((q, i) => { if (q[1] < l[i][1] && left >= pieceCost(KEYS[q[0]])) { q[1]++; left -= pieceCost(KEYS[q[0]]); } }); return r; };
+    let a = even(rows(first)), b = even(rows(buy)); if (cost(a) + cost(b) > Math.max(0, cash) / 4) { a = rows(first); b = rows(buy); }          // монет мало: ровно столько, сколько нужно
+    // люку не хватило даже на штуку: сначала копим на неё, а запасы подождут
+    if (cost(a) + cost(b) > cash) { this.short = Math.ceil(cost(a) + cost(b)); a = share(a, cash); b = a.some(q => !q[1]) ? [] : share(b, cash - cost(a)); } else a.push(...share(rows(more), cash / 4 - cost(a) - cost(b)));
+    const all = new Map<number, number>(); for (const [k, n] of [...a, ...b]) if (n > 0) all.set(k, (all.get(k) ?? 0) + n); const load = [...all]; if (!load.length) return;
+    const gold = Math.ceil(cost(load) - 1e-9); this.truckAt = this.tick + GAP / TICK; this.s.gold -= gold;
+    for (const [k, n] of load) { const key = KEYS[k]; this.p.way.push([key, n, TRIP]); this.sums.bought[k] += n; this.meter('bought', key).add(this.t, n); }
+    this.on({ t: 'truck', list: load.map(([k, n]) => [KEYS[k], n]), gold });
+  }
+  /** Кладёт на склад: сырьё на полку завода, а то, что завод сделал, на общий склад фермы. Другого пути обратно нет, поэтому покупное никогда не станет урожаем. */
+  stow(k: number, n: number, _u?: Unit) { if (!k || n < 1) return; const key = KEYS[k], box = RAW[k] ? this.p.raw : this.s.items; box[key] = (box[key] ?? 0) + n; }
+  /** Рецепты, по которым завод уже умеет это делать. */
+  ways(k: number): Job[] { return (WAYS.get(k) ?? []).filter(j => j.make.lvl <= this.p.lvl); }
+
+  // ------------------------------------------------------------ чего хотят от завода
+  /** Держать на складе n штук. Такая строка уже есть - поднимает её до n. null - строк слишком много. */
+  want(item: string, n: number, o: Partial<Goal> = {}): Goal | null { const { goals } = this.p, old = goals.find(g => g.item === item && g.once === undefined); if (old) { old.n = Math.max(old.n, n); delete old.off; return Object.assign(old, o); } if (goals.length >= GOALS) return null; const g: Goal = { item, n, ...o }; goals.push(g); return g; }
+  /** Сделать ещё n штук под заказ: такие строки идут раньше запасов. Сюда обращаются «Заказы», и сюда же обратится ресторан: гость сказал, чего хочет, завод приготовил и положил на склад. */
+  ask(item: string, n: number): Goal | null { const { goals } = this.p, old = goals.find(g => g.item === item && g.once !== undefined); if (old) { old.once! += n; old.n += n; delete old.off; return old; } if (goals.length >= GOALS) return null; const g: Goal = { item, n, once: n }; goals.unshift(g); return g; }
+
+  // ------------------------------------------------------------ рынок: чем больше одного товара везут, тем ниже его цена, но дешевле сырья не бывает никогда
+  private good(k: number): Good | null { const key = KEYS[k]; return key[0] === '%' ? GOODS[key.slice(1)] : null; }
+  /** Сколько штук этого товара недавно привезли: понемногу забывается. */
+  glut(k: number, t = this.t): number { const q = this.p.glut[KEYS[k].slice(1)]; return q ? q[0] * Math.exp(Math.min(0, q[1] - t) / FORGET) : 0; }
+  /** Какую часть прибыли сейчас платят, 0..1. */
+  mood(k: number): number { const g = this.good(k); return g?.gain ? 1 / (1 + this.glut(k) / g.depth) : 0; }
   /** Почём возьмут следующую штуку. */
-  price(item: string, t = this.t): number { if (item[0] !== '%') return itemPrice(item) / pieces(item); const g = GOODS[item.slice(1)]; return item in SUPPLY ? g.cost * .8 : g.cost + g.gain * (this.demand(item, t) >= 1 ? 1 : BULK); }
-  private tally = new Map<string, number>();
-  sell(u: Unit, item: string, t: number) {
-    const gold = this.price(item, t), d = this.demand(item, t);
-    this.tally.set(item, (this.tally.get(item) ?? 0) + 1);
-    if (d >= 1) this.p.want[item.slice(1)] = [d - 1, t];
-    this.cash(gold); this.gone(item, 1);
-    this.income.add(t, gold); this.meter('sold', item).add(t); this.on({ t: 'sold', u, item, gold });
+  price(k: number): number { const key = KEYS[k], g = this.good(k); if (!g || key in SUPPLY) return itemPrice(key) / pieces(key); return g.cost + g.gain * this.mood(k); }
+  /** Во что обходится штука, если всё сырьё купить. */
+  cost(k: number) { return pieceCost(KEYS[k]); }
+  /** Сколько штук с начала игры сделано, потрачено, продано и куплено, и на сколько монет продано. */
+  sums = { made: new Float64Array(KEYS.length), used: new Float64Array(KEYS.length), sold: new Float64Array(KEYS.length), bought: new Float64Array(KEYS.length) }; takings = 0;
+  sell(u: Unit, k: number) {
+    const gold = this.price(k), key = KEYS[k]; this.p.glut[key.slice(1)] = [this.glut(k) + 1, this.t];
+    this.sums.sold[k]++; this.takings += gold; this.gain(gold); this.income.add(this.t, gold); this.spent.add(this.t, this.good(k)?.cost ?? 0); this.meter('sold', key).add(this.t); this.on({ t: 'sold', u, item: key, gold });
   }
-  produced(u: Unit, item: string, n: number, t: number) {
-    this.meter('made', item).add(t, n);
-    if (item[0] === '%') { const { made } = this.p, id = item.slice(1), first = !made[id]; made[id] = (made[id] || 0) + n; if (first) this.on({ t: 'new', item }); }
-    this.on({ t: 'made', u, item });
+  /** Сколько монет дадут, если продавать по pace штук в секунду sec секунд подряд. Цена за это время сама придёт к своему уровню. */
+  earn(k: number, pace: number, sec: number): number {
+    const g = this.good(k)!, even = pace * FORGET, was = this.glut(k); let gold = 0; const parts = 24;
+    for (let i = 0; i < parts; i++) { const at = (i + .5) / parts * sec, s = even + (was - even) * Math.exp(-at / FORGET); gold += pace * sec / parts * (g.cost + g.gain / (1 + s / g.depth)); }
+    return gold;
   }
+  /** И насколько рынок за это время насытится. */
+  sate(k: number, pace: number, sec: number) { const even = pace * FORGET; this.p.glut[KEYS[k].slice(1)] = [even + (this.glut(k) - even) * Math.exp(-sec / FORGET), this.t + sec]; }
+  /** Сколько дадут на складе фермы за n штук: половину того, что у ворот. Рынок один, поэтому цена падает так же. */
+  resale(k: number, n: number): number { const g = this.good(k); if (!g?.gain) return 0; const was = this.glut(k); return Math.floor((g.cost * n + g.gain * g.depth * Math.log((g.depth + was + n) / (g.depth + was))) / 2 + 1e-9); }
+  /** Продаёт их и насыщает рынок. */
+  resell(k: number, n: number): number { const gold = this.resale(k, n); if (this.good(k)?.gain) this.p.glut[KEYS[k].slice(1)] = [this.glut(k) + n, this.t]; return gold; }
+  gain(gold: number) { this.p.purse += gold; const all = Math.floor(this.p.purse); this.p.purse -= all; this.s.gold += all; }
+  /** Прибавляет или убавляет на складе: так завод доживает ночь. */
+  put(k: number, n: number) { const key = KEYS[k], box = RAW[k] ? this.p.raw : this.s.items, q = Math.max(0, Math.round((box[key] ?? 0) + n)); if (q) box[key] = q; else delete box[key]; }
+
+  // ------------------------------------------------------------ что сделано
+  produced(u: Unit, k: number, n: number) {
+    const key = KEYS[k]; this.sums.made[k] += n; this.meter('made', key).add(this.t, n); if (key[0] !== '%') return;
+    const { made } = this.p, id = key.slice(1), first = !made[id]; made[id] = (made[id] ?? 0) + n; if (first) this.on({ t: 'new', item: key, u });
+  }
+  spentOn(k: number, n: number) { this.sums.used[k] += n; this.meter('used', KEYS[k]).add(this.t, n); }
   /** Опыт завода: за изделия своего уровня много, за простые мало. */
   learn(m: Make) { this.study(m.lvl >= this.p.lvl - 1 ? m.lvl : m.lvl / 4); }
   /** Без игрока завод учится впятеро медленнее: новое интереснее открывать самому. */
-  private lazy = false;
-  private study(xp: number) {
-    const { p } = this;
-    if (p.lvl >= TOP) return;
+  lazy = false; learnt = 0;
+  study(xp: number) {
+    const { p } = this; if (p.lvl >= TOP) return;
     this.learnt += xp; p.xp += this.lazy ? xp / 5 : xp;
     while (p.lvl < TOP && p.xp >= NEED[p.lvl - 1]) { p.xp -= NEED[p.lvl - 1]; p.lvl++; this.on({ t: 'level', lvl: p.lvl }); }
   }
 
-  // ------------------------------------------------------------ энергия: сеть одна на весь цех
-  /** Сколько энергии берёт станок. Быстрый берёт больше. */
-  static uses(u: Unit) { return u.kind.power && u.make && !u.off ? u.kind.power * (1 + u.lvl * .5) : 0; }
-  repower(t: number) {
-    let give = this.hall[4], need = 0;
-    for (const u of this.units) { need += Works.uses(u); if (u.node instanceof Steam && u.node.burning(t)) give += u.kind.gives! * BOOST[u.lvl]; }
-    const was = this.ratio; this.supply = give; this.demandE = need; this.ratio = need > give ? give / need : 1;
-    if (Math.abs(was - this.ratio) > 1e-6) for (const u of this.units) if (u.node instanceof Maker) u.node.retime(t, was);
+  // ------------------------------------------------------------ что где стоит
+  at(x: number, y: number): Unit | undefined { return x < 0 || y < 0 || x >= this.W || y >= this.H ? undefined : this.grid[y * this.W + x]; }
+  private mark(u: Unit, on: boolean) { for (const [x, y] of cells(u.id, u.x, u.y, u.rot, u.num)) { const i = y * this.W + x; if (on) this.grid[i] = u; else if (this.grid[i] === u) this.grid[i] = undefined; } }
+  /** Поведение предмета. */
+  private mind(u: Unit): Node { const n = this.brain(u); n.wish(); return n; }
+  private brain(u: Unit): Node { return u.track ? new Track(this, u) : u.maker ? new Maker(this, u) : u.id === 'out' ? new Out(this, u) : u.id === 'in' ? new In(this, u) : u.id === 'ship' ? new Ship(this, u) : u.id === 'steam' ? new Steam(this, u) : u.id === 'port' ? new Port(this, u) : new Box(this, u); }
+  /** Ставит предмет из сохранения вместе с тем, что в нём лежит. */
+  private settle(r: Row) {
+    const bag = r[5] ?? '';
+    if (r[0] === 'belt' || r[0] === 'fast') { const run = spread([r]).map(q => new Unit(q)), rows = bag.split('|').map(q => unroll(q, run.length * 2)); run.forEach((u, i) => { u.num = 0; const t = new Track(this, u); u.node = t; if (bag) t.cargo = [0, 1].flatMap(l => [rows[l]?.[i * 2] ?? 0, rows[l]?.[i * 2 + 1] ?? 0]); this.units.push(u); this.mark(u, true); }); return; }
+    const u = new Unit(r); u.node = this.mind(u);
+    if (u.node instanceof Track) { if (bag) { const n = u.id === 'bridge' ? u.num + 1 : 1, rows = bag.split('|').map(q => unroll(q, n * 2)), out: number[] = []; for (let h = 0; h < (u.id === 'cross' ? 2 : 1); h++) for (let i = 0; i < n; i++) for (let l = 0; l < 2; l++) out.push(rows[h * 2 + l]?.[i * 2] ?? 0, rows[h * 2 + l]?.[i * 2 + 1] ?? 0); u.node.cargo = out; } } else if (bag) u.node.load(bag);
+    this.units.push(u); this.mark(u, true);
   }
-
-  // ------------------------------------------------------------ сборка сети из того, что стоит на полу
-  at(x: number, y: number): Unit | undefined { return x < 0 || y < 0 || x >= this.W || y >= this.H ? undefined : this.grid.get(y * 64 + x); }
-  free(x: number, y: number, w: number, h: number, skip?: Unit) { if (x < 0 || y < 0 || x + w > this.W || y + h > this.H) return false; for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) { const u = this.at(i, j); if (u && u !== skip) return false; } return true; }
-  private load(rows: Row[]) { this.units = rows.map(r => new Unit(r)); this.build(); }
-  private front(u: Unit) { return this.at(u.x + DX[u.rot], u.y + DY[u.rot]); }
-  /** Кто может положить груз на ленту b, кроме того, на кого она смотрит. */
-  private feeders(b: Unit) {
-    const belts: Unit[] = []; let other = 0;
-    for (let d = 0; d < 4; d++) {
-      const q = d === b.rot ? undefined : this.at(b.x + DX[d], b.y + DY[d]);
-      if (!q) continue;
-      if (q.belt) { if (q.rot === back(d)) belts.push(q); } else if (q.id === 'bridge' ? q.rot === back(d) : !['in', 'ship', 'steam'].includes(q.id)) other++;
+  /** Клетки сети под предметом. У перекрёстка их две: поперёк и вдоль. */
+  private tiles(u: Unit): Tile[] {
+    const { x, y, rot } = u, base = { rot, of: u };
+    if (u.belt) return [{ ...base, x, y, slow: u.id === 'belt', kind: 'belt', part: 0 }];
+    if (u.id === 'router') return [{ ...base, x, y, slow: false, kind: 'router', part: 0 }];
+    if (u.id === 'cross') return [0, 1].map(p => ({ ...base, rot: crossed(rot, p), x, y, slow: false, kind: 'cross', part: p }));
+    return Array.from({ length: u.num + 1 }, (_, i) => ({ ...base, x: x + DX[rot] * i, y: y + DY[rot] * i, slow: false, kind: i ? i === u.num ? 'rise' : 'dark' : 'dive', part: i }));
+  }
+  /** Собрана ли сеть после последней правки. */
+  get settled() { return !this.stale; }
+  /** Собирает сеть лент заново, если что-то переставили. Груз остаётся на своих местах. */
+  fresh() {
+    if (!this.stale) return;
+    this.stale = false; this.turn++;
+    const old = this.net, tiles: Tile[] = [], was: [Track, number, number][] = [];
+    this.makers = []; this.others = []; this.ports = []; this.strict = [];
+    for (const u of this.units) {
+      const n = u.node; n.wish(); if (u.when) this.strict.push(u);
+      if (n instanceof Track) { const add = this.tiles(u); was.push([n, n.first, n.count]); n.first = tiles.length; n.count = add.length; for (const t of add) tiles.push(t); }
+      else if (n instanceof Maker) this.makers.push(n); else if (n instanceof Port) this.ports.push(n); else if (!(n instanceof In)) this.others.push(n);
     }
-    return { belts, other };
-  }
-  private link(x: number, y: number, dir: number, lines: Map<Unit, Line>): Link | null {
-    const u = this.at(x, y);
-    if (!u) return null;
-    if (u.belt) return u.rot === back(dir) ? null : { to: lines.get(u)!, dir };
-    return u.id === 'out' || u.id === 'bridge' && dir === back(u.rot) || !u.node ? null : { to: u.node, dir };
-  }
-  private build() {
-    const { units, t } = this, lines = new Map<Unit, Line>();
-    this.grid.clear(); this.heap = []; this.hungry.clear(); this.lines = []; this.turn++;
-    for (const u of units) for (let i = u.x; i < u.x + u.w; i++) for (let j = u.y; j < u.y + u.h; j++) this.grid.set(j * 64 + i, u);
-    // станки и всё, что не лента
-    for (const u of units) if (!u.belt) u.node = u.id === 'bridge' ? null : u.id === 'cross' ? new Cross(this, u) : u.kind.group === 'move' ? new Hub(this, u) : u.id === 'out' ? new Out(this, u) : u.id === 'in' ? new In(this, u) : u.id === 'ship' ? new Ship(this, u) : u.id === 'bunker' ? new Bunker(this, u) : u.id === 'steam' ? new Steam(this, u) : new Maker(this, u);
-    const over = new Map<Unit, Unit>();
-    for (const u of units) if (u.id === 'bridge') { for (let k = 1; k <= 4; k++) { const q = this.at(u.x + DX[u.rot] * k, u.y + DY[u.rot] * k); if (q?.id === 'bridge' && q.rot === u.rot) { over.set(u, q); break; } } const q = over.get(u); u.node = new Line(this, [u], PACE.bridge, q ? Math.abs(q.x - u.x) + Math.abs(q.y - u.y) : 1); this.lines.push(u.node as Line); }
-    // ленты: цепочка идёт до первого места, где в неё может въехать кто-то ещё
-    const belts = units.filter(u => u.belt), starts = new Set(belts.filter(b => { const f = this.feeders(b); return f.other > 0 || f.belts.length !== 1 || f.belts[0].id !== b.id; }));
-    const chain = (b: Unit) => { const cells = [b]; for (let q = this.front(b); q?.belt && !starts.has(q) && !cells.includes(q) && q.rot !== back(cells[cells.length - 1].rot); q = this.front(q)) cells.push(q); const l = new Line(this, cells, PACE[b.id]); for (const c of cells) { lines.set(c, l); c.node = l; } this.lines.push(l); };
-    for (const b of starts) chain(b);
-    for (const b of belts) if (!lines.has(b)) { starts.add(b); chain(b); }                  // лента замкнута в кольцо
-    // кто кому отдаёт
-    for (const u of units) {
-      const n = u.node;
-      if (n instanceof Hub || n instanceof Cross) n.outs = [0, 1, 2, 3].map(d => this.link(u.x + DX[d], u.y + DY[d], d, lines));
-      else if (n instanceof Giver) for (let d = 0; d < 4; d++) {
-        if (u.id === 'out' ? d !== u.rot : u.num && !(u.num >> d & 1)) continue;
-        for (let k = 0; k < (d & 1 ? u.w : u.h); k++) { const l = this.link(d & 1 ? u.x + k : d ? u.x - 1 : u.x + u.w, d & 1 ? d === 1 ? u.y + u.h : u.y - 1 : u.y + k, d, lines); if (l && !n.links.some(q => q.to === l.to)) n.links.push(l); }
-      }
-      else if (u.id === 'bridge') { const q = over.get(u); (n as Line).next = q ? { to: q.node!, dir: u.rot } : this.link(u.x + DX[u.rot], u.y + DY[u.rot], u.rot, lines); }
+    const net = this.net = new Net(tiles, (x, y) => { const n = this.at(x, y)?.node; return n && !(n instanceof Track) ? n : null; }, t => { const u = t.of as Unit; return { mode: u.num, only: IDS.get(u.set) ?? 0 }; });
+    const to = new Int32Array(old.n).fill(-1); for (const [n, first, count] of was) if (first >= 0) for (let i = 0; i < Math.min(count, n.count); i++) to[first + i] = n.first + i;
+    for (let q = 0; q < old.n; q++) for (let s = 0; s < 4; s++) {
+      const a = q * 4 + s, k = old.item[a]; if (!k) continue; let b = to[q] < 0 ? -1 : to[q] * 4 + s;
+      if (b >= 0 && net.skip[b]) b = old.item[a + 1] ? -1 : b + 1;                     // прямая стала поворотом: внутренний ряд короче
+      if (b < 0) { this.stow(k, 1); continue; }
+      const f = old.from[a]; net.item[b] = k; net.at[b] = old.at[a]; net.from[b] = f >= 0 && to[f >> 2] >= 0 ? to[f >> 2] * 4 + (f & 3) : -1;
     }
-    for (const l of new Set(lines.values())) { const e = l.cells[l.cells.length - 1]; l.next = this.link(e.x + DX[e.rot], e.y + DY[e.rot], e.rot, lines); }
-    // груз на прежних местах
-    for (const l of this.lines) {
-      const list: { item: string; p: number; dir: number }[] = [];
-      for (let i = l.cells.length - 1; i >= 0; i--) list.push(...l.cells[i].bag.split(' ').map(q => q.split(':')).filter(q => known(q[0])).map(([item, p, dir]) => ({ item, p: i + (+p || 0) / 100, dir: i || dir === undefined ? l.cells[i].rot : +dir & 3 })).sort((a, b) => b.p - a.p));
-      for (const item of l.fill(list, t)) this.put(item, 1);
-    }
-    for (const u of units) { const n = u.node; if (n instanceof Hub || n instanceof Cross || n instanceof Maker || n instanceof Out || n instanceof Bunker || n instanceof Steam) n.fill(u.bag, t); }
-    this.repower(t);
+    for (const [n] of was) if (n.cargo) { n.cargo.forEach((k, i) => { const s = n.first * 4 + i; if (!k || i >= n.count * 4) return; if (net.skip[s] || net.item[s]) this.stow(k, 1); else { net.item[s] = k; net.at[s] = this.tick; } }); n.cargo = null; }
+    const swept = new Map<string, number>(); for (let q = 0; q < net.n; q++) { const { of } = net.want[q]; for (let s = q * 4; s < q * 4 + 4; s++) if (net.item[s] && !of[net.item[s]]) { const key = KEYS[net.item[s]]; swept.set(key, (swept.get(key) ?? 0) + 1); this.stow(net.item[s], 1); net.item[s] = 0; } } if (swept.size) this.on({ t: 'swept', list: [...swept] });          // дальше этот груз никому не нужен: пусть лежит на складе, а не стоит поперёк ленты
+    for (const u of this.units) u.node.link(); for (const u of this.strict) u.met = this.holds(u);
+    const deals: [number, number][] = []; for (const u of this.units) for (const e of u.node.exits) if (e.tile >= 0) for (const k of u.node.deals()) if (e.want.of[k] || u.node instanceof Box) deals.push([e.tile, k]); net.blend(deals);
+    this.fleet.link(this.ports); this.power();
   }
-  /** Записывает груз обратно в станки: перед сохранением и перед перестройкой. */
-  private pack() {
-    const { t } = this;
-    for (const u of this.units) u.bag = u.node && !(u.node instanceof Line) ? u.node.bag(t) : '';
-    for (const l of this.lines) l.items.forEach((item, i) => {
-      const p = l.at(i, t), long = l.cells.length > 1, k = long ? Math.max(0, Math.min(l.cells.length - 1, Math.floor(p))) : 0, c = l.cells[k];
-      c.bag += `${c.bag && ' '}${item}:${Math.round((p - k) * 100)}${k || l.dirs[i] === c.rot ? '' : ':' + l.dirs[i]}`;
-    });
-  }
-  dump(): Plant { this.pack(); return { ...this.p, t: Math.round(this.t * 100) / 100, purse: Math.round(this.p.purse * 1000) / 1000, xp: Math.round(this.p.xp * 100) / 100, rows: this.units.map(u => u.row()), want: Object.fromEntries(Object.entries(this.p.want).filter(([k]) => this.demand('%' + k) < most(GOODS[k].hour) - .01).map(([k, [v, at]]) => [k, [Math.round(v * 100) / 100, Math.round(at)]])) as Plant['want'] }; }
 
   // ------------------------------------------------------------ стройка. Пустая строка - получилось, иначе причина отказа
-  static worth(u: { id: string; lvl: number }) { let n = 1; for (let i = 0; i < u.lvl; i++) n += UPGRADE[i]; return Math.round(MACHINES[u.id].cost * n); }
-  private get worth() { return this.units.reduce((n, u) => n + Works.worth(u), 0); }
-  private edit(fn: () => void, keep = true) { this.pack(); if (keep) { this.past.push({ rows: this.units.map(u => u.row()), worth: this.worth }); if (this.past.length > 40) this.past.shift(); } fn(); this.build(); }
-  /** Несколько правок подряд, например протянутая лента, отменяются разом. */
-  private group = 0;
-  batch(on: boolean) { if (on && !this.group) { this.pack(); this.past.push({ rows: this.units.map(u => u.row()), worth: this.worth }); if (this.past.length > 40) this.past.shift(); } this.group = on ? 1 : 0; if (!on) { const a = this.past.at(-1); if (a && a.rows.length === this.units.length && JSON.stringify(a.rows.map(bare)) === JSON.stringify(this.units.map(u => bare(u.row())))) this.past.pop(); } }
-  /** Можно ли поставить поверх: транспорт меняется на другой транспорт без сноса. */
-  covers(id: string, x: number, y: number) { const u = this.at(x, y); return !!u && MACHINES[id].group === 'move' && u.kind.group === 'move'; }
+  private past: Step[] = []; private next: Step[] = []; private step_: Step | null = null; private group = 0;
+  /** Одно действие игрока: отменяется разом. */
+  private act(fn: () => void) {
+    const own = !this.step_; if (own) this.step_ = { gold: 0, ops: [] };
+    fn(); this.stale = true; this.turn++;
+    if (own && !this.group) this.close();
+  }
+  private close() { const s = this.step_; this.step_ = null; if (s?.ops.length) { this.past.push(s); if (this.past.length > 100) this.past.shift(); this.next = []; } }
+  /** Несколько правок подряд, например протянутый снос, отменяются разом. */
+  batch(on: boolean) { if (on === !!this.group) return; this.group = +on; if (on) this.step_ = { gold: 0, ops: [] }; else this.close(); }
+  private pay(gold: number) { this.s.gold -= gold; this.step_!.gold += gold; }
+  /** Подарок вернулся в палитру или его достали оттуда. */
+  private gift(id: string, n: number) { const q = (this.p.gifts[id] ?? 0) + n; if (q > 0) this.p.gifts[id] = q; else delete this.p.gifts[id]; }
+  private add(u: Unit) { u.gone = false; if (u.gift) this.gift(u.id, -1); this.units.push(u); this.mark(u, true); this.step_!.ops.push({ k: 'put', u }); }
+  private drop(u: Unit) { for (const [k, n] of u.node.spill()) this.stow(k, n); const i = this.units.indexOf(u); if (i >= 0) this.units.splice(i, 1); this.mark(u, false); if (u.node instanceof Track) u.node.first = -1; u.gone = true; if (u.gift) this.gift(u.id, 1); this.step_!.ops.push({ k: 'cut', u }); }
+  private dress(u: Unit, l: Look) {
+    const a = look(u), set = u.set !== (l.opts.s ?? '') || (u.bot === 3) !== (l.opts.b === 3); if (set || a.id !== l.id && !(u.track && kin(a.id) === kin(l.id))) for (const [k, n] of u.node.spill()) this.stow(k, n);          // ленту ускорили: груз едет дальше
+    u.id = l.id; u.x = l.x; u.y = l.y; u.rot = l.rot; u.tune(l.opts);
+    if (a.opts.g && (!l.opts.g || a.id !== l.id)) this.gift(a.id, 1); if (l.opts.g && (!a.opts.g || a.id !== l.id)) this.gift(l.id, -1);
+    if (a.id !== l.id && (u.maker || kin(a.id) !== kin(l.id))) u.node = this.mind(u); else if (set && u.node instanceof Maker) u.node.adopt(JOBS[u.set] ?? null);
+    u.node.wish();
+  }
+  private set(u: Unit, l: Look) { const a = look(u); this.mark(u, false); this.dress(u, l); this.mark(u, true); this.step_!.ops.push({ k: 'set', u, a, b: look(u) }); }
+
+  /** Сколько вернётся за предмет: цена и все улучшения, а у подарка только улучшения. */
+  static worth(u: { id: string; lvl: number; gift?: boolean }) { let n = u.gift ? 0 : 1; for (let i = 0; i < u.lvl; i++) n += UPGRADE[i]; return Math.round(MACHINES[u.id].cost * n); }
+  /** Предмет, на место которого встанет новый: лента или развилка вместо ленты, станок вместо станка. */
+  under(id: string, x: number, y: number): Unit | undefined { const u = this.at(x, y); return u && kin(u.id) === kin(id) && u.x === x && u.y === y && id !== 'bridge' ? u : undefined; }
+  /** Большой предмет можно поставить прямо на ленту: клетки под ним уберутся, и он сам встанет в линию. Дронопорту ленты ни к чему, он бы их только порвал. */
+  below(id: string, x: number, y: number, rot: number): Unit[] { return MACHINES[id].size[0] < 2 || id === 'port' ? [] : cells(id, x, y, rot).map(([a, b]) => this.at(a, b)).filter((u): u is Unit => !!u && u.track && u.id !== 'bridge'); }
+  /** Свободны ли клетки под предмет. */
+  vacant(id: string, x: number, y: number, rot: number, num = 0, skip?: (u: Unit) => boolean): boolean { for (const [a, b] of cells(id, x, y, rot, num)) { if (a < 0 || b < 0 || a >= this.W || b >= this.H) return false; const u = this.at(a, b); if (u && !skip?.(u)) return false; } return true; }
   /** Почему это нельзя поставить сюда. */
-  cannot(id: string, x: number, y: number): string {
-    const m = MACHINES[id], old = this.covers(id, x, y) ? this.at(x, y) : undefined;
-    if (m.lvl > this.p.lvl) return `Откроется на ${m.lvl} уровне завода`;
-    if (!this.free(x, y, m.size[0], m.size[1], old)) return 'Сюда не поставить';
-    return this.s.gold + (old ? Works.worth(old) : 0) < m.cost ? 'Не хватает монет' : '';
+  cannot(id: string, x: number, y: number, rot = 0, num = 0): string {
+    const m = MACHINES[id], old = this.under(id, x, y);
+    if (m.lvl > this.p.lvl) return `${m.name}: откроется на ${m.lvl} уровне завода`;
+    if (this.units.length >= CROWD) return 'Завод заполнен, больше не поместится';
+    const low = this.below(id, x, y, rot); if (!this.vacant(id, x, y, rot, num, u => u === old || low.includes(u))) return 'Сюда не поставить';
+    return old?.id === id || this.p.gifts[id] > 0 || this.s.gold + (old ? Works.worth(old) : 0) + low.reduce((n, u) => n + Works.worth(u), 0) >= m.cost ? '' : 'Не хватает монет';
   }
-  place(id: string, x: number, y: number, rot: number, set = '', num = 0): string {
-    const no = this.cannot(id, x, y), old = this.at(x, y);
-    if (no) return no;
-    if (old && old.id === id && old.rot === rot && old.set === set) return '';
-    this.edit(() => {
-      if (old) { this.s.gold += Works.worth(old); this.units.splice(this.units.indexOf(old), 1); }
-      this.s.gold -= MACHINES[id].cost;
-      const u = new Unit([id, x, y, rot, set, 0, old && old.belt && (id === 'belt' || id === 'fast') ? old.bag : '', 0, num]);
-      if (old && !u.bag) this.spill(old);
-      this.units.push(u);
-    }, !this.group);
+  /** Ставит предмет. Поверх такого же только поворачивает или заменяет, а груз остаётся. */
+  place(id: string, x: number, y: number, rot: number, opts: Opts = {}): string {
+    const no = this.cannot(id, x, y, rot, opts.n), old = this.under(id, x, y); if (no) return no; if (id === 'cross' && old?.belt) rot = old.rot & 1 ? crossing(crossed(rot, 0), old.rot) : crossing(old.rot, crossed(rot, 1));          // прежняя лента едет, как ехала
+    if (old && old.id === id && old.rot === rot && alike(old.opts(), opts)) return '';
+    this.act(() => {
+      if (old) { const same = old.id === id, gift = !same && this.p.gifts[id] > 0; if (!same) this.pay((gift ? 0 : MACHINES[id].cost) - Works.worth(old)); this.set(old, { id, x, y, rot, opts: same ? { ...old.opts(), ...opts, l: old.lvl, g: +old.gift } : { ...(kin(id) === 'make' || old.track ? {} : old.opts()), ...opts, l: 0, g: +gift } }); return; }
+      for (const u of this.below(id, x, y, rot)) { this.pay(-Works.worth(u)); this.drop(u); }
+      const gift = this.p.gifts[id] > 0; if (!gift) this.pay(MACHINES[id].cost); const u = new Unit([id, x, y, rot, { ...opts, l: 0, g: +gift }]); u.node = this.mind(u); this.add(u);
+    });
     return '';
   }
-  /** Груз из снесённого станка уходит на склад. */
-  private spill(u: Unit) {
-    if (u.belt || u.id === 'bridge' || u.id === 'cross' || u.kind.group === 'move') { for (const q of u.bag.split(' ')) { const [k] = q.split(':'); if (known(k)) this.put(k, 1); } } else if (u.id === 'out') { const [a, b] = u.bag.split('|'), n = (+a || 0) + (+b > 0 ? BATCH : 0); if (n > 0 && known(u.set)) this.put(u.set, n); }          // то, что ещё в пути, уже оплачено: грузовик довезёт до склада
-    else { const part = u.bag.split('|'); for (const q of part) for (const [k, n] of parse(q)) this.put(k, n); if (u.make && +part[2] > 0) for (const [k, n] of Object.entries(u.make.need)) this.put(k, n); }          // и то, что станок уже начал
-    u.bag = '';
+  /** Сколько стоит построить всё из списка: замена на месте стоит только разницу. cut - что перед этим разберут, монеты за него вернутся. skip - эти предметы уедут, их место пустое. */
+  bill(rows: Row[], cut: Unit[] = [], skip?: Set<Unit>) {
+    let n = 0; const left = { ...this.p.gifts }, off = new Set(cut), laid = new Map<number, { id: string; cost: number; gift: boolean }>(); for (const u of cut) { n -= Works.worth(u); if (u.gift) left[u.id] = (left[u.id] ?? 0) + 1; }
+    for (const r of rows) {
+      const k = r[2] * 4096 + r[1], had = laid.get(k), u = had ? undefined : this.under(r[0], r[1], r[2]), old = had ?? (u && !off.has(u) && !skip?.has(u) ? { id: u.id, cost: Works.worth(u), gift: u.gift } : undefined); if (old?.id === r[0]) continue;
+      if (old) { n -= old.cost; if (old.gift) left[old.id] = (left[old.id] ?? 0) + 1; } const gift = left[r[0]] > 0, cost = gift ? 0 : MACHINES[r[0]].cost; if (gift) left[r[0]]--; n += cost; laid.set(k, { id: r[0], cost, gift });
+    }
+    return n;
   }
-  remove(list: Unit[]): number { const all = list.filter(u => this.units.includes(u)), gold = all.reduce((n, u) => n + Works.worth(u), 0); if (all.length) this.edit(() => { for (const u of all) { this.spill(u); this.units.splice(this.units.indexOf(u), 1); } this.s.gold += gold; }, !this.group); return gold; }
-  move(u: Unit, x: number, y: number, rot = u.rot): string { if (!this.free(x, y, u.w, u.h, u)) return 'Сюда не поставить'; this.edit(() => { u.x = x; u.y = y; u.rot = rot; }); return ''; }
-  turnTo(u: Unit, rot: number) { if (u.rot !== rot) this.edit(() => { u.rot = rot; }, !this.group); }
-  /** Настройка станка. Сменили рецепт - прежнее сырьё возвращается на склад. */
-  tune(u: Unit, v: { set?: string; num?: number; off?: boolean }) { this.edit(() => { if (v.set !== undefined && v.set !== u.set) { this.spill(u); u.set = v.set; } if (v.num !== undefined) u.num = v.num; if (v.off !== undefined) u.off = v.off; }); }
-  /** Убирает груз с ленты или из станка на склад. */
-  empty(u: Unit) { const l = u.node; this.edit(() => { for (const c of l instanceof Line ? l.cells : [u]) this.spill(c); }, false); }
-  upCost(u: Unit) { return u.lvl < 3 && (u.kind.group === 'make' || u.kind.group === 'power' || u.id === 'out') ? Math.round(u.kind.cost * UPGRADE[u.lvl]) : 0; }
-  upgrade(u: Unit): string { const c = this.upCost(u); if (!c) return 'Быстрее уже некуда'; if (this.s.gold < c) return 'Не хватает монет'; this.edit(() => { this.s.gold -= c; u.lvl++; }); return ''; }
+  /** Почему нельзя построить список целиком. */
+  fails(rows: Row[]): string {
+    const late = rows.reduce((q, r) => Math.max(q, MACHINES[r[0]].lvl, r[4] && MAKES[r[4].s ?? '']?.lvl || 1), 1); if (late > this.p.lvl) return `Откроется на ${late} уровне завода`;
+    if (this.units.length + rows.length > CROWD) return 'Завод заполнен, больше не поместится';
+    const taken = new Set<number>(); for (const r of rows) for (const [x, y] of cells(r[0], r[1], r[2], r[3] ?? 0, r[4] ? r[4].n : 0)) { const i = y * 4096 + x; if (taken.has(i)) return 'Здесь не хватает места'; taken.add(i); }
+    for (const r of rows) { const old = this.under(r[0], r[1], r[2]), low = rows.length > 1 ? [] : this.below(r[0], r[1], r[2], r[3] ?? 0); if (!this.vacant(r[0], r[1], r[2], r[3] ?? 0, r[4] ? r[4].n : 0, u => u === old || low.includes(u))) return 'Здесь не хватает места'; }
+    return this.s.gold < this.bill(rows) ? 'Не хватает монет' : '';
+  }
+  build(rows: Row[]): string { const no = this.fails(rows); if (no) return no; this.act(() => { const loan = 1e9; this.s.gold += loan; for (const r of rows) this.place(r[0], r[1], r[2], r[3] ?? 0, r[4] ? { ...r[4] } : {}); this.s.gold -= loan; }); return ''; }          // цену всего списка уже проверили: по одному монет могло бы не хватить, пока не вернулись за то, что убирается
+  /** Разбирает: монеты возвращаются полностью, груз уходит на склад. */
+  remove(units: Unit[]): number { const all = units.filter(u => this.units.includes(u)), gold = all.reduce((n, u) => n + Works.worth(u), 0); if (all.length) this.act(() => { for (const u of all) this.drop(u); this.pay(-gold); }); return gold; }
+  /** Можно ли сдвинуть всё вместе. spin - на сколько четвертей повернуть вокруг середины. */
+  shifted(units: Unit[], dx: number, dy: number, spin = 0): Look[] {
+    const x0 = Math.min(...units.map(u => u.x)), y0 = Math.min(...units.map(u => u.y)), w = Math.max(...units.map(u => u.x + u.w)) - x0, h = Math.max(...units.map(u => u.y + u.h)) - y0;
+    let rows: Row[] = units.map(u => [u.id, u.x - x0, u.y - y0, u.rot, u.opts()]), a = w, b = h; for (let i = 0; i < (spin & 3); i++) { rows = turnRows(rows, a, b); [a, b] = [b, a]; }
+    const sx = x0 + dx + Math.floor((w - a) / 2), sy = y0 + dy + Math.floor((h - b) / 2);
+    return rows.map(r => ({ id: r[0], x: r[1] + sx, y: r[2] + sy, rot: r[3] ?? 0, opts: r[4] || {} }));
+  }
+  /** skip - эти предметы к тому времени уберутся. */
+  canShift(units: Unit[], to: Look[], skip?: (u: Unit) => boolean): boolean { const own = new Set(units); return to.every(l => this.vacant(l.id, l.x, l.y, l.rot, l.opts.n, u => own.has(u) || !!skip?.(u))); }
+  /** Переносит предметы вместе с настройками и грузом. */
+  shift(units: Unit[], dx: number, dy: number, spin = 0, some = false): string {
+    let to = this.shifted(units, dx, dy, spin); if (some || units.some(u => u.gone)) { to = to.filter((_, i) => !units[i].gone); units = units.filter(u => !u.gone); if (!units.length) return ''; } if (!this.canShift(units, to)) return 'Сюда не поставить';
+    if (!dx && !dy && !(spin & 3)) return '';
+    this.act(() => { for (const u of units) this.mark(u, false); units.forEach((u, i) => { const a = look(u); this.dress(u, to[i]); this.step_!.ops.push({ k: 'set', u, a, b: look(u) }); }); for (const u of units) this.mark(u, true); });
+    return '';
+  }
+  turnTo(u: Unit, rot: number): string { if (u.rot === rot) return ''; if (!this.vacant(u.id, u.x, u.y, rot, u.num, q => q === u)) return 'Не повернуть: рядом занято'; this.act(() => this.set(u, { ...look(u), rot })); return ''; }
+  /** Разворачивает ленту целиком: каждая клетка смотрит туда, откуда к ней раньше приезжало, поэтому и повороты остаются связаны. */
+  flip(line: Unit[]) {
+    const own = new Set(line), to = line.map(u => { let from = -1; for (let d = 0; d < 4; d++) { const v = this.at(u.x - DX[d], u.y - DY[d]); if (v?.belt && own.has(v) && v.rot === d && d !== ((u.rot + 2) & 3) && (from < 0 || d === u.rot)) from = d; } return ((from < 0 ? u.rot : from) + 2) & 3; });
+    this.act(() => line.forEach((u, i) => this.set(u, { ...look(u), rot: to[i] })));
+  }
+  /** Настройки. Сменили рецепт или товар - прежний груз уходит на склад. */
+  tune(units: Unit | Unit[], o: Partial<Opts>) { const all = (Array.isArray(units) ? units : [units]).filter(u => !alike(u.opts(), o as Opts)); if (all.length) this.act(() => { for (const u of all) { const l = look(u); this.set(u, { ...l, opts: { ...l.opts, ...o } }); } }); }
+  upCost(u: Unit) { return u.lvl < 3 && (u.maker || u.kind.group === 'power' || u.id === 'out' || u.id === 'port') ? Math.round(u.kind.cost * UPGRADE[u.lvl]) : 0; }
+  upgrade(units: Unit[]): string { const all = units.filter(u => this.upCost(u)), gold = all.reduce((n, u) => n + this.upCost(u), 0); if (!all.length) return 'Быстрее уже некуда'; if (this.s.gold < gold) return 'Не хватает монет'; this.act(() => { for (const u of all) { const l = look(u); this.set(u, { ...l, opts: { ...l.opts, l: u.lvl + 1 } }); } this.pay(gold); }); return ''; }
+  /** Забирает всё, что внутри, на склад. */
+  empty(units: Unit[]) { this.fresh(); for (const u of units) for (const [k, n] of u.node.spill()) this.stow(k, n); if (units.some(u => u.track)) this.stale = true; }          // лента пересчитает, сколько чего ещё в дороге
+  /** Кладёт в станок сырьё со склада, на одну-две партии. Возвращает, чего не хватило. */
+  feed(u: Unit): string[] {
+    const n = u.node; if (!(n instanceof Maker) || !n.job || n.planned) return [];
+    return n.job.need.filter(([k, q], i) => { const lack = n.cap(i) - n.have[i]; if (lack > 0) n.have[i] += this.draw(k, lack); return n.have[i] < q; }).map(q => KEYS[q[0]]);
+  }
+
+  // ------------------------------------------------------------ отмена и возврат
   get canUndo() { return this.past.length > 0; }
-  undo(): string {
-    const a = this.past.at(-1);
-    if (!a) return 'Отменять нечего';
-    const pay = a.worth - this.worth;
-    if (pay > this.s.gold) return 'Не хватает монет, чтобы вернуть как было';
-    this.past.pop(); this.pack();
-    const now = new Map(this.units.map(u => [`${u.id},${u.x},${u.y},${u.set}`, u]));
-    const rows = a.rows.map(r => { const k = `${r[0]},${r[1]},${r[2]},${r[4] ?? ''}`, u = now.get(k); now.delete(k); const q = new Unit(r); q.bag = u ? u.bag : ''; return q.row(); });      // груз берём нынешний: проданное второй раз не вернётся
-    for (const u of now.values()) this.spill(u);
-    this.s.gold -= pay; this.load(rows);
-    return '';
+  get canRedo() { return this.next.length > 0; }
+  private play(s: Step, back: boolean) {
+    this.fresh(); const ops = back ? s.ops.slice().reverse() : s.ops, moved = ops.filter(o => o.k === 'set');
+    for (const o of moved) this.mark(o.u, false);
+    for (const o of ops) {
+      if (o.k === 'set') { this.mark(o.u, false); this.dress(o.u, back ? o.a : o.b); continue; }
+      if ((o.k === 'put') === back) { for (const [k, n] of o.u.node.spill()) this.stow(k, n); const i = this.units.indexOf(o.u); if (i >= 0) this.units.splice(i, 1); this.mark(o.u, false); if (o.u.node instanceof Track) o.u.node.first = -1; o.u.gone = true; if (o.u.gift) this.gift(o.u.id, 1); } else { o.u.gone = false; if (o.u.gift) this.gift(o.u.id, -1); this.units.push(o.u); this.mark(o.u, true); }
+    }
+    for (const o of moved) if (this.units.includes(o.u)) this.mark(o.u, true);
+    this.s.gold += back ? s.gold : -s.gold; this.stale = true; this.turn++;
   }
-  expand(): string { const h = HALLS[this.p.hall + 1]; if (!h) return 'Больше некуда'; if (this.p.lvl < h[3]) return `Нужен ${h[3]} уровень завода`; if (this.s.gold < h[2]) return 'Не хватает монет'; this.s.gold -= h[2]; this.edit(() => { this.p.hall++; }, false); return ''; }
+  /** Бросает начатое: всё возвращается, как было, и среди отменяемых действий следа не остаётся. */
+  abandon() { const s = this.step_; this.step_ = null; this.group = 0; if (s?.ops.length) this.play(s, true); }
+  /** Отменяют, пока кнопка мыши ещё нажата: сначала закрываем начатое, а то половина его осталась бы без записи. */
+  private settleGroup() { if (this.group) this.batch(false); }
+  undo(): string { this.settleGroup(); const s = this.past.at(-1); if (!s) return 'Отменять нечего'; if (this.s.gold + s.gold < 0) return `Не хватает монет, чтобы вернуть как было: нужно ещё ${-this.s.gold - s.gold}`; this.past.pop(); this.play(s, true); this.next.push(s); return ''; }
+  redo(): string { this.settleGroup(); const s = this.next.at(-1); if (!s) return 'Возвращать нечего'; if (this.s.gold - s.gold < 0) return 'Не хватает монет'; this.next.pop(); this.play(s, false); this.past.push(s); return ''; }
+  expand(): string {
+    const h = HALLS[this.p.hall + 1]; if (!h) return 'Больше некуда'; if (this.p.lvl < h[3]) return `Нужен ${h[3]} уровень завода`; if (this.s.gold < h[2]) return 'Не хватает монет';
+    this.s.gold -= h[2]; this.p.hall++; this.grid = new Array(this.W * this.H); for (const u of this.units) this.mark(u, true); this.stale = true; this.turn++; return '';
+  }
 
   // ------------------------------------------------------------ чертежи
-  /** Кусок цеха между двумя углами. */
-  plan(x0: number, y0: number, x1: number, y1: number): Plan | null {
-    const list = this.units.filter(u => u.x >= Math.min(x0, x1) && u.y >= Math.min(y0, y1) && u.x + u.w - 1 <= Math.max(x0, x1) && u.y + u.h - 1 <= Math.max(y0, y1));
-    if (!list.length) return null;
-    const x = Math.min(...list.map(u => u.x)), y = Math.min(...list.map(u => u.y));
-    return { name: '', w: Math.max(...list.map(u => u.x + u.w)) - x, h: Math.max(...list.map(u => u.y + u.h)) - y, rows: list.map(u => bare([u.id, u.x - x, u.y - y, u.rot, u.set, 0, '', +u.off, u.num])) };
+  /** Всё, что целиком внутри рамки. */
+  inside(x0: number, y0: number, x1: number, y1: number): Unit[] { const [a, b] = x0 < x1 ? [x0, x1] : [x1, x0], [c, d] = y0 < y1 ? [y0, y1] : [y1, y0]; return this.units.filter(u => cells(u.id, u.x, u.y, u.rot, u.num).every(([x, y]) => x >= a && x <= b && y >= c && y <= d)); }
+  /** Чертёж из предметов: без улучшений и груза, иначе копия стоила бы дешевле, чем за неё вернут. */
+  plan(units: Unit[], name = ''): Plan | null {
+    if (!units.length) return null; const all = units.flatMap(u => cells(u.id, u.x, u.y, u.rot, u.num)), x = Math.min(...all.map(q => q[0])), y = Math.min(...all.map(q => q[1]));
+    return { name, w: Math.max(...all.map(q => q[0])) - x + 1, h: Math.max(...all.map(q => q[1])) - y + 1, rows: units.map(u => { const o = u.opts(); delete o.l; delete o.g; return new Unit([u.id, u.x - x, u.y - y, u.rot, o]).row(); }) };
   }
-  static planCost(p: Plan) { return p.rows.reduce((n, r) => n + MACHINES[r[0]].cost, 0); }
-  /** Поворачивает чертёж на четверть. */
-  static spin(p: Plan): Plan { return { ...p, w: p.h, h: p.w, rows: p.rows.map(r => { const u = new Unit(r), x = p.h - u.y - u.h, sides = u.kind.group === 'make' || u.id === 'bunker'; return bare([u.id, x, u.x, (u.rot + 1) & 3, u.set, 0, '', +u.off, sides ? (u.num << 1 | u.num >> 3) & 15 : u.num]); }) }; }
-  planFails(p: Plan, x: number, y: number): string {
-    const late = Math.max(...p.rows.map(r => MACHINES[r[0]].lvl), ...p.rows.map(r => MAKES[r[4] ?? '']?.lvl ?? 1));
-    if (late > this.p.lvl) return `Откроется на ${late} уровне завода`;
-    if (p.rows.some(r => !this.free(x + r[1], y + r[2], ...MACHINES[r[0]].size))) return 'Здесь не хватает места';
-    return this.s.gold < Works.planCost(p) ? 'Не хватает монет' : '';
-  }
-  stamp(p: Plan, x: number, y: number): string { const no = this.planFails(p, x, y); if (no) return no; this.edit(() => { this.s.gold -= Works.planCost(p); for (const r of p.rows) { const u = new Unit(r); u.x += x; u.y += y; this.units.push(u); } }); return ''; }
+  static planCost(p: Plan) { return spread(p.rows).reduce((n, r) => n + MACHINES[r[0]].cost, 0); }
+  static spin(p: Plan): Plan { return { ...p, w: p.h, h: p.w, rows: turnRows(spread(p.rows), p.w, p.h) }; }
+  static laid(p: Plan, x: number, y: number): Row[] { return spread(p.rows).map(r => [r[0], r[1] + x, r[2] + y, r[3] ?? 0, r[4] || 0]); }
 
-  // ------------------------------------------------------------ как дела
-  state(u: Unit): State {
-    const n = u.node, { t } = this;
-    if (n instanceof Line) return !n.items.length ? 'idle' : !n.next && n.held ? 'end' : n.held && t - n.held > 3 ? 'full' : 'work';
-    if (u.off) return 'off';
-    if (n instanceof Maker) return !u.make ? 'set' : n.end < Infinity ? this.ratio < .999 ? 'slow' : 'work' : n.full ? 'full' : 'need';
-    if (n instanceof Out) return !u.set ? 'set' : n.poor && !n.have ? 'money' : n.have ? 'work' : n.coming ? 'work' : 'need';
-    if (n instanceof Steam) return n.burning(t) ? 'work' : 'need';
-    if (n instanceof Bunker) return n.total >= BUNKER ? 'full' : n.total ? 'work' : 'idle';
-    return 'work';
+  // ------------------------------------------------------------ сохранение
+  private rows(): Row[] {
+    this.fresh(); const out: Row[] = [], seen = new Set<Unit>(), { net } = this, lane = (first: number, count: number, l: number) => { const a: number[] = []; for (let i = 0; i < count; i++) a.push(net.item[slot(first + i, l, 0)], net.item[slot(first + i, l, 1)]); return a; }, join = (a: number[][]) => { const s = a.map(squeeze); while (s.length && !s[s.length - 1]) s.pop(); return s.join('|'); };
+    for (const u of this.units) {
+      if (!(u.node instanceof Track)) { out.push(u.row(u.node.bag())); continue; }
+      if (seen.has(u)) continue; const { first, count } = u.node;
+      if (!u.belt) { out.push(u.row(u.id === 'cross' ? join([lane(first, 1, 0), lane(first, 1, 1), lane(first + 1, 1, 0), lane(first + 1, 1, 1)]) : join([lane(first, count, 0), lane(first, count, 1)]))); continue; }
+      const mate = (q: Unit, s: number) => { const v = this.at(q.x + DX[q.rot] * s, q.y + DY[q.rot] * s); return v && v.id === u.id && v.rot === u.rot && v.gift === u.gift && !seen.has(v) ? v : null; };
+      let a = u; for (let q = mate(a, -1), n = 0; q && q !== u && n < 399; q = mate(a, -1), n++) a = q;
+      const run = [a]; seen.add(a); for (let q = mate(a, 1); q && run.length < 400; q = mate(q, 1)) { run.push(q); seen.add(q); }
+      const bag = join([0, 1].map(l => run.flatMap(q => lane((q.node as Track).first, 1, l)))), o: Opts = { ...(run.length > 1 ? { n: run.length } : {}), ...(u.gift ? { g: 1 } : {}) }, some = Object.keys(o).length > 0, r: Row = [u.id, a.x, a.y]; if (u.rot || some || bag) r.push(u.rot); if (some || bag) r.push(some ? o : 0); if (bag) r.push(bag); out.push(r);
+    }
+    return out;
   }
+  /** Груз на дронах в сохранении лежит на полке: сырьё в raw, а готовое в air, откуда вернётся на склад при загрузке. */
+  dump(): Plant { this.fresh(); const r2 = (v: number) => Math.round(v * 100) / 100, p = this.p, raw = { ...p.raw }, air: Record<string, number> = {}; for (const [k, n] of this.fleet.cargo()) { const key = KEYS[k], to = RAW[k] ? raw : air; to[key] = (to[key] ?? 0) + n; } return { ...p, raw, ...(Object.keys(air).length ? { air } : {}), t: r2(this.t), owe: r2(p.owe), purse: Math.round(p.purse * 1000) / 1000, xp: r2(p.xp), rows: this.rows(), glut: Object.fromEntries(Object.entries(p.glut).filter(([k]) => this.glut(IDS.get('%' + k)!) > .5).map(([k, [v, at]]) => [k, [r2(v), Math.round(at)]])) as Plant['glut'] }; }
 
-  // ------------------------------------------------------------ заказы: берут больше обычного, но со склада и разом
-  newDeal(): Deal {
-    const all = Object.values(GOODS).filter(g => g.gain && g.lvl <= this.p.lvl && !['base', 'supply', 'pack'].includes(g.cat)), top = all.filter(g => g.lvl >= this.p.lvl - 1), from = this.rnd() < .7 && top.length ? top : all;
-    const g = from[Math.floor(this.rnd() * from.length)], n = Math.max(4, Math.min(60, Math.round((160 + 140 * this.p.lvl) * (.7 + this.rnd() * .6) / (g.cost + g.gain))));
-    return { who: D.NEIGHBOURS[Math.floor(this.rnd() * D.NEIGHBOURS.length)], item: '%' + g.id, n, gold: Math.ceil(n * (g.cost + g.gain * 2) * 1.1), xp: 4 + g.lvl * 6 };
+  // ------------------------------------------------------------ заказы соседей: берут больше обычного, но со склада и разом. Просят только то, что ферма уже может вырастить
+  private some(top: boolean): Good { const farm = Math.max(5, this.s.level ?? 1), all = Object.values(GOODS).filter(g => g.gain && g.lvl <= this.p.lvl && farmLevel('%' + g.id) <= farm && !['base', 'supply', 'pack'].includes(g.cat)), best = all.filter(g => g.lvl >= this.p.lvl - 1), from = top && best.length ? best : all; return from[Math.floor(this.rnd() * from.length)]; }
+  private who() { return D.NEIGHBOURS[Math.floor(this.rnd() * D.NEIGHBOURS.length)]; }
+  newDeal(at = 0): Deal {
+    const g = this.some(this.rnd() < .7), n = Math.max(4, Math.min(60, Math.round((55 + 48 * this.p.lvl) * (.7 + this.rnd() * .6) / (g.cost + g.gain))));
+    return { who: this.who(), item: '%' + g.id, n, gold: Math.ceil(n * (g.cost + g.gain * 2) * 1.1), xp: 4 + g.lvl * 6, ...(at ? { at } : {}) };
   }
-  deliver(i: number): Deal | null { const d = this.p.deals[i]; if (!d || this.stock(d.item) < d.n) return null; this.s.items[d.item] -= d.n; this.p.deals[i] = this.newDeal(); this.income.add(this.t, d.gold); return d; }
+  /** Большой заказ: столько, сколько два станка делают минут за восемь. Ради него и стоит строить большой завод. */
+  bigDeal(at = 0): Deal {
+    const g = this.some(true), m = WAYS.get(IDS.get('%' + g.id)!)![0].make, price = g.cost + g.gain, n = Math.max(30, Math.round(Math.min(m.gives['%' + g.id] / m.sec * 960, 2500 * this.p.lvl / price) / 10) * 10);
+    return { who: this.who(), item: '%' + g.id, n, gold: Math.ceil(n * price), xp: 30 + g.lvl * 12, big: 1, ...(at ? { at } : {}) };
+  }
+  /** Сколько штук этого товара отложено для соседей, которым игрок пообещал сделать: продажа их не трогает. */
+  promised(k: number) { let n = 0; for (const d of this.p.deals) if (d.own && d.item === KEYS[k] && !this.wait(d)) n += d.n; return n; }
+  /** Сделать для заказа то, чего не хватает, и отложить для него. */
+  serve(i: number): boolean { const d = this.p.deals[i], lack = d ? d.n - this.stock(d.item) : 0; if (!d || lack > 0 && !this.ask(d.item, lack)) return false; d.own = 1; return true; }
+  /** Через сколько секунд заказ появится. */
+  wait(d: Deal) { return Math.max(0, (d.at ?? 0) - this.t); }
+  deliver(i: number): Deal | null {
+    const d = this.p.deals[i]; if (!d || this.wait(d) > 0 || this.stock(d.item) < d.n) return null;
+    if (d.big) this.p.bigs = (this.p.bigs ?? 0) + 1; this.pull(IDS.get(d.item)!, d.n); this.p.deals[i] = d.big ? this.bigDeal(this.t + REST[2]) : this.newDeal(this.t + REST[0]); this.income.add(this.t, d.gold); this.spent.add(this.t, this.cost(IDS.get(d.item)!) * d.n); return d;
+  }
+  refuse(i: number) { const d = this.p.deals[i], { goals } = this.p, g = d?.own ? goals.find(q => q.item === d.item && q.once !== undefined) : undefined; if (d && !this.wait(d) && g) { const q = Math.min(g.once!, Math.max(0, d.n - this.stock(d.item))); g.once! -= q; g.n -= q; if (g.once! <= 0) goals.splice(goals.indexOf(g), 1); } if (d && !this.wait(d)) this.p.deals[i] = d.big ? this.bigDeal(this.t + REST[2] / 4) : this.newDeal(this.t + REST[1]); }
+
+  /** Игрока не было sec секунд: завод проживёт их сам, понемногу. */
+  away(sec: number) { this.p.owe = Math.min(SHIFT, this.p.owe + sec); }
+  /** Часы завода ушли вперёд, а на полу всё по-прежнему. */
+  leap(sec: number) { this.t0 += sec; }
 }
-/** Что держит развилка или перекрёсток. */
-export const holds = (u: Unit): string => u.node instanceof Hub ? u.node.item : u.node instanceof Cross ? u.node.slot.find(Boolean) ?? '' : '';
-/** Сколько штук накапливается спроса, если товар давно не продавали. */
-export const most = (hour: number) => Math.max(10, Math.min(90, hour * 2));
-/** Та же строка без груза. */
-const bare = (r: Row): Row => { const u = new Unit(r); u.bag = ''; return u.row(); };
-
-// ------------------------------------------------------------ готовые линии: их можно поставить целиком и переделать под себя
-const run = (x: number, y: number, rot: number, n: number): Row[] => Array.from({ length: n }, (_, i) => ['belt', x + DX[rot] * i, y + DY[rot] * i, rot] as Row);
-const buy = (x: number, y: number, rot: number, item: string): Row => ['out', x, y, rot, item, 0, '', 0, 0];
-export const READY: Plan[] = ([
-  { name: 'Лепёшки', w: 14, h: 7, rows: starter().map(r => bare([r[0], r[1] - 1, r[2] - 1, r[3], r[4], 0, '', 0, 0])) },
-  { name: 'Чипсы в пачках', w: 13, h: 9, rows: [
-    buy(0, 4, 0, 'potato'), ['cutter', 1, 4, 0, 'slices'], ...run(3, 4, 0, 1), ['stove', 4, 4, 0, 'chips'], ...run(6, 4, 0, 2), ['fill', 8, 4, 0, 'chips_bag'], ...run(10, 4, 0, 1), ['ship', 11, 4],
-    buy(2, 1, 0, 'corn'), ['press', 3, 1, 0, 'oil'], ...run(4, 3, 1, 1), buy(2, 7, 0, '%sea'), ['evap', 3, 7, 0, 'salt'], ...run(4, 6, 3, 1),
-    buy(6, 0, 0, '%wood'), buy(6, 1, 0, '%water'), ['paper', 7, 0, 0, 'paper'], ['paper', 9, 0, 0, 'bag'], ...run(9, 2, 1, 2)] },
-  { name: 'Майонез в банках', w: 16, h: 11, rows: [
-    buy(0, 4, 0, 'corn'), ...run(1, 4, 0, 1), ['press', 2, 4, 0, 'oil'], ...run(4, 4, 0, 3), ['mixer', 7, 4, 0, 'mayo'], ...run(9, 4, 0, 2), ['fill', 11, 4, 0, 'mayo_jar'], ...run(13, 4, 0, 1), ['ship', 14, 4],
-    buy(3, 0, 0, '%sea'), ...run(4, 0, 0, 1), ['evap', 5, 0, 0, 'salt'], ...run(7, 0, 1, 4),
-    buy(11, 0, 2, '@hen'), ['sep', 9, 0, 0, 'yolk', 0, '', 0, 2], ['sorter', 9, 2, 0, '%yolk'], ['ship', 10, 2, 0, '%white'], ['belt', 9, 3, 2], ['belt', 8, 3, 1],
-    buy(0, 8, 0, '#apple'), ['press', 1, 8, 0, 'apple_juice'], ...run(3, 8, 0, 1), ['ferm', 4, 8, 0, 'vinegar'], buy(4, 10, 3, '%water'), ...run(6, 8, 0, 1), ...run(7, 8, 3, 3),
-    buy(14, 0, 1, '%sand'), buy(15, 0, 1, '%coal'), ['glass', 14, 1, 0, 'glass'], ['glass', 12, 1, 0, 'jar'], ...run(12, 3, 1, 1)] },
-] as Plan[]).map(p => ({ ...p, rows: p.rows.map(bare) }));
+const RAW = KEYS.map(k => k !== '' && isRaw(k)), WAYS = new Map<number, Job[]>(); for (const j of Object.values(JOBS)) for (const [k] of j.gives) WAYS.set(k, [...WAYS.get(k) ?? [], j]);
+/** Поворачивает список предметов на четверть по часовой внутри поля w×h. */
+export function turnRows(rows: Row[], w: number, h: number): Row[] {
+  void w; return rows.map(r => { const u = new Unit(r), x = h - u.y - u.h, y = u.x; return [u.id, x, y, (u.rot + 1) & 3, u.opts()]; });
+}

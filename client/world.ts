@@ -16,7 +16,7 @@ import { Tree, TreeView } from './trees.ts';
 import { Flocks, type Birdie } from './birds.ts';
 import { Wild } from './life.ts';
 import { BeastView, House, PathView, Person, PetView, Plant, PlotView, RigView, Shade, ThingView, cellAt, hash, iso, rnd, type View } from './views.ts';
-import { skyAt, Weather } from './weather.ts';
+import { Weather } from './weather.ts';
 import { Seasons, Year } from './year.ts';
 import type { Season } from '../shared/season.ts';
 
@@ -591,7 +591,7 @@ export class World {
   place = () => this.g.visit?.name ?? '';
   /** Открыт завод, фермы не видно, а дела на ней идут. Погоду правилам говорим по-прежнему, а надписи, брызги и толчки не копим: иначе всё это разом выскочит, когда игрок вернётся. */
   idle() {
-    const { rain } = this.g; rain.here = rain.home = skyAt(this.year.season(), this.clock()) === 'rain';
+    const { rain } = this.g, { x, y, z } = this.cam; this.weather.tick(9, this.t, this.clock(), this.year.season(), this.W, this.H, x, y, z, 0, () => {}); rain.here = rain.home = this.weather.wet > .35;          // погода идёт и без зрителя: дождь, который кончился, не вернётся вместе с игроком
     for (const v of this.views.values()) v.spring.x = v.spring.v = 0;
     for (const f of this.anims.splice(0)) for (let i = 0; i < 40 && f(.25); i++); this.sparks.clear();
   }
