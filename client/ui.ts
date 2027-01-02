@@ -442,7 +442,7 @@ export class Ui implements Face {
     const bonus = s.bonus_day !== this.app.today() ? 1 : 0;
     set('gift', s.inbox.length); set('quests', ready); set('bank', bonus); set('people', v ? 0 : guests.home); set('all', s.inbox.length + ready + bonus);
     e.plant.hidden = !g.canWork || !!v; const hungry = starved(g), ripe = g.works ? g.works.p.deals.filter(d => !g.works!.wait(d) && g.works!.stock(d.item) >= d.n).length : 0; set('plant', g.works ? ripe || (hungry ? '!' : 0) : g.canWork ? '!' : 0); const tip = hungry ? `Завод. Нужен урожай: ${itemName(hungry).toLowerCase()}` : 'Завод'; if (e.plant.dataset.tip !== tip) e.plant.dataset.tip = tip;
-    set('chat', this.chat.unread); set('store', s.gold < 30 && Object.values(s.items).some(q => q > 0) ? '!' : 0);
+    set('chat', this.chat.unread); set('store', s.gold < 30 && Object.entries(s.items).some(([k, q]) => q > 0 && (k[0] !== '%' || g.works)) ? '!' : 0);
     e.fuelBox.classList.toggle('idle', !s.tractors.length);
     // Иван
     const woe = sim.resting > 0 ? this.ivanWoe : '';

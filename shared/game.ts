@@ -168,6 +168,8 @@ export class Game {
   home: Farm;
   /** Завод работает всё время, даже когда игрок на ферме или в гостях. */
   works: Works | null = null;
+  /** Завод этому игроку пока закрыт: его ещё доделывают. Так решает сервер. */
+  shut = false;
   visit: Visit | null = null;
   dirty = 0;                                   // растёт при каждом изменении, по нему сохраняем
   on: (e: Ev) => void = () => {};
@@ -565,7 +567,7 @@ export class Game {
   graduate() { this.s.seen.push('real'); this.s.tut = Math.max(this.s.tut, D.TUTORIAL.length); this.touch(); }
 
   // ------------------------------------------------------------ завод
-  get canWork() { return !!this.works || this.s.level >= PLANT_LEVEL; }
+  get canWork() { return !this.shut && (!!this.works || this.s.level >= PLANT_LEVEL); }
   /** Первый раз на заводе: там уже стоит работающая линия, а Иван даёт монет на сырьё. */
   openPlant(): Works | null {
     if (this.works || !this.canWork) return this.works;

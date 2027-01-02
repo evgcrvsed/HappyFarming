@@ -78,6 +78,16 @@ ok('пустое не проходит', (await a.post('save', { lease: o.lease,
 const ob = (await b.post('open')).d;
 ok('фермы разные', ob.state.farm.objs.length !== g.home.objs.length && ob.lease !== o.lease);
 
+// завод открыт не всем: закрытый сервер не отдаёт, а построенное держит у себя. За завод самого первого вида монеты возвращаются один раз
+{
+  const p = new Client(); await p.post('register', { login: name('zavod'), password: 'secret1' }); const s = (await p.post('open')).d;
+  if (!s.works) {
+    s.state.gold = 1000; s.state.plant = { lvl: 2, xp: 0, hall: 0, rows: [['belt', 1, 1, 0], ['ship', 5, 5, 0]] }; await p.post('save', { lease: s.lease, seq: 1, state: s.state });
+    const t = (await p.post('open')).d; ok('закрытый завод не отдаётся, монеты за прежний вернулись', !t.works && !t.state.plant && t.state.gold > 1000, t.state.gold);
+    await p.post('save', { lease: t.lease, seq: 1, state: t.state }); const u = (await p.post('open')).d; ok('и вернулись один раз', u.state.gold === t.state.gold, [t.state.gold, u.state.gold]);
+  }
+}
+
 // второе устройство: первое успевает досохраниться, потом получает «открыта на другом устройстве»
 const ev = await a.events(o.lease);
 await wait(200);

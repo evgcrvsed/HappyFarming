@@ -5,6 +5,8 @@ import type { ServerResponse } from 'node:http';
 import { D } from '../shared/data.ts';
 import { catchUp, helpSaved, newSave, speedAt, upgrade, type Aid, type Save } from '../shared/game.ts';
 import { exists, type Move, type PetMove } from '../shared/live.ts';
+import { rebuilt } from '../shared/works.ts';
+import { worksFor } from './access.ts';
 import type { Who } from './auth.ts';
 import * as db from './db.ts';
 import * as guests from './guests.ts';
@@ -44,7 +46,8 @@ export const ask = (l: Live, ms: number) => new Promise<void>(done => {
 });
 const settled = (l: Live) => { for (const f of l.final.splice(0)) f(); };
 
-export type Opened = { state: Save; now: number; away: number; lease: string; version: number; news: { guest: string; helped: number }[]; stored?: boolean } | { taken: true };
+/** works - открыт ли этому игроку завод. */
+export type Opened = { state: Save; works: boolean; now: number; away: number; lease: string; version: number; news: { guest: string; helped: number }[]; stored?: boolean } | { taken: true };
 
 /** Открывает ферму. Без lease это новая вкладка, она забирает ферму себе. С lease проснувшаяся: ферма ей отдаётся, если её не забрали. */
 export async function open(who: Who, lease?: string): Promise<Opened> {
@@ -66,7 +69,8 @@ export async function open(who: Who, lease?: string): Promise<Opened> {
       if (room && room !== user) guests.crowd(room);                              // прежняя вкладка была в гостях
       news = await db.takeNotes(user);
     } else if (f.aids.length) await db.setLease(user, lease);
-    return { state, now: t, away, lease, version: f.version, news, ...(f.archived_at ? { stored: true } : {}) };
+    const works = worksFor(who.login); if (!works) delete state.plant;             // закрытый завод странице не отдаём: в базе он остаётся, каким был
+    return { state, works, now: t, away, lease, version: f.version, news, ...(f.archived_at ? { stored: true } : {}) };
   });
 }
 
@@ -125,7 +129,7 @@ export type Saved = { version: number; now: number; aids?: Omit<db.Aided, 'since
  * grown - до какого момента по часам сервера выросла присланная ферма. Недостающее дорастёт при следующем открытии.
  * bye - прощальное сохранение, ответ на него никто не прочтёт. away - игра свёрнута.
  */
-export function save(user: number, body: { lease: string; seq: number; state: Save; grown?: number; final?: boolean; bye?: boolean; away?: boolean; n?: number }): Promise<Saved> {
+export function save({ id: user, login }: { id: number; login: string }, body: { lease: string; seq: number; state: Save; grown?: number; final?: boolean; bye?: boolean; away?: boolean; n?: number }): Promise<Saved> {
   return inTurn(user, async () => {
     const f = await db.farm(user), l = live.get(user);
     if (!f || !body.lease || f.lease !== body.lease) return { taken: true as const };
@@ -138,6 +142,8 @@ export function save(user: number, body: { lease: string; seq: number; state: Sa
     let state: Save = { ...body.state, time };
     // гости помогали, пока вкладка спала: в её ферме этого нет. Доращиваем её до нынешнего времени и помогаем ещё раз
     if (aids.length) { state = upgrade(state, t); catchUp(state, t); for (const a of aids) helpSaved(state, a.act as Aid, a.x, a.y); }
+    // завод игроку закрыт, и страница про него не знает: оставляем тот, что в базе. Прежний завод при входе уже превратился в монеты, второй раз за него не платим
+    if (!state.plant && f.state.plant && !worksFor(login)) state.plant = rebuilt(f.state.plant)?.plant ?? f.state.plant;
     await db.backup(user);
     const version = await db.saveFarm(user, state, body.lease, f.version, !!body.bye);
     if (version === null) return { stale: true as const };

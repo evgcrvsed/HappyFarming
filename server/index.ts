@@ -213,7 +213,7 @@ async function api(req: IncomingMessage, res: ServerResponse, name: string, url:
     const b = await body(req, name === 'save' ? 3_000_000 : undefined);          // большой завод с чертежами занимает больше мегабайта
     if (name === 'open') return json(req, res, { ...await farms.open(who, typeof b.lease === 'string' && b.lease ? b.lease : undefined), login: who.login });
     if (name === 'save') {
-      const r = await farms.save(who.id, b as never);
+      const r = await farms.save(who, b as never);
       if ('bad' in r) console.error('не сохранено:', who.login, r.bad);
       return json(req, res, r, 'bad' in r ? 400 : 'taken' in r || 'stale' in r ? 409 : 200);
     }

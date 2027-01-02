@@ -64,7 +64,7 @@ export class Factory {
   // ------------------------------------------------------------ вход и выход
   enter() {
     const { app } = this, { g } = app; if (this.on) return;
-    if (!g.canWork) { app.ui.toast(`Завод откроется на ${PLANT_LEVEL} уровне`, true); return; }
+    if (!g.canWork) { app.ui.toast(g.shut ? 'Завод закрыт: его ещё доделывают. Если ты там что-то построил, всё сохранится' : `Завод откроется на ${PLANT_LEVEL} уровне`, true); return; }
     g.openPlant(); this.hook(); this.hall ??= new Hall(app); this.on = true; app.play.cancel(); app.ui.shut(); app.ui.tip(null); app.ui.win.close();
     this.el.hidden = this.pad.hidden = false; document.body.classList.add('works'); this.hall.resize(); app.fog(); this.snd('tab'); this.take({ t: 'none' }); this.select([]); this.key = ''; this.refresh(); this.home(true); this.tutor.enter();
   }

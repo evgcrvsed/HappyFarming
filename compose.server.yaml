@@ -32,6 +32,7 @@ services:
       PGHOST: db
       PGPASSWORD: ${DB_PASSWORD:-ferma}
       HTTPS: ${HTTPS:-0}
+      WORKS_FOR: ${WORKS_FOR:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 5s

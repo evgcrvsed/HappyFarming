@@ -195,7 +195,7 @@ export class App {
   // ------------------------------------------------------------ мелочи для окон
   /** Какое сейчас число: часы сервера, потому что на устройстве они могут врать. По нему идут времена года и ежедневный бонус. */
   day = () => new Date(this.keeper.time * 1000);
-  private rules(o: Opened) { return new Game(o.state, () => this.day()); }
+  private rules(o: Opened) { const g = new Game(o.state, () => this.day()); g.shut = !o.works; return g; }
   today() { const d = this.day(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
   /** Время суток из настроек. */
   scene() { this.w.evening = this.g.s.opts.evening; }

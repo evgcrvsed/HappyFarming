@@ -49,6 +49,7 @@ services:
       PGHOST: db
       PGPASSWORD: ${DB_PASSWORD:-ferma}
       HTTPS: ${HTTPS:-0}
+      WORKS_FOR: ${WORKS_FOR:-}
     volumes:
       - art:/art:ro
     healthcheck:

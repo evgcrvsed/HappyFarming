@@ -39,8 +39,8 @@ export async function heavy<T>(load: () => Promise<T>): Promise<T> {
 /** Идёт игра, где дорог каждый миг: пока она на экране, качаем по одному. */
 export function sparing(on: boolean) { most = on ? 1 : LOADS; next(); }
 
-/** news - кто заходил в гости, пока игрока не было. stored - ферма лежала в архиве. */
-export interface Opened { stored?: boolean; state: Save; now: number; away: number; lease: string; login: string; news?: { guest: string; helped: number }[] }
+/** news - кто заходил в гости, пока игрока не было. stored - ферма лежала в архиве. works - открыт ли этому игроку завод. */
+export interface Opened { stored?: boolean; works: boolean; state: Save; now: number; away: number; lease: string; login: string; news?: { guest: string; helped: number }[] }
 export interface Aided { who: string; act: string; x: number; y: number }
 export type Status = 'ok' | 'saving' | 'offline' | 'taken';
 

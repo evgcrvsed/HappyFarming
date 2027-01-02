@@ -354,7 +354,7 @@ export class Play {
     const f = this.tool === 'move' || this.tool === 'remove' ? null : this.w.birdAt(px, py), n = f ? this.g.s.birds[f.id] : 0;
     if (f) return n ? [BIRDS[f.id].name, `Встреч: ${n}`] : ['Новая птица!', RARE[BIRDS[f.id].rare], 'Нажми, и она появится в альбоме'];
     const q = this.w.pick(px, py);
-    return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : q.plant && this.tool === 'hand' && !this.g.visit ? ['Завод', this.g.canWork ? 'Нажми, чтобы войти' : `Откроется на ${PLANT_LEVEL} уровне`] : null;
+    return q.o ? this.describe(q.o) : q.folk && this.tool === 'hand' ? this.guests.about(q.folk) : q.ivan && this.tool === 'hand' ? this.ivan() : q.plant && this.tool === 'hand' && !this.g.visit ? ['Завод', this.g.canWork ? 'Нажми, чтобы войти' : this.g.shut ? 'Закрыт: его ещё доделывают' : `Откроется на ${PLANT_LEVEL} уровне`] : null;
   }
 
   // ------------------------------------------------------------ круг пугала
